@@ -114,6 +114,10 @@ function gradeFromSteps(steps, pen = true) {
   const top = ef[hi],
     hs = steps[hi];
   const tech = steps.reduce((m, s) => TT.max(m, s.L), 0);
+  // uses: per method, how many numbers on the route need it, as the step or inside it (a what-if's techniques), for
+  // "About this puzzle"
+  const uses = new Array(TECHS.methods.length).fill(0);
+  for (const s of steps) for (const m of new Set([s.T, ...(s.inner || [])])) if (m != null && uses[m] != null) uses[m]++;
   // Overview: the average number of places to make progress. singlesFirst > 0: only the first steps (Pelánek 2011: the number
   // of easy moves over the first 20-30 steps predicts the time best for easy Sudoku; later everything becomes easy).
   const SF = GW.singlesFirst || 0,
@@ -163,6 +167,7 @@ function gradeFromSteps(steps, pen = true) {
     band,
     decimal: Math.min(9, Math.round((value - band) * 10)), // 10 and above count as the top of level 9
     tech,
+    uses,
     total: N,
     advCount,
     avgOpts,
@@ -237,16 +242,18 @@ const NUANCES = [
   { id: "middel", label: tr("Medium"), lo: 4, hi: 6 },
   { id: "haard", label: tr("Hard|band"), lo: 7, hi: 9 },
 ];
+// A puzzle's technique: the hardest on its cheapest route (the grade's), as the hints and the grade see it. Only a board
+// without a route (one that needs guessing) falls back on the rater's ladder.
+const techOf = (p) => (p.grade && p.grade.tech ? p.grade.tech : p.rating.level);
 // Generate for a level AND a decimal range. Runs both in the background worker and as a fallback in the page.
 function generateGraded(SE, d, onProgress) {
   // d.level is a difficulty band (1-9); d.must is an optional technique unit (a code, see TT) the puzzle must need.
-  const t0 = Date.now(),
-    START = GAME.gradeStart || [0, 1, 2, 2, 3, 6, 7, 9, 10, 11]; // the technique level to start with per band (levels since 26 Nov. 2026)
+  const t0 = Date.now();
   let best = null,
     bestKey = Infinity,
     tries = 0,
     seed = d.seed,
-    tt = d.must || START[d.level] || TT.code("neighbour");
+    tt = d.must || TT.start(d.level); // the unit a band starts from (the technique table's bands)
   while (true) {
     const left = d.budget - (Date.now() - t0);
     const p = SE.generate(d.rows, d.cols, tt, seed++, Math.max(1200, Math.min(4000, left)), null, d.maxRegion || 5);
@@ -256,13 +263,12 @@ function generateGraded(SE, d, onProgress) {
     tries++;
     // d.np: the player plays without pencil, so the band applies to the grade without pencil
     const gv = p.grade ? (d.np && p.grade.np ? p.grade.np.value : p.grade.value) : null;
-    const band = p.grade ? Math.min(9, Math.floor(gv)) : p.rating.level,
+    const band = p.grade ? Math.min(9, Math.floor(gv)) : TT.band(p.rating.level),
       dec = p.grade ? Math.min(9, Math.round((gv - band) * 10)) : 0;
     // d.startAt (training, campaign): the easiest way must use the technique, so the board can start where it is next.
-    // The way is the tutor's (by price), which can differ from the rater's level ladder.
     const missL = d.startAt && !(steps && steps.some((s) => s.L === d.startAt));
     const key =
-      (d.startAt ? (missL ? 100 : 0) : d.must ? Math.abs(TT.rank(p.rating.level) - TT.rank(d.must)) * 100 : 0) +
+      (d.startAt ? (missL ? 100 : 0) : d.must ? Math.abs(TT.rank(techOf(p)) - TT.rank(d.must)) * 100 : 0) +
       Math.abs(band - d.level) * 10 +
       (dec < d.lo ? d.lo - dec : dec > d.hi ? dec - d.hi : 0) +
       (p.grade && d.kind === "kort" ? Math.max(0, p.grade.load - 3) : p.grade && d.kind === "lang" ? Math.max(0, 6 - p.grade.load) : 0);

@@ -1,74 +1,6 @@
-// Suguru: the game's rules as a model that the tutor, board and analysis build on.
+// Suguru: the game's rules as a model that the tutor, board and analysis build on. Each technique's names and texts are
+// in the technique table (tools/grade/techniques.json, read through TT).
 
-// The names of the 15 techniques (the same order in both games; see tutor.js)
-const TECH_LABELS = [
-  tr("Naked single"),
-  tr("Hidden single|suguru"),
-  tr("Neighbour elimination"),
-  tr("Naked pair"),
-  tr("Hidden pair"),
-  tr("Naked triple"),
-  tr("Hidden triple"),
-  tr("Single-number chain"),
-  tr("Bivalue chain"),
-  tr("Mixed chain"),
-  tr("Single-number what-if"),
-  tr("What-if with singles"),
-  tr("Both ways"),
-  tr("What-if with techniques"),
-  tr("Mixed pair"), // 14: a pair whose target sees one cell by its region and the other by touching (level 4)
-  tr("Mixed triple"), // 15: a triple whose target sees the three cells in different ways (unit 14)
-  tr("Short single-number chain"), // 16: the three-link single-number chain (a method of the single-number chain's unit)
-  tr("Nook"), // 17: a cell that touches all of a region but one cell is that cell's number (a method of neighbour elimination's unit)
-  tr("XY-Wing"), // 18: the three-cell chain of cells with two options (a method of that chain's unit)
-  tr("W-Wing"), // 19: two cells with the same two options joined by one number's two places (a method of the mixed chain's unit)
-];
-
-// ---------- Lists the shared code uses (core.js, newgame.js, stats.js, play.js)
-const GUIDE_IDS = [
-  "eneste-kandidat",
-  "eneste-plads",
-  "nabo-eliminering",
-  "noegent-par",
-  "skjult-par",
-  "noegen-trippel",
-  "skjult-trippel",
-  "kaede-et-tal",
-  "kaede-to-muligheder",
-  "kaede",
-  "hvis-saa-et-tal",
-  "hvis-saa-kort",
-  "begge-veje",
-  "hvis-saa-dyb",
-  "blandet-par",
-  "blandet-trippel",
-  "kort-kaede",
-  "krog",
-  "xy-wing",
-  "w-wing",
-];
-const TECH_NAMES_UI = [
-  tr("naked single"),
-  tr("hidden single|suguru"),
-  tr("neighbour elimination"),
-  tr("naked pair"),
-  tr("hidden pair"),
-  tr("naked triple"),
-  tr("hidden triple"),
-  tr("single-number chains"),
-  tr("bivalue chains"),
-  tr("mixed chains"),
-  tr("single-number what-if"),
-  tr("what-if with singles"),
-  tr("both ways"),
-  tr("what-if with techniques"),
-  tr("mixed pair"),
-  tr("mixed triple"),
-  tr("short single-number chain"),
-  tr("nook"),
-  "XY-Wing",
-  "W-Wing",
-];
 const SIZES = [
   { r: 4, c: 4, t: tr("Micro") },
   { r: 5, c: 5, t: tr("Quick") },
@@ -77,59 +9,7 @@ const SIZES = [
   { r: 8, c: 8, t: tr("Large") },
   { r: 10, c: 8, t: tr("Tall") },
 ];
-const LEVEL_INFO = [
-  null,
-  tr("Only naked and hidden singles."),
-  tr("A number blocks cells outside its region."),
-  tr("Pairs: two cells share the same two numbers."),
-  tr("A pair seen two ways: one cell through its region, the other by touching."),
-  tr("Triples of cells and numbers."),
-  tr("Follow one number through regions with two places."),
-  tr("Chains of cells with two options."),
-  tr("Chains that mix both kinds of link."),
-  tr("Assume a number and follow only that number."),
-  tr("Assume, and find a contradiction with simple moves."),
-  tr("Try both options: what they share is true."),
-  tr("Long assumptions with the hard techniques."),
-  null, // 13: guessing
-  tr("A triple seen in different ways: some cells through the region, the rest by touching."), // 14: the mixed triple
-];
-const LEVEL_TECH = [
-  "",
-  tr("singles"),
-  tr("neighbour elimination"),
-  tr("pairs"),
-  tr("mixed pair"),
-  tr("triples"),
-  tr("single-number chain"),
-  tr("bivalue chain"),
-  tr("mixed chain"),
-  tr("single-number what-if"),
-  tr("what-if with singles"),
-  tr("both ways"),
-  tr("what-if with techniques"),
-  tr("guessing"),
-  tr("mixed triple"), // 14
-];
 
-// What to look for when you overlooked a technique. Ordered by the level that was the easiest at that moment.
-const TECH_TIP = [
-  "",
-  tr("Scan region by region before looking for patterns: is only one number missing, or can a number only go in one place?"),
-  tr("Look for numbers that touch several empty cells in the same region: the number cannot go in any of them, which often leaves only one place."),
-  tr("Find two cells that see each other and have the same two options: one is each number. A cell that touches both, or shares a region with both, loses those two numbers."),
-  tr("A pair can also be seen two ways: a cell in the same region as one of the two cells, touching the other, loses those two numbers as well."),
-  tr("Three cells in a region that together have only three options lock those three numbers, just like a pair."),
-  tr("When a number can only go in two places, follow both options one step: if both touch the same cell, the number cannot go there."),
-  tr("Follow a chain of cells with only two options: each cell decides the next, and the two ends can remove options from cells they both touch."),
-  tr("Mix the two kinds of chain: switch between 'the number can only go in two places' and 'the cell has only two options'."),
-  tr("Try a number in your head: if it leads to a contradiction, it is wrong."),
-  tr("Try a number in your head: if it leads to a contradiction, it is wrong."),
-  tr("Try both options in a cell: whatever happens in both cases is certain."),
-  tr("Try a number in your head and follow it further: if it leads to a contradiction, it is wrong."),
-  "", // 13: guessing
-  tr("A triple can also be seen in different ways: a cell that shares a region with some of the three cells and touches the rest loses those three numbers as well."), // 14
-];
 
 // ---------- Texts and rules the shared code looks up here
 const CHECK_TIP = tr("Check the eight neighbours before placing a number: the same number must not touch, not even diagonally.");

@@ -1,34 +1,24 @@
 // Core: constants, storage, game state, navigation between screens, sheets, toast and theme.
 
 const E = engineFactory();
-// The game's own lists (GUIDE_IDS, TECH_NAMES_UI, SIZES, LEVEL_INFO, LEVEL_TECH) are in the game's js/game.js.
+// The game's sizes are in its js/game.js; each technique's names and texts in the technique table (TT, gradew.js).
 const BAND = ["", tr("Beginner"), tr("Easy"), tr("Medium"), tr("Hard"), tr("Very hard"), tr("Expert"), tr("Master"), tr("Extreme"), tr("Diabolical")];
 const bandOf = (v) => Math.min(9, Math.max(1, Math.floor(+v || 1)));
 // Two grades: without pencil (grade.np, the default) and with pencil (grade.value). In the settings you choose which one you see and
 // get new puzzles by. For a played game, the grade that matches whether you actually used the pencil is used (see gradeFor).
 const noPen = () => settings.pencil !== "med";
-// The grade shown for the game in progress: as the setting, but if the game already counts as with pencil (3+ notes), the
-// grade with pencil is shown, so the heading always matches what the game will count as. With the setting "with pencil" a
-// game counts as with pencil from the start, also before a note is written (decided 25 Nov. 2026).
-const gamePen = () =>
-  typeof meta !== "undefined" && meta && meta.trial ? false : !noPen() || !!(typeof meta !== "undefined" && meta && (meta.pen || 0) >= PEN_MIN);
+// The grade shown for the game in progress: as the setting. Nothing switches during play (since 2 Dec. 2026; before, the
+// heading switched to the grade with pencil at the third note): whether the game counts as with pencil is settled when it
+// ends (gradeFor). With the setting "with pencil" a game counts as with pencil from the start (decided 25 Nov. 2026).
+const gamePen = () => (typeof meta !== "undefined" && meta && meta.trial ? false : !noPen());
 const showNoPenTrial = () => typeof meta !== "undefined" && meta && meta.trial; // a timed trial has no pencil
 const showNoPen = () => !!showNoPenTrial() || (noPen() && !gamePen());
 const shownGrade = (p) => (p.grade ? (showNoPen() && p.grade.np ? p.grade.np.value : p.grade.value) : null);
-const pBand = (p) => (p.grade ? bandOf(shownGrade(p)) : bandOf(p.rating.level));
+const pBand = (p) => (p.grade ? bandOf(shownGrade(p)) : TT.band(techOf(p)));
 const PEN_MIN = 3; // this many pencil notes before a game counts as played with pencil
 // null: the game from before the app stored it. penOn: played with the setting "with pencil", so it counts as with pencil
 // whether or not notes were written (the calibration in tools/grade still goes by the notes actually written)
 const penUsed = (g) => (g.pen == null ? null : g.pen >= PEN_MIN || !!g.penOn);
-// What the pencil will cost in the game in progress, as long as it is not settled. null when there is no
-// consequence: the grades are equal, the game is solved, or it already counts as with pencil (3+ notes, or the setting
-// "with pencil").
-function penStake() {
-  if (!P || !P.grade || !P.grade.np || solved || !meta || !noPen()) return null;
-  if (dec(P.grade.np.value) === dec(P.grade.value)) return null;
-  const used = meta.pen || 0;
-  return used >= PEN_MIN ? null : { left: PEN_MIN - used, pen: P.grade.value, nopen: P.grade.np.value };
-}
 // The grade that matches how the game was played: with pencil (3+ notes), without, or, for games from before pencil use was
 // recorded, as you used to play (g.tg: the grade the weights are fitted to, so their numbers are the same as before).
 const gradeFor = (g) => {
@@ -89,49 +79,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // away. short and full are HTML (escape them first).
 const tldr = (short, full, cls = "") => `<details class="tldr${cls ? " " + cls : ""}"><summary>${short}</summary><div>${full}</div></details>`;
 
-// ---------- Storage. Everything is wrapped in try/catch: in some views storage is turned off, and then the app only remembers in memory.
-// The player's own data (PERSONAL) lives in keys of its own for a guest (guest mode, below); settings are shared.
-const PERSONAL = new Set(["history", "archive", "current", "drills", "drillstash", "practicelog", "play", "campaign", "trials", "training", "levelsV"]);
-let DATA_NS = "";
-const keyOf = (k) => APP.id + "." + (PERSONAL.has(k) ? DATA_NS : "") + k;
-const MEM = {};
-const store = {
-  get(k, d) {
-    if (k in MEM) return MEM[k];
-    try {
-      const v = localStorage.getItem(keyOf(k));
-      if (v != null) return (MEM[k] = JSON.parse(v));
-    } catch (e) {}
-    return d;
-  },
-  set(k, v) {
-    MEM[k] = v;
-    try {
-      localStorage.setItem(keyOf(k), JSON.stringify(v));
-      return true;
-    } catch (e) {
-      return false; // typically: the storage is full
-    }
-  },
-  del(k) {
-    delete MEM[k];
-    try {
-      localStorage.removeItem(keyOf(k));
-    } catch (e) {}
-  },
-};
 // ---------- Guest mode: someone else plays on this device. Their games, curve, practice and game in progress are kept in keys
-// of their own (<game>.guest.*) and deleted when guest mode ends, so nothing they do counts as yours: not your statistics,
-// curve, progress, practice levels, daily puzzle or days in a row. Your game in progress waits in your own keys. Guest mode
-// ends when the band at the bottom is tapped, or by itself when the app is opened after GUEST_AWAY away.
+// of their own (<game>.guest.*, the keys DATA_KEYS marks as yours; data.js) and deleted when guest mode ends, so nothing
+// they do counts as yours: not your statistics, curve, progress, practice levels, daily puzzle or days in a row. Your
+// game in progress waits in your own keys. Guest mode ends when the band at the bottom is tapped, or by itself when the
+// app is opened after GUEST_AWAY away.
 const GUEST_AWAY = 30 * 60000;
-function wipeGuest() {
-  PERSONAL.forEach((k) => {
-    try {
-      localStorage.removeItem(APP.id + ".guest." + k);
-    } catch (e) {}
-  });
-}
 let GUEST = false,
   GUEST_ENDED = false; // ended by itself at start: say so once
 (() => {
@@ -190,7 +143,7 @@ let ARCH_N = 0, // number of games in the archive (the first ARCH_N in games)
 function loadGames() {
   let arch = [];
   try {
-    const raw = localStorage.getItem(keyOf("archive"));
+    const raw = store.getText("archive");
     if (raw) {
       const txt = LZ.unpack(raw);
       if (txt) arch = JSON.parse(txt);
@@ -226,8 +179,8 @@ function writeArchive(n) {
   const done = (packed) => {
     if (gen !== archBusy) return; // a newer write is in progress
     try {
-      if (n) localStorage.setItem(keyOf("archive"), packed);
-      else localStorage.removeItem(keyOf("archive"));
+      if (n) store.setText("archive", packed);
+      else store.del("archive");
       ARCH_LEN = n ? packed.length : 0;
       // The archive's games first (by id, so a game that has arrived meanwhile does not shift anything)
       const ids = new Set(list.map((g) => g.id));
@@ -334,7 +287,8 @@ let selected = -1,
   solved = false;
 let meta = null; // { id, daily, hints, hintTechs, checks, revealed, started }
 let clockAcc = 0,
-  clockSince = null;
+  clockSince = null,
+  paused = false; // a pause you take yourself (tap the clock): the time stops and the board is covered (play.js setPause)
 let view = "home",
   worker = null;
 
@@ -356,7 +310,7 @@ function fmtLong(ms) {
   return m < 60 ? tr("{m} min", { m }) : tr("{h} h {m} min", { h: Math.floor(m / 60), m: m % 60 });
 }
 function levelValue(p) {
-  return p.grade ? dec(shownGrade(p)) : String(p.rating.level);
+  return p.grade ? dec(shownGrade(p)) : String(TT.band(techOf(p)));
 }
 function cellName(i) {
   return "abcdefghij"[i % G.cols] + (Math.floor(i / G.cols) + 1);
@@ -367,7 +321,7 @@ function elapsed() {
   return clockAcc + (clockSince ? Date.now() - clockSince : 0);
 }
 function syncClock() {
-  const run = view === "game" && P && !solved && document.visibilityState === "visible" && $("busy").hidden;
+  const run = view === "game" && P && !solved && !paused && document.visibilityState === "visible" && $("busy").hidden;
   if (run && !clockSince) clockSince = Date.now();
   else if (!run && clockSince) {
     clockAcc += Date.now() - clockSince;

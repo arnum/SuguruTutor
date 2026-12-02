@@ -1,16 +1,15 @@
 // After the game: what you did well, and up to three moments worth a second look, each shown on a board straight away
-// (afterGameHtml). A moment is an overlooked easy number, a long search while easy numbers were ready, or an error.
+// (afterGameHtml). A moment is an overlooked easy number, a long search while easy numbers were ready, or an error. What
+// counts as quick, a long search or being away is the move judgement's (route.js judgeMoves), not this file's.
 
-// What to look for when you overlooked a technique (TECH_TIP) is in the game's js/game.js.
+// What to look for when you overlooked a technique is the technique table's tip (TT.tip).
 
 function takeaway(g) {
   if (!g || !g.moves || !g.moves.length) return null;
   const list = g.moves;
   markErrors(list);
-  const base = baseline(g.id),
-    r = g.route || routeSummary(list);
+  const r = g.route || routeSummary(list);
   const nm = (c) => "abcdefghij"[c % g.cols] + (Math.floor(c / g.cols) + 1);
-  const usual = (L) => (base[L] ? base[L].med : L === TT.SINGLES ? 4 : 8 * TT.rung(L) ** 2);
   const primary = list.map((m, i) => Object.assign({ i }, m)).filter((m) => m.cls === "wrong" && !m.follow && !m.slip);
 
   // ---------- Good
@@ -18,21 +17,20 @@ function takeaway(g) {
     noErrSaid = false;
   const fast = list
     .map((m, i) => Object.assign({ i }, m))
-    .filter((m) => judged(m) && m.cls !== "wrong" && m.dt >= 1000 && moveLevel(m) >= 2 && base[moveLevel(m)] && m.dt / 1000 <= 0.6 * base[moveLevel(m)].med)
-    .sort((a, b) => moveLevel(b) - moveLevel(a) || a.dt - b.dt)[0];
+    .filter((m) => judged(m) && m.quick && m.dt >= 1000)
+    .sort((a, b) => TT.order(moveLevel(b), moveLevel(a)) || a.dt - b.dt)[0];
   const pct = r.n ? Math.round((100 * r.easy) / r.n) : 0;
   if (fast)
     good = tr("Move {k}: you found {cell} = {v} with {tech} in {time}. That usually takes you {usual}.", {
       k: fast.i + 1,
       cell: nm(fast.c),
       v: fast.v,
-      tech: LEVEL_TECH[moveLevel(fast)],
+      tech: TT.lower(moveLevel(fast)),
       time: fmtS(fast.dt / 1000),
-      usual: fmtS(base[moveLevel(fast)].med),
+      usual: fmtS(fast.nrm),
     });
-  // the same expected time as the bar above it: the seal's (statui.js), else the other modes' estimate
-  else if (expOf(g) && g.solved && g.ms / 1000 <= 0.87 * expOf(g))
-    good = tr("You were faster than expected: {pct}% of the expected time.", { pct: Math.round((100 * g.ms) / 1000 / expOf(g)) });
+  // the same expected time as the bar above it (statui.js): faster than most of your normal
+  else if (g.solved && expectedAfter(g) && expectedAfter(g).place >= 0.75) good = placeText(expectedAfter(g).place);
   else if (!primary.length && pct >= 90) (good = tr("No errors, and {pct}% of your moves were the easiest available.", { pct })), (noErrSaid = true);
   else if (r.ahead) good = r.ahead === 1 ? tr("You thought ahead once and got it right.") : tr("You thought ahead {n} times and got it right.", { n: r.ahead });
   else if (pct >= 75) good = tr("{pct}% of your moves were the easiest available.", { pct });
@@ -46,7 +44,7 @@ function takeaway(g) {
     const text = lessonShort(L, nm, g);
     if (!text) return;
     const e = L.e,
-      tech = LEVEL_TECH[e.L];
+      tech = TT.lower(e.L);
     // the lesson's number has the colour it has on the board that is shown first (your own number in a long search: orange)
     const tag = cvTag(nm, e.c, e.v, L.mode === "easy" ? "var(--warn)" : "var(--indigo)");
     const head = settings.coords
@@ -57,29 +55,28 @@ function takeaway(g) {
         ? tr("{num} ({tech}) was waiting during {parts}.", { num: tag, tech, parts: lessonParts(L) })
         : tr("You searched {time} for {num} ({tech}).", { num: tag, tech, time: fmt(L.selfDt * 1000) });
     // advice about exactly this number when there is some, otherwise how to spot the technique
-    const tip = (e.L === TT.SINGLES && spotTip(g, e, L.parts[0].i)) || TECH_TIP[e.L] || null;
+    const tip = (e.L === TT.SINGLES && spotTip(g, e, L.parts[0].i)) || TT.tip(e.L) || null;
     cands.push({ cost: L.cost, prio: 2, mode: L.mode, i: L.board, L: e.L, cell: e.c, text, head, tip });
   });
-  const c = concGet(g);
-  if (c)
-    c.idx
-      .filter((i) => list[i] && list[i].cls !== "wrong")
-      .forEach((i) => {
-        const m = list[i],
-          lp = lapseInfo(g, i),
-          tip = lp.tip;
-        cands.push({
-          cost: m.dt / 1000 - (c.norm || 4),
-          prio: 1,
-          mode: "easy",
-          i,
-          L: 1,
-          cell: lp.cell,
-          text: tr("Move {k}: you searched {time} for an easy number, even though {n} were ready.", { k: i + 1, time: fmt(m.dt), n: m.nAvail }) + " " + tip,
-          head: tr("You searched {time} for an easy number, even though {n} were ready.", { time: fmt(m.dt), n: m.nAvail }),
-          tip,
-        });
+  list
+    .map((m, i) => (judged(m) && isLapse(m) ? i : -1))
+    .filter((i) => i >= 0)
+    .forEach((i) => {
+      const m = list[i],
+        lp = lapseInfo(g, i),
+        tip = lp.tip;
+      cands.push({
+        cost: m.dt / 1000 - (m.nrm || 4),
+        prio: 1,
+        mode: "easy",
+        i,
+        L: TT.SINGLES,
+        cell: lp.cell,
+        text: tr("Move {k}: you searched {time} for an easy number, even though {n} were ready.", { k: i + 1, time: fmt(m.dt), n: m.nAvail }) + " " + tip,
+        head: tr("You searched {time} for an easy number, even though {n} were ready.", { time: fmt(m.dt), n: m.nAvail }),
+        tip,
       });
+    });
   primary.forEach((m) => {
     const fixed = m.fixT !== undefined && !m.legacy ? (m.fixT - m.t) / 1000 : 30,
       why = errWhy(g, m, nm);
@@ -233,4 +230,3 @@ function errWhy(g, m, nm) {
     tr("When in doubt, pencil in the options before placing the number.")
   );
 }
-const expOf = (g) => (g.seal && g.seal.expected) || g.est || null;

@@ -2,6 +2,7 @@
 
 function loadPuzzle(p, saved, opts = {}) {
   P = p;
+  paused = false;
   G = E.makeGeometry(p.rows, p.cols);
   tutor = createTutor(G, p.region);
   hint = null;
@@ -44,6 +45,7 @@ function loadPuzzle(p, saved, opts = {}) {
           replay: !!opts.replay,
           mode: opts.mode || null, // the play mode it was started in, and the grade it aimed at (newgame.js)
           modeT: opts.modeT != null ? opts.modeT : null,
+          modeL: opts.modeL || null, // Learn: the technique (its moments move the mode)
           camp: opts.camp || null, // a campaign board: { L, board, part } (campaign.js)
           trial: opts.trial || null, // a timed trial board: { fl, T, lim } (trial.js)
           train: opts.train || null, // a training board: { L, from, part, used } (train.js)
@@ -68,8 +70,8 @@ function recordGame(won) {
     rows: P.rows,
     cols: P.cols,
     maxRegion: P.maxRegion,
-    level: P.grade ? P.grade.band : bandOf(P.rating.level), // the ordinary grade (with pencil)
-    tech: P.rating.level,
+    level: P.grade ? P.grade.band : TT.band(techOf(P)), // the ordinary grade (with pencil)
+    tech: techOf(P),
     scale: 2,
     fit: GW.fit,
     np: P.grade && P.grade.np ? P.grade.np.value : null, // the grade without pencil
@@ -80,7 +82,7 @@ function recordGame(won) {
     peak: P.grade ? P.grade.peak : null,
     load: P.grade ? P.grade.load : null,
     nHard: P.grade ? P.grade.nHard : null,
-    value: P.grade ? P.grade.value : P.rating.level,
+    value: P.grade ? P.grade.value : TT.band(techOf(P)),
     ms: elapsed(),
     hints: meta.hints,
     hintTechs: meta.hintTechs.slice(),
@@ -92,10 +94,9 @@ function recordGame(won) {
     replay: meta.replay || undefined,
     mode: meta.mode || undefined,
     modeT: meta.mode && meta.modeT != null ? meta.modeT : undefined,
+    modeL: meta.mode && meta.modeL ? meta.modeL : undefined,
     dbg: meta.dbg && meta.dbg.length ? meta.dbg : undefined,
     lv: P.grade ? P.grade.lv : null,
-    pv: (P.grade && (personalGrade(shownGrade(P), P.rating.level) || {}).value) || null,
-    est: P.grade ? Math.round(estimateSec(myCal(), P.grade.lv, P.rows * P.cols) || 0) || null : null,
     filled: entries.filter(Boolean).length,
     empty: P.givens.filter((g) => !g).length,
   };
@@ -125,7 +126,8 @@ function recordGame(won) {
   games = games.filter((g) => g.id !== rec.id);
   games.push(rec);
   saveGames();
-  modeAfterGame(rec);
+  // the mode moves once the route analysis is done (analysis.js startRoute); a game without moves to analyse, now
+  if (!meta.moves.some((m) => m.v && !m.u && !m.h)) modeAfterGame(rec);
   return rec;
 }
 

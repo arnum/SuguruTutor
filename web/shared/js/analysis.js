@@ -10,47 +10,6 @@ const ROUTE_CLS = {
   guess: { label: tr("Guess"), long: tr("Could not be deduced") },
   hint: { label: tr("Hint"), long: tr("Placed with a hint") },
 };
-// Games analysed before "thought ahead" got named numbers: run the analysis again from the stored moves and add them.
-// Erased numbers are not stored, but wrong numbers do not count in the position anyway, so the result is the same.
-// Stored summaries from before the error episodes: recompute them from the stored moves (fast, no new analysis)
-function refreshRouteSummaries() {
-  let changed = false;
-  games.forEach((g) => {
-    if (!g.moves || (g.route && g.route.ctx !== undefined)) return;
-    markErrors(g.moves);
-    g.route = routeSummary(g.moves);
-    g.conc = null;
-    changed = true;
-  });
-  if (changed) saveGames();
-}
-function upgradeAheadVia() {
-  const todo = games.filter((g) => g.moves && g.code && g.moves.some((m) => m.cls === "ahead" && !m.via));
-  const next = () => {
-    const g = todo.shift();
-    if (!g) return;
-    let p;
-    try {
-      p = puzzleFromCode(g.code);
-    } catch (e) {
-      g.moves.forEach((m) => m.cls === "ahead" && !m.via && (m.via = []));
-      return next();
-    }
-    const raw = [];
-    g.moves.forEach((m) => {
-      if (m.hint) raw.push({ hint: m.hint, hc: m.c, t: m.hintT != null ? m.hintT : m.t });
-      raw.push({ c: m.c, v: m.v, t: m.t, h: m.cls === "hint" ? 1 : 0 });
-    });
-    runRoute(p, raw, (list) => {
-      g.moves.forEach((m, k) => {
-        if (m.cls === "ahead" && !m.via) m.via = (list[k] && list[k].c === m.c && list[k].via) || [];
-      });
-      saveGames();
-      setTimeout(next, 50);
-    });
-  };
-  setTimeout(next, 1500);
-}
 function runRoute(p, moves, done, typ) {
   try {
     const w = newWorker();
@@ -86,10 +45,7 @@ function startRoute(rec) {
       return o;
     });
     g.route = routeSummary(list);
-    g.conc = concOf(g, baseline(g.id)); // the after-game lapses (takeaway.js) and the other modes' line
-    rec.conc = g.conc;
-    const cl = document.getElementById("concLine");
-    if (cl) cl.innerHTML = concWarnHtml(g);
+    g.rfit = routeVer(); // the weights' version the analysis was made with (main.js reanalyseOld)
     rec.route = g.route;
     rec.moves = g.moves;
     if (rec.camp) campKeep(rec);
@@ -101,6 +57,7 @@ function startRoute(rec) {
       keepWhy(g);
       // the game into the statistics' record; its seal onto the solved page (statui.js)
       statOnGame(g, () => {
+        modeAfterGame(g); // the mode's step reads the judgement and the place (newgame.js)
         const sh = document.querySelector(".sheet .solved");
         if (sh && view === "game") sealFill(sh, g);
       });
@@ -159,9 +116,8 @@ function median(arr) {
 //    unusual time, the latest first within each;
 //  - the ordinary ones go first.
 // The storage-full fallback can let go of the games worth a look (notable: false) and, last, of the noted ones (notes: false).
-// Why a game is worth keeping, as letters: m a moment worth a second look, r a record, t an unusual time (under half or over
-// under 0.4 or over twice your estimate), h help used or not solved; "-" an ordinary game. Worked out once, while the
-// moves are there.
+// Why a game is worth keeping, as letters: m a moment worth a second look, r a record, t an unusual time (faster or slower
+// than 98 % of your normal), h help used or not solved; "-" an ordinary game. Worked out once, while the moves are there.
 function keepWhy(g) {
   if (g.keepWhy) return g.keepWhy;
   if (!g.moves) return "";
@@ -171,8 +127,8 @@ function keepWhy(g) {
     if (t && t.moments && t.moments.length) w += "m";
   } catch (e) {}
   if (g.solved && !g.hints && games.some((x) => x !== g) && isRecordGame(g)) w += "r";
-  const r = g.est && g.solved ? g.ms / 1000 / g.est : null;
-  if (r != null && (r > 2 || r < 0.4)) w += "t";
+  const p = g.solved ? (expectedAfter(g) || {}).place : null;
+  if (p != null && (p <= 0.02 || p >= 0.98)) w += "t";
   if (g.hints || g.revealed || !g.solved) w += "h";
   return (g.keepWhy = w || "-");
 }
@@ -208,24 +164,14 @@ function trimMoves(keep, opts) {
     markErrors(g.moves);
     keepWhy(g); // stays with the summary
     if (!g.route || g.route.ctx === undefined) g.route = routeSummary(g.moves);
-    if (g.conc == null) g.conc = concOf(g, baseline(g.id));
     delete g.moves;
   }
   return list.length;
 }
 // Storage: how much do the stored data take up, and how much of it is route details (moves)?
 function storageInfo() {
-  let total = 0;
-  const keys = {};
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k || !k.startsWith(APP.id + ".")) continue;
-      const len = k.length + (localStorage.getItem(k) || "").length;
-      keys[k.slice(7)] = len;
-      total += len;
-    }
-  } catch (e) {}
+  const keys = dataSizes(),
+    total = Object.values(keys).reduce((s, x) => s + x, 0);
   const withMoves = games.filter((g) => g.moves);
   const movesLen = withMoves.reduce((s, g) => s + JSON.stringify(g.moves).length, 0);
   // What do the newest k games' moves cost? (for "frees about")
@@ -275,7 +221,7 @@ function baseline(excludeId, micro) {
 function routeChart(list, p) {
   const W = 330,
     H = 180,
-    L = 24,
+    X0 = 24,
     R = 8,
     T = 10,
     B = 24,
@@ -285,7 +231,7 @@ function routeChart(list, p) {
   const lvOf = (m) => (m.cls === "wrong" || m.cls === "guess" ? 0 : pos(m.cls === "hint" ? m.avail || TT.SINGLES : moveLevel(m)));
   const top = Math.min(TT.list().length, Math.max(3, ...list.map(lvOf), ...list.map((m) => pos(m.avail || TT.SINGLES))) + 1);
   const tmax = Math.max(1000, ...list.map((m) => m.t));
-  const x = (t) => L + ((W - L - R) * t) / tmax;
+  const x = (t) => X0 + ((W - X0 - R) * t) / tmax;
   const y = (v) => T + (H - T - B) * (1 - (v - 1) / Math.max(1, top - 1));
   const col = {
     easy: "var(--indigo)",
@@ -299,8 +245,8 @@ function routeChart(list, p) {
   const step = top > 7 ? 2 : 1;
   for (let v = 1; v <= top; v += step)
     s +=
-      `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
-      `<text x="${L - 7}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
+      `<line x1="${X0}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+      `<text x="${X0 - 7}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
   [0, 0.5, 1].forEach(
     (f) =>
       (s += `<text x="${x(f * tmax)}" y="${H - 6}" font-size="10" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}" fill="var(--mute)">${fmt(f * tmax)}</text>`),
@@ -360,8 +306,8 @@ function routeChart(list, p) {
               ? tr("needed anyway, done early")
               : ROUTE_CLS[m.cls].long;
     let tip = tr("Move {k} · {cell} = {v} · found after {time}: {what}", { k: i + 1, cell: nm, v: m.v, time: fmtS(m.dt / 1000), what });
-    if (lv && m.cls !== "hint") tip += ` · ${LEVEL_TECH[lv]}`;
-    if (m.avail && (m.cls !== "easy" || m.early) && m.cls !== "hint" && m.cls !== "wrong") tip += " · " + tr("easiest: {tech}", { tech: LEVEL_TECH[m.avail] });
+    if (lv && m.cls !== "hint") tip += ` · ${TT.lower(lv)}`;
+    if (m.avail && (m.cls !== "easy" || m.early) && m.cls !== "hint" && m.cls !== "wrong") tip += " · " + tr("easiest: {tech}", { tech: TT.lower(m.avail) });
     s += `<rect x="${Math.min(x0, x1 - 6)}" y="${yy - 9}" width="${Math.max(12, x1 - x0 + 6)}" height="18" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
   s +=
@@ -382,21 +328,16 @@ const list2 = (arr) => (arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join("
 // A lesson is one easy number that was ready while you spent time on something else: harder moves, guesses, thinking ahead or a long
 // search. All moves while the same number was ready are gathered into one lesson, so the same number is not shown several times.
 // A long search for the easiest number itself (which was hard to spot) is also a lesson.
-// Thinking ahead alone is not a lesson (it is not a mistake), and long searches while many easy numbers were ready belong
-// under concentration. A lesson must have cost at least 8 seconds more than normal. Sorted by what it cost.
+// Thinking ahead alone is not a lesson (it is not a mistake), a long search while many easy numbers were ready is a lapse
+// (takeaway.js), and a move you were away for (route.js judgeMoves) is nothing. A lesson must have cost at least 8 seconds
+// more than normal. Sorted by what it cost.
 function routeLessons(g) {
   const list = g.moves;
   if (!list || !list.length) return [];
   markErrors(list);
   const base = baseline(g.id);
   const usual = (L) => (base[L] ? base[L].med : L === TT.SINGLES ? 4 : 8 * TT.rung(L) ** 2);
-  const gameMed = median(list.filter((m) => m.cls !== "hint" && m.cls !== "wrong").map((m) => m.dt / 1000));
-  const lapse = new Set(((concGet(g) || {}).idx || []).filter((i) => list[i] && list[i].cls !== "wrong"));
-  const isStuck = (m) => {
-    const bl = base[m.avail],
-      sec = m.dt / 1000;
-    return m.avail && (bl ? sec >= Math.max(30, 2.5 * bl.med) : sec >= Math.max(45, 3 * gameMed));
-  };
+
   const P2 = g.code ? routePuzzle(g) : null;
   const before = (i) => {
     if (!P2) return null;
@@ -425,14 +366,14 @@ function routeLessons(g) {
     out.find((L) => {
       if (!L.e || known[L.e.c]) return false;
       const r = P2.tu.routeMove(known, L.e.c, L.e.v);
-      return r && r.direct <= avail;
+      return r && !TT.harder(r.direct, avail);
     });
   const byKey = new Map(),
     out = [];
   list.forEach((m, i) => {
     if (!judged(m) || m.cls === "wrong" || !(m.dt > 0)) return;
     const kind = m.cls === "harder" || m.cls === "guess" || m.cls === "ahead" ? m.cls : null;
-    const stuck = isStuck(m) && !lapse.has(i);
+    const stuck = !!m.stuck && !isLapse(m); // a lapse on an easy number is shown as such (takeaway.js)
     if (!kind && !stuck) return;
     const known = before(i);
     // Your own move was one of the easiest: the long search was for it, not for another number that was just as easy
@@ -565,7 +506,7 @@ function lessonHtml(g, L, nm, tipShown) {
   const base = baseline(g.id);
   const m0 = g.moves[L.parts[0].i];
   const lvl = L.e ? L.e.L : m0.avail;
-  const head = L.e ? `${nm(L.e.c)} = ${L.e.v} · ${esc(LEVEL_TECH[lvl])}` : `${nm(m0.c)} = ${m0.v} · ${esc(LEVEL_TECH[m0.avail])}`;
+  const head = L.e ? `${nm(L.e.c)} = ${L.e.v} · ${esc(TT.lower(lvl))}` : `${nm(m0.c)} = ${m0.v} · ${esc(TT.lower(m0.avail))}`;
   const facts = [];
   if (L.parts.some((x) => x.type !== "self")) facts.push(tr("Waiting during {parts}", { parts: lessonParts(L) }));
   if (L.self) facts.push(base[lvl] ? tr("Searched for it (usually {usual})", { usual: fmtS(base[lvl].med) }) : tr("Searched for it"));
@@ -575,11 +516,11 @@ function lessonHtml(g, L, nm, tipShown) {
   let tip = "";
   const spot = lvl === 1 && L.e ? spotTip(g, L.e, L.parts[0].i) : null;
   if (spot) tip = `<p class="lstip"><b>${tr("Next time")}</b> ${spot}</p>`;
-  else if (TECH_TIP[lvl] && !tipShown.has(lvl)) {
+  else if (TT.tip(lvl) && !tipShown.has(lvl)) {
     tipShown.add(lvl);
-    tip = `<p class="lstip"><b>${tr("Next time")}</b> ${TECH_TIP[lvl]}</p>`;
+    tip = `<p class="lstip"><b>${tr("Next time")}</b> ${TT.tip(lvl)}</p>`;
   }
-  const guide = L.e && GAME.guide && GUIDE_IDS[L.e.tech] ? `<button class="link" type="button" data-guide="${L.e.tech}">${tr("Read about {tech} in the guide", { tech: TECH_NAMES_UI[L.e.tech] })}</button>` : "";
+  const guide = L.e && GAME.guide && TT.guide(L.e.tech) ? `<button class="link" type="button" data-guide="${L.e.tech}">${tr("Read about {tech} in the guide", { tech: inText(TT.label(L.e.tech)) })}</button>` : "";
   return (
     `<div class="lshead"><b class="k">${head}</b><span class="lstime">${fmt((L.spent + L.selfDt) * 1000)}</span></div>` +
     `<p class="lsfacts">${facts.join(" · ")}</p>` +
@@ -591,8 +532,8 @@ function lessonHtml(g, L, nm, tipShown) {
 function lessonShort(L, nm, g) {
   const e = L.e;
   if (!e) return null;
-  const tech = LEVEL_TECH[e.L];
-  const tip = (e.L === TT.SINGLES && g && spotTip(g, e, L.parts[0].i)) || TECH_TIP[e.L];
+  const tech = TT.lower(e.L);
+  const tip = (e.L === TT.SINGLES && g && spotTip(g, e, L.parts[0].i)) || TT.tip(e.L);
   return (
     (L.parts.some((x) => x.type !== "self")
       ? tr("{cell} = {v} ({tech}) was waiting during {parts}.", { cell: nm(e.c), v: e.v, tech, parts: lessonParts(L) })
@@ -632,7 +573,7 @@ function showRoute(g, back) {
         cmp = d >= 1.4 ? tr("slower than usual") : d <= 0.7 ? tr("faster than usual") : "";
       }
       return (
-        `<tr><td>${TT.num(L)}</td><td>${esc(LEVEL_TECH[L])}</td><td>${times[L].length}</td><td><b>${fmtS(med)}</b></td><td>${bl ? fmtS(bl.med) : "–"}</td></tr>` +
+        `<tr><td>${TT.num(L)}</td><td>${esc(TT.lower(L))}</td><td>${times[L].length}</td><td><b>${fmtS(med)}</b></td><td>${bl ? fmtS(bl.med) : "–"}</td></tr>` +
         (cmp
           ? `<tr><td></td><td colspan="4" style="border-top:0;padding-top:0;color:var(--mute)">${cmp}</td></tr>`
           : "")
@@ -704,7 +645,7 @@ function showRoute(g, back) {
   const section = (title, count, body, open) =>
     `<details class="rdet"${open ? " open" : ""}><summary><span>${title}</span>${count !== "" ? `<small>${count}</small>` : ""}</summary>${body}</details>`;
   const lapses = concRouteHtml(g, nm);
-  const nLapse = (concGet(g) || { idx: [] }).idx.filter((i) => list[i] && list[i].cls !== "wrong").length;
+  const nLapse = list.filter((m) => judged(m) && isLapse(m)).length;
 
   openSheet(
     `<h2>${tr("Your solving route")}</h2><p class="sub" style="color:var(--mute)">${esc(BAND[gBand(g)])} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" })} · ${fmt(g.ms)}</p>` +
@@ -913,7 +854,7 @@ function mboardHtml(g, i, mode) {
       miniBoard(P2, known, null, { c: m.c, v: m.v, col: "var(--bad)" }) +
       `</figure>`;
     const rightCol = hh
-      ? `<figure class="mbcol"><figcaption><b style="color:var(--indigo)">${h ? tr("The right number") : tr("The easiest move then")}</b><br>${cvTag(nm, hh.cell, hh.v, "var(--indigo)")} · ${esc(LEVEL_TECH[hh.hardestLevel])}</figcaption>` +
+      ? `<figure class="mbcol"><figcaption><b style="color:var(--indigo)">${h ? tr("The right number") : tr("The easiest move then")}</b><br>${cvTag(nm, hh.cell, hh.v, "var(--indigo)")} · ${esc(TT.lower(hh.hardestLevel))}</figcaption>` +
         stepsHtml(P2, known, hh, { c: hh.cell, v: hh.v, col: "var(--indigo)" }) +
         `</figure>`
       : "";
@@ -923,7 +864,7 @@ function mboardHtml(g, i, mode) {
   const onlyOne = () => {
     const mine = P2.tu.explainMove(known, m.c, m.v);
     return (
-      `<div class="mbpair one"><figure class="mbcol"><figcaption><b style="color:var(--indigo)">${tr("How it could be found")}</b><br>${cvTag(nm, m.c, m.v, "var(--indigo)")}${mine ? " · " + esc(LEVEL_TECH[mine.hardestLevel]) : ""}</figcaption>` +
+      `<div class="mbpair one"><figure class="mbcol"><figcaption><b style="color:var(--indigo)">${tr("How it could be found")}</b><br>${cvTag(nm, m.c, m.v, "var(--indigo)")}${mine ? " · " + esc(TT.lower(mine.hardestLevel)) : ""}</figcaption>` +
       stepsHtml(P2, known, mine, { c: m.c, v: m.v, col: "var(--indigo)" }) +
       `</figure></div>`
     );
@@ -937,7 +878,7 @@ function mboardHtml(g, i, mode) {
     if (!others.length) return onlyOne();
     const mine = P2.tu.explainMove(known, m.c, m.v);
     const left =
-      `<figure class="mbcol"><figcaption><b style="color:var(--warn)">${tr("What you found")}</b><br>${cvTag(nm, m.c, m.v, "var(--warn)")}${mine ? " · " + esc(LEVEL_TECH[mine.hardestLevel]) : ""}</figcaption>` +
+      `<figure class="mbcol"><figcaption><b style="color:var(--warn)">${tr("What you found")}</b><br>${cvTag(nm, m.c, m.v, "var(--warn)")}${mine ? " · " + esc(TT.lower(mine.hardestLevel)) : ""}</figcaption>` +
       stepsHtml(P2, known, mine, { c: m.c, v: m.v, col: "var(--warn)" }) +
       `</figure>`;
     const right =
@@ -948,7 +889,7 @@ function mboardHtml(g, i, mode) {
         null,
         others.map(([c, v]) => ({ c, v, col: "var(--indigo)" })).concat([{ c: m.c, v: m.v, col: "var(--warn)" }]),
       ) +
-      `<p class="mbtext">${TT.beyond(ready.level) ? tr("All the numbers that could be found with {tech} at that moment.", { tech: LEVEL_TECH[ready.level] }) : GAME.directAll}</p></figure>`;
+      `<p class="mbtext">${TT.beyond(ready.level) ? tr("All the numbers that could be found with {tech} at that moment.", { tech: TT.lower(ready.level) }) : GAME.directAll}</p></figure>`;
     return `<div class="mbpair">${left}${right}</div>`;
   }
   // Could the move be found more easily by placing other numbers in your head first (thought ahead)? Then that route is shown,
@@ -958,7 +899,7 @@ function mboardHtml(g, i, mode) {
   let mine,
     extra = "",
     lvl = null;
-  if (r && r.ahead && r.ahead.level < r.direct && !m.aheadSlow) {
+  if (r && r.ahead && TT.harder(r.direct, r.ahead.level) && !m.aheadSlow) {
     const kk = known.slice();
     let best = null;
     for (const [c, v] of r.ahead.via) {
@@ -978,13 +919,13 @@ function mboardHtml(g, i, mode) {
         (settings.coords
           ? tr("first {via} in your head ({tech}), then {cell} ({tech2})", {
               via: viaTxt,
-              tech: LEVEL_TECH[best.h.hardestLevel],
+              tech: TT.lower(best.h.hardestLevel),
               cell: nm(m.c),
-              tech2: LEVEL_TECH[fin.hardestLevel],
+              tech2: TT.lower(fin.hardestLevel),
             })
           : tr("first the dashed numbers in your head ({tech}), then this one ({tech2})", {
-              tech: LEVEL_TECH[best.h.hardestLevel],
-              tech2: LEVEL_TECH[fin.hardestLevel],
+              tech: TT.lower(best.h.hardestLevel),
+              tech2: TT.lower(fin.hardestLevel),
             }));
     } else {
       mine = fin;
@@ -1002,7 +943,7 @@ function mboardHtml(g, i, mode) {
   // least: your own number. The app cannot see how you found it, only the easiest route to it: "at least {technique}"
   const panel = (h, col, title, c, v, hd, extra, L, least) => {
     L = L || (h ? h.hardestLevel : 0);
-    const tech = L ? (least ? tr("at least {tech}", { tech: LEVEL_TECH[L] }) : LEVEL_TECH[L]) : "";
+    const tech = L ? (least ? tr("at least {tech}", { tech: TT.lower(L) }) : TT.lower(L)) : "";
     return (
       `<figure class="mbcol"><figcaption><b style="color:${col}">${title}</b><br>${cvTag(nm, c, v, col)}${tech ? " · " + esc(tech) : ""}${extra || ""}</figcaption>` +
       stepsHtml(P2, known, h, { c, v, col }, hd) +
@@ -1041,111 +982,10 @@ function bindMboards(root, g) {
     if (det.open) fill(det);
   });
 }
-// ---------- Concentration in a single game
-// A "lapse" is a place where there should have been nothing to search for:
-//   - an easy number (naked/hidden single), while at least 3 easy numbers were possible, that still took over 3 times your normal time (at least 20 sec.)
-//   - a wrong number
-// Lapses per 100 moves are compared with what is normal for you.
-function concOf(g, base) {
-  if (!g.moves) return g.conc || null;
-  markErrors(g.moves);
-  const mv = g.moves.filter(judged);
-  if (mv.length < 8) return null;
-  const easyT = mv.filter((m) => m.avail === TT.SINGLES && m.cls === "easy" && !m.early).map((m) => m.dt / 1000);
-  const norm = base[TT.SINGLES] ? base[TT.SINGLES].med : easyT.length ? median(easyT) : 8;
-  const thr = Math.max(20, 3 * norm);
-  const slips = [];
-  g.moves.forEach((m, i) => {
-    if (!judged(m)) return;
-    if (m.cls === "wrong") slips.push({ i, kind: "err" });
-    else if (m.avail === TT.SINGLES && (m.nAvail || 0) >= 3 && m.dt / 1000 >= thr && !m.early) slips.push({ i, kind: "slow" }); // a move needed anyway is work, not a lapse
-  });
-  const slow = slips.filter((x) => x.kind === "slow").length,
-    err = slips.length - slow;
-  return {
-    n: mv.length,
-    slow,
-    err,
-    rate: (100 * slips.length) / mv.length,
-    thr: Math.round(thr),
-    norm: Math.round(norm),
-    idx: slips.map((x) => x.i),
-    late: slips.filter((x) => g.moves[x.i].t > 0.5 * g.ms).length,
-  };
-}
-// Concentration is computed only once per game, as long as the history is unchanged (otherwise the statistics get slow
-// with many games: each computation needs your normal time from all other games)
-let CONC_KEY = "",
-  CONC_MEMO = new Map();
-const histKey = () => games.length + ":" + (games.length ? games[games.length - 1].id : "") + ":" + (games.length ? games[games.length - 1].route?.n : "");
-function concGet(g) {
-  if (g.conc) return g.conc;
-  if (!g.moves) return null;
-  const k = histKey();
-  if (k !== CONC_KEY) {
-    CONC_KEY = k;
-    CONC_MEMO = new Map();
-  }
-  if (!CONC_MEMO.has(g.id)) {
-    const c = concOf(g, baseline(g.id));
-    if (c) g.conc = c; // stored with the game (as with the analysis), so it does not have to be computed again
-    CONC_MEMO.set(g.id, c);
-  }
-  return CONC_MEMO.get(g.id);
-}
-// Your normal level: the median of lapses per 100 moves in earlier games
-let RATES_KEY = "",
-  RATES = [];
-function concUsual(excludeId) {
-  const k = histKey();
-  if (k !== RATES_KEY) {
-    RATES_KEY = k;
-    RATES = games.map((g) => [g.id, concGet(g)]).filter((x) => x[1]).map(([id, c]) => [id, c.rate]);
-  }
-  const r = RATES.filter((x) => x[0] !== excludeId).map((x) => x[1]);
-  return r.length >= 3 ? median(r) : null;
-}
-// 0 = fine, 1 = dip, 2 = lost focus
-function concState(c, usual) {
-  if (!c) return 0;
-  const k = c.slow + c.err,
-    u = usual == null ? 4 : usual;
-  return k >= 3 && c.rate >= Math.max(8, 2 * u) ? 2 : k >= 2 && c.rate >= Math.max(5, 1.5 * u) ? 1 : 0;
-}
-function concLineHtml(g) {
-  if (g.routePending) return "";
-  const c = concGet(g);
-  if (!c) return "";
-  const usual = concUsual(g.id),
-    st = concState(c, usual);
-  const what = [
-    c.slow ? (c.slow === 1 ? tr("1 easy number took over {s} sec.", { s: c.thr }) : tr("{n} easy numbers took over {s} sec.", { n: c.slow, s: c.thr })) : "",
-    c.err ? tr("{n} errors", { n: c.err }) : "",
-  ]
-    .filter(Boolean)
-    .join(" " + tr("and") + " ");
-  if (!st)
-    return `<p class="insight" style="text-align:left;margin:10px 0 0"><b>${tr("Concentration: fine.")}</b> ${what ? tr("{what}, which is within your usual range.", { what }) : tr("No lapses: no easy numbers dragged on, and no errors.")}</p>`;
-  // Was the previous game in the same session affected too?
-  const ctx = contexts(),
-    me = ctx[g.id],
-    sorted = games.slice().sort((a, b) => (a.end < b.end ? -1 : 1)),
-    k = sorted.findIndex((x) => x.id === g.id);
-  const prev = k > 0 && me && me.idx > 1 ? sorted[k - 1] : null;
-  const prevBad = prev && concState(concGet(prev), concUsual(prev.id)) > 0;
-  const late = c.late >= 2 && c.late > 0.6 * (c.slow + c.err) ? " " + tr("Most of them came in the second half of the game.") : "";
-  const advice = prevBad
-    ? " <b>" + tr("This is the second game in a row. A break will probably help more than another puzzle.") + "</b>"
-    : st === 2
-      ? " " + tr("If the next game looks the same, it's time for a break.")
-      : "";
-  const head = st === 2 ? tr("You lost focus along the way.") : tr("A dip in concentration.");
-  return `<p class="insight warn" style="text-align:left;margin:10px 0 0"><b>${head}</b> ${tr("{what}, even though there were several easy numbers to take.", { what: what[0].toUpperCase() + what.slice(1) })}${late}${advice}</p>`;
-}
+// The lapses on the route: long searches for an easy number while several were ready (route.js isLapse); the errors
+// are in their own section
 function concRouteHtml(g, nm) {
-  const c = concGet(g);
-  // Only the slow easy numbers; the errors are in their own section
-  const idx = c ? c.idx.filter((i) => g.moves[i] && g.moves[i].cls !== "wrong") : [];
+  const idx = g.moves.map((m, i) => (judged(m) && isLapse(m) ? i : -1)).filter((i) => i >= 0);
   if (!idx.length) return "";
   return (
     `<ul class="notable">` +
@@ -1157,7 +997,7 @@ function concRouteHtml(g, nm) {
           `<li><b class="k">${tr("Move {k}", { k: i + 1 })} · ${nm(m.c)} = ${m.v} · ${tr("{time} in", { time: fmt(m.t) })}</b><br>` +
           (m.cls === "wrong"
             ? tr("Wrong number.")
-            : tr("Searched for {time}, even though {n} easy numbers were available. An easy number usually takes you {s} sec.", { time: fmt(m.dt), n: m.nAvail, s: c.norm }) +
+            : tr("Searched for {time}, even though {n} easy numbers were available. An easy number usually takes you {s} sec.", { time: fmt(m.dt), n: m.nAvail, s: m.nrm }) +
               mboardSlot(g, { i }, "easy")) +
           `</li>`
         );
@@ -1187,41 +1027,19 @@ function concBoardHtml(g, i) {
   );
 }
 
-// Context for each game: number in the session (a break under 30 min = the same session) and time of day
-function contexts() {
-  const out = {},
-    sorted = games.slice().sort((a, b) => (a.end < b.end ? -1 : 1));
-  let prevEnd = 0,
-    idx = 0,
-    sessStart = 0;
-  sorted.forEach((g) => {
-    const end = +new Date(g.end),
-      start = end - g.ms;
-    if (start - prevEnd < 30 * 60000 && prevEnd) idx++;
-    else {
-      idx = 1;
-      sessStart = start;
-    }
-    const h = new Date(start).getHours();
-    out[g.id] = { idx, into: (start - sessStart) / 60000, part: h >= 5 && h < 11 ? 0 : h < 17 ? 1 : h < 22 ? 2 : 3 };
-    prevEnd = end;
-  });
-  return out;
-}
-// ---------- Rating against reality: does the difficulty match your time and your experience?
-function feltExport() {
+// ---------- Rating against reality: does the difficulty match your time?
+function gradeExport() {
   return (
-    tr("{name}: rating vs experience", { name: APP.name }) + "\n" +
+    tr("{name}: grade and time", { name: APP.name }) + "\n" +
     games
-      .filter((g) => g.felt != null || g.solved)
+      .filter((g) => g.solved)
       .slice(-60)
       .map((g) =>
         [
           g.code,
           tr("rated {v}", { v: dec(gradeFor(g)) }) + (g.scale === 2 ? "" : " " + tr("(old scale)")),
-          g.tech ? LEVEL_TECH[g.tech] : "",
+          g.tech ? TT.lower(g.tech) : "",
           plText(g),
-          g.felt != null ? tr("felt {f}", { f: FELT[g.felt + 2].toLowerCase() }) : tr("no rating"),
           fmt(g.ms),
           tr("{n} hints", { n: g.hints || 0 }),
           g.route ? Math.round((100 * g.route.easy) / Math.max(1, g.route.n)) + "% " + tr("easiest") : "",
@@ -1269,7 +1087,7 @@ function ratingPanel() {
   // the chart: time per cell on a log scale against the grade, one dashed line per size
   const W = 320,
     H = 170,
-    L = 30,
+    X0 = 30,
     R = 8,
     T = 8,
     B = 24;
@@ -1277,11 +1095,11 @@ function ratingPanel() {
     x1 = Math.ceil(Math.max(...pts.map((p) => p.x)) + 0.01),
     yl = Math.log(Math.max(0.5, Math.min(...pts.map((p) => p.y)) * 0.85)),
     yh = Math.log(Math.max(...pts.map((p) => p.y)) * 1.15);
-  const X = (v) => L + ((W - L - R) * (v - x0)) / Math.max(1, x1 - x0),
+  const X = (v) => X0 + ((W - X0 - R) * (v - x0)) / Math.max(1, x1 - x0),
     Y = (v) => T + (H - T - B) * (1 - (Math.log(v) - yl) / Math.max(0.01, yh - yl));
   let s = `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("Computed difficulty against your time per cell")}">`;
   [1, 2, 5, 10, 20, 50, 100, 200].filter((v) => Math.log(v) >= yl && Math.log(v) <= yh).forEach((v) => {
-    s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
+    s += `<line x1="${X0}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
   });
   for (let v = x0; v <= x1; v++) s += `<text x="${X(v)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="var(--mute)">${v}</text>`;
   sizes.forEach((k) => {
@@ -1298,7 +1116,7 @@ function ratingPanel() {
   pts.forEach((p) => {
     const g = p.g,
       d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
-    const tip = `${d}: ${BAND[gBand(g)]} ${dec(p.x)} · ${g.cols}×${g.rows} · ${tr("{s} sec. per cell", { s: dec(p.y, 1) })}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}${g.felt != null ? " · " + tr("felt {f}", { f: FELT[g.felt + 2].toLowerCase() }) : ""}`;
+    const tip = `${d}: ${BAND[gBand(g)]} ${dec(p.x)} · ${g.cols}×${g.rows} · ${tr("{s} sec. per cell", { s: dec(p.y, 1) })}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}`;
     s +=
       `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${g.hints ? "var(--cell)" : "var(--indigo)"}" stroke="${g.hints ? "var(--indigo)" : "var(--cell)"}" stroke-width="2"/>` +
       `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="12" fill="transparent" data-tip="${esc(tip)}"/>`;
@@ -1338,30 +1156,13 @@ function ratingPanel() {
     s +
     perSize +
     split;
-  // Experience
-  const felt = games.filter((g) => g.felt != null);
-  if (felt.length) {
-    const by = {};
-    felt.forEach((g) => (by[gBand(g)] = by[gBand(g)] || []).push(g.felt));
-    out +=
-      `<h4 style="margin:14px 0 2px;font-size:13px">${tr("Your experience ({n} rated)", { n: felt.length })}</h4><table class="data"><tr><th>${tr("Grade")}</th><th class="num">${tr("Count")}</th><th>${tr("Felt on average")}</th></tr>` +
-      Object.keys(by)
-        .map(Number)
-        .sort((a, b) => a - b)
-        .map((L) => {
-          const a = by[L].reduce((x, y) => x + y, 0) / by[L].length;
-          return `<tr><td>${L} · ${esc(BAND[L])}</td><td class="num">${by[L].length}</td><td>${a <= -0.5 ? tr("easier than rated") : a >= 0.5 ? tr("harder than rated") : tr("as rated")} (${a > 0 ? "+" : ""}${dec(a, 1)})</td></tr>`;
-        })
-        .join("") +
-      `</table>`;
-  } else out += `<p class="caveat">${tr("After solving a puzzle you can say how it felt. Your answers are collected here.")}</p>`;
   return (
-    out + `<button class="tablelink" type="button" id="feltCopy">${tr("Copy puzzles and ratings so the rating can be adjusted")}</button></div>`
+    out + `<button class="tablelink" type="button" id="gradeCopy">${tr("Copy the puzzles with their grade and time")}</button></div>`
   );
 }
 
 // The guide's section per technique (the Skill tab's "Practise next", statui.js)
-const guideTechOf = (L) => TT.methods(L)[0]; // a unit's guide entry: its first method's (GUIDE_IDS is by method)
+const guideTechOf = (L) => TT.methods(L)[0]; // a unit's guide entry: its first method's (guide pages are by method)
 function bindFocus(root) {
   root.querySelectorAll("[data-train]").forEach(
     (b) =>
@@ -1410,8 +1211,8 @@ function timePanel() {
           tipT = " · " + tr("recent {a}, before {b}", { a: fmtS(median(recent[L])), b: fmtS(median(older[L])) });
         }
         return (
-          `<div class="barrow" data-tip="${esc(LEVEL_TECH[L])}: ${tr("median {median} over {n} moves", { median: fmtS(med), n })}${tipT}"><span class="n">${TT.num(L)}</span>` +
-          `<span class="name">${esc(LEVEL_TECH[L])} <small style="color:var(--mute)">· ${n}</small></span><span class="cnt" style="font-size:13px">${fmtS(med)}</span>` +
+          `<div class="barrow" data-tip="${esc(TT.lower(L))}: ${tr("median {median} over {n} moves", { median: fmtS(med), n })}${tipT}"><span class="n">${TT.num(L)}</span>` +
+          `<span class="name">${esc(TT.lower(L))} <small style="color:var(--mute)">· ${n}</small></span><span class="cnt" style="font-size:13px">${fmtS(med)}</span>` +
           `<span class="best" style="color:${trend.startsWith("↓") ? "var(--indigo)" : trend.startsWith("↑") ? "var(--warn)" : "var(--mute)"};font-weight:700">${trend}</span>` +
           `<span class="track"><span class="fill" style="display:block;width:${((100 * med) / maxM).toFixed(1)}%"></span></span></div>`
         );
@@ -1491,7 +1292,7 @@ function gameSheet(g) {
       (g.np != null && Math.abs(g.np - g.value) >= 0.1
         ? `<p class="sub">${penUsed(g) === true ? (g.pen < PEN_MIN ? tr("Counted with pencil (your setting). Without pencil: {v}.", { v: dec(g.np) }) : tr("Played with pencil. Without pencil: {v}.", { v: dec(g.np) })) : penUsed(g) === false ? tr("Played without pencil. With pencil: {v}.", { v: dec(g.value) }) : tr("With pencil: {a}. Without pencil: {b}.", { a: dec(g.value), b: dec(g.np) })}</p>`
         : "") +
-      `<p style="color:var(--mute)">${new Date(g.end).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${g.solved ? tr("solved in {time}", { time: fmt(g.ms) }) : tr("not solved")}${g.solved && g.seal && g.seal.expected ? " · " + tr("expected {t}", { t: estFmt(g.seal.expected) }) : g.solved && g.lv ? " · " + tr("estimate {t}", { t: estFmt(g.est || estimateSec(myCal(), g.lv, g.rows * g.cols)) }) : ""}</p>` +
+      `<p style="color:var(--mute)">${new Date(g.end).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${g.solved ? tr("solved in {time}", { time: fmt(g.ms) }) : tr("not solved")}${g.solved && g.lv && expectedAfter(g) ? " · " + tr("expected {t}", { t: estFmt(expectedAfter(g).median) }) : ""}</p>` +
       `<div class="menu">` +
       menuItem(
         "gRoute",
@@ -1529,18 +1330,18 @@ function routePanel() {
     pct = Math.round((100 * sum("easy")) / N);
   const W = 320,
     H = 110,
-    L = 26,
+    X0 = 26,
     B = 14,
-    bw = Math.min(22, (W - L) / last.length - 3);
+    bw = Math.min(22, (W - X0) / last.length - 3);
   let bars = `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("Share of easiest moves in your recent games")}">`;
   [0, 50, 100].forEach((v) => {
     const yy = 6 + (H - B - 6) * (1 - v / 100);
-    bars += `<line x1="${L}" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${L - 6}" y="${yy + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
+    bars += `<line x1="${X0}" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${yy + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
   });
   last.forEach((g, i) => {
     const v = (100 * g.route.easy) / g.route.n,
       h = Math.max(2, ((H - B - 6) * v) / 100),
-      xx = L + 4 + i * ((W - L - 4) / last.length);
+      xx = X0 + 4 + i * ((W - X0 - 4) / last.length);
     const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
     bars += `<path d="M${xx} ${H - B}v${-(h - 4)}a4 4 0 0 1 4 -4h${bw - 8}a4 4 0 0 1 4 4v${h - 4}z" fill="var(--indigo)" data-tip="${esc(d + " · " + BAND[gBand(g)] + " " + dec(gradeFor(g)) + ": " + tr("{pct} % easiest moves", { pct: Math.round(v) }))}"/>`;
   });

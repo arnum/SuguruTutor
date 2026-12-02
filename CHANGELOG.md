@@ -5,6 +5,101 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-02a
+
+### Added
+- **Pause:** tap the clock (or Pause in the menu). The time stops and the board is covered until you tap again.
+
+### Changed
+- **Practice is rated like a chess puzzle,** in the drills and the practice games (ordinary games keep Skill, Focus and
+  Performance). Your rating is a **step** on each board ladder, 1 to 6, the boards themselves, instead of a speed level
+  0 to 10 that most players started at 0 and stayed at. Each board is judged against the normal time for it: found in
+  that time or faster counts fully (so the speed your fingers allow never pulls you down), three times it or "Show me"
+  not at all. The step moves a lot at first (about a step a board), little once it has settled (a botched board after
+  20 moves it a seventh of a step), and more again after a break. It starts in the middle. The next board is one you
+  make about three times in four; at first, harder ones until the trend levels. After a round: each board, why, and how
+  far it moved your step; the chart shows each round's end with how sure it is. A board you were away for does not
+  count. Your levels become steps (level − 2), not very sure yet.
+- **One expected time, told by its place in your normal range.** The time's bar shows a tick at the expected time, your
+  normal range as a band, and underneath "Faster than 70 % of your normal" instead of a share of the expected time,
+  which was unfair on short boards, where the hand speed is much of the time. The seal, the bar, the praise, the game
+  list, the campaign and training all use it; Sudoku, 4×4 and new players get the old curve through the same function.
+- **The modes follow your Skill, each with its own aim.** Relax is for flow: below your Skill, down a little when you get
+  stuck, take a hint or give up, up when it goes smoothly; the clock does not count. Challenge is a stretch: above your
+  Skill (never under it), up after a solve without help at your normal pace or faster. Learn picks the technique and
+  plays it at its band, moved by that technique's moments in the game. Each says what it picked and from what. The old
+  per-size grades go; each mode starts again from its default.
+- **One recommendation:** the home row, the solved page, the statistics, the practice chooser and Learn suggest the same
+  thing: the basics while they are not fluent, otherwise where your Skill has most to gain, otherwise (until the
+  statistics know you) the campaign's next step.
+- **Each move is judged once,** after the game: away (an easy number that took over six times your normal and a
+  minute) no longer counts against Skill, Focus or the lessons; stuck is the same for the lessons, the lapses and
+  Relax; the after-game note on a quick hard step uses the same mark. Your games are analysed again once.
+- **The campaign's bar** moves by the place: at your normal pace or faster on the first board passes the step.
+- **The timed trial's level is on the grade scale** ("level 4.2"); its limit is unchanged, the same for everybody.
+- **Pencil marks no longer switch the grade during play** (no badge or toast); the grade with pencil is settled when the
+  game ends.
+
+### Removed
+- **The feel question after a game,** with its table and export (the grade check now copies the puzzles with their grade
+  and time), **the personal grade** ("for you ≈") and the time estimate before a game, and **the old concentration
+  line** on the solved page (Focus replaces it).
+
+- **A puzzle's technique is the one its easiest route needs,** everywhere: the line under the board, "About this puzzle",
+  the stored game, and "require a technique" in New game, training and the campaign. Before, Suguru labelled a puzzle
+  by a second, older solver, which disagreed on about 1 puzzle in 25 and changed the game's technique at the next
+  regrade.
+- **"About this puzzle" lists the techniques from easy to hard,** numbered by their place, with how many numbers on
+  the route need each. The one marked hardest is the label's.
+- **Your earlier games are analysed again when the grading changes,** not only regraded: a move counts the technique
+  today's solver finds for it (after the nook, XY-Wing and W-Wing, about 1 move in 12). Your Skill, Performance and
+  Focus move once. The reference times are fitted again on the analysed games, so Focus and Performance stay level
+  across the grades (what-ifs now count as slower to find).
+- **Export, import and reset cover everything.** Export and import now carry the campaign, the timed trials, training,
+  the practice log and the modes' grades; reset clears the games, their statistics and the modes' grades, and keeps
+  practice, campaign and training. An export from an older build is still read.
+- **The guides use the app's technique names** ("Level 7 · Single-number chain"). The Sudoku guide is rebuilt from
+  today's hints, so some examples are new boards.
+- **A statistics tab with nothing to show yet says so,** instead of jumping back to the overview.
+- **Hints and grading are a little faster** (the solver no longer compares the board as text after each step).
+
+### Fixed
+- **A guest's games went into your statistics record.** Guest mode now keeps every one of its keys apart, and ending
+  guest mode no longer leaves the guest's game in storage.
+- **The campaign and training looked for the mixed triple (Suguru) in band 9,** so its boards took up to 20 s and came
+  out around 7.3. It is in band 6, where its boards are found in a second.
+- **New game counted the solved puzzles per grade over all sizes;** it now counts them on the chosen size.
+- **Smaller slips of the same kind:** techniques were compared by their numbers, which no longer follow the order since
+  the mixed triple came in. The after-game note on your fastest hard step ranked the mixed triple above the what-ifs;
+  the route analysis's checks whether the easiest technique was at hand, and how much harder your steps were than
+  needed, read it as harder than a chain; and training the mixed triple did not count a chain as a harder step.
+
+### Changed (behind the scenes)
+- **One file list** (`web/files.json`) in layers: identity and texts, game data, the pure core, data, services,
+  screens, start-up. `tools/files.py` writes each `index.html`'s scripts, each `sw.js` and each `worker.js` from it,
+  and the tools load the same layers through one loader (`tools/lib/load.js`).
+- **One data registry** (`web/shared/js/data.js`): every stored key says whether it is yours, how it is exported and
+  merged, and whether reset clears it; one data version (4) with its steps, used at start, on import and by the tools.
+  The dead fields `pv`, `oldValue`, `thirds` and `pace` are dropped. Version 5 drops `felt`, `feltOld`, `conc` and
+  `est`, the modes' old grades, and turns the practice levels into ratings.
+- **One rating helper** (`rating.js`, Glicko-1) for the campaign, the timed trial and practice, which each had a copy.
+- **Technique facts only in the technique table** (`tools/grade/techniques.json`): each unit's band, par and texts in
+  both games. Eight lists in the code are gone (`LEVELS`, `LEVEL_TECH`, `LEVEL_INFO`, `TECH_TIP`, `TECH_LABELS`,
+  `TECH_NAMES_UI`, `GUIDE_IDS`, `gradeStart`), and so is the engine's `TECH`.
+- **One solver:** Suguru's rater (about 500 lines) is replaced by the tutor, as in Sudoku. The same puzzles come out
+  for 96 of 102 test requests; a band-9 board takes about 15 % longer to find, the other bands about the same. The
+  Java version grades as the app does (253 puzzles), but still generates with its own rater.
+- **Skill's grade profiles are made again** (`tools/grade/profiles.js`, 330 Suguru and 220 Sudoku puzzles), each with
+  the techniques its cheapest route uses, those inside a what-if too; before, they listed what the old rater applied.
+  `fit_reference.py --sudoku` now writes Sudoku's copy of the reference as well.
+- **`CLAUDE.md`** says how the work is done, for anyone (or any session) picking it up: the aim, the rules, the
+  conventions, the release steps and the words used. The READMEs (both languages) describe the new structure, and
+  `tools/lang_sync.py` adds Danish texts from a file and drops unused ones.
+- **`tools/check.py`** checks that it stays so, and runs before every deploy: the translations, the generated files,
+  no technique compared by its number, every stored key in the registry, the pure core free of the page and storage,
+  and a headless run of both apps (a board per mode played to the end, every statistics tab, a guest game, export →
+  import → export).
+
 ## 2026-11-28a
 
 ### Added

@@ -7,7 +7,7 @@
 // screens round them (grades to one decimal, Focus to a whole %).
 
 const SM = {
-  V: "2026-11-28", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
+  V: "2026-12-02", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
   N_NORMAL: 15, // your normal: the median of your last N readings on a board size
   SESSION_GAP: 1800, // seconds without play that end a session; the normal is held still during a session
   W_WRONG: 5, // seconds added to Focus's reading per wrong number on a basic
@@ -109,6 +109,7 @@ function smSteps(g) {
         U,
         miss: m.cls === "hint" || m.cls === "guess" || !!m.chk || !!m.hint,
         marked: m.cls === "hint" || !!m.hint,
+        away: !!m.away, // you were away (route.js judgeMoves): in the time, not in Focus or Skill
         t: (m.dt || 0) / 1000 + pend,
         own: (m.dt || 0) / 1000,
         wrong,
@@ -136,13 +137,13 @@ function smFacts(g) {
     end = Date.parse(g.end) / 1000,
     full = !!(g.moves && g.moves.some((m) => m.cls));
   // the easy moves: a basic that the board needed and you used (the first move, the opening look, left out)
-  const bas = steps.filter((s) => s.i > 0 && smIsBasic(s.U) && (!s.N || smIsBasic(s.N)) && !s.marked);
+  const bas = steps.filter((s) => s.i > 0 && smIsBasic(s.U) && (!s.N || smIsBasic(s.N)) && !s.marked && !s.away);
   const actual = bas.reduce((a, s) => a + s.t, 0) + SM.W_WRONG * bas.reduce((a, s) => a + s.wrong, 0),
     ref = bas.reduce((a, s) => a + s.refU, 0),
     ref2 = bas.reduce((a, s) => a + s.refU * s.refU, 0);
   // the expected time's own reading: seconds on every step the board needed a basic for, whatever you used for it
   // (a harder way round is part of how you usually play), against the basic's reference
-  const easy = steps.filter((s) => s.i > 0 && !smHard(s.N || s.U) && (s.refN || s.refU)),
+  const easy = steps.filter((s) => s.i > 0 && !smHard(s.N || s.U) && (s.refN || s.refU) && !s.away),
     timeE = easy.reduce((a, s) => a + s.t, 0),
     refE = easy.reduce((a, s) => a + (s.refN || s.refU), 0);
   const ratios = bas.map((s) => s.own / s.refU).sort((a, b) => a - b);
@@ -480,7 +481,16 @@ function smExpected(R, f, sp) {
     totals.push(t);
   }
   totals.sort((a, b) => a - b);
-  return { median: totals[totals.length >> 1], lo: totals[Math.floor(0.1 * totals.length)], hi: totals[Math.floor(0.9 * totals.length)] };
+  return { median: totals[totals.length >> 1], lo: totals[Math.floor(0.1 * totals.length)], hi: totals[Math.floor(0.9 * totals.length)], draws: totals };
+}
+// A time's place among the draws of your normal: the share of them that are slower (0.7 = faster than 70 % of your
+// normal). A time is read by its place, never as a share of the expected time: placing a number takes about a second
+// however well you know it, so a share would ask every second to shrink alike (TODO.md, package 2).
+function smPlace(draws, sec) {
+  if (!draws || !draws.length) return null;
+  let k = 0;
+  while (k < draws.length && draws[k] <= sec) k++;
+  return (draws.length - k) / draws.length;
 }
 
 // The seal for a game, from the record before it; then the record is updated with the game.
@@ -511,6 +521,9 @@ function statAddGame(R, g) {
         rep: sk.repertoire,
         speed: sk.speed,
         expected: ex.median,
+        expLo: ex.lo,
+        expHi: ex.hi,
+        place: smPlace(ex.draws, actual), // the game's place in your normal (statui.js placeText)
       });
     }
   }

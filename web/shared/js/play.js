@@ -4,14 +4,10 @@ function pushUndo() {
   undoStack.push({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot() });
   if (undoStack.length > 300) undoStack.shift();
 }
-// a note written (a pencil mark, or a colour or link of the chain tool): it counts towards the grade with pencil
+// a note written (a pencil mark, or a colour or link of the chain tool): counted, and the grade with or without pencil is
+// settled when the game ends (gradeFor)
 function penAdded() {
-  const stake = penStake();
-  meta.pen = (meta.pen || 0) + 1; // used to choose the grade with/without pencil
-  if (stake && stake.left === 1) {
-    toast(tr("This game now counts as played with pencil: {a}.", { a: dec(stake.pen) }));
-    renderStatus(); // the heading switches to the grade with pencil
-  }
+  meta.pen = (meta.pen || 0) + 1;
 }
 function input(d) {
   if (chainTool && !solved) return chainPad(d); // the chain tool: the numbers choose the number to colour or link (chains.js)
@@ -304,7 +300,7 @@ function renderHint() {
     last = hint.k === d.views.length - 1;
   $("hintNav").hidden = false;
   $("hintTag").textContent = v.nudge
-    ? tr("Hint · {tech} · a nudge in the right direction", { tech: LEVEL_TECH[d.hardestLevel] })
+    ? tr("Hint · {tech} · a nudge in the right direction", { tech: TT.lower(d.hardestLevel) })
     : tr("Hint") + " · " + v.title;
   // without cell names the text points at the board; a screen reader gets the version with cell names instead
   $("hintText").innerHTML =
@@ -327,9 +323,9 @@ function renderHint() {
   $("hintNext").textContent = last ? tr("Place {v}", { v: d.v }) : v.nudge ? tr("Show explanation") : tr("Next");
   $("hintDots").innerHTML = d.views.map((_, i) => '<i class="' + (i <= hint.k ? "on" : "") + '"></i>').join("");
   const tech = v.tech !== undefined ? v.tech : d.hardest;
-  $("hintGuide").hidden = !GAME.guide || !GUIDE_IDS[tech]; // games without a guide, or a technique without an example, do not show the link
+  $("hintGuide").hidden = !GAME.guide || !TT.guide(tech); // games without a guide, or a technique without an example, do not show the link
   $("hintGuide").dataset.tech = tech;
-  $("hintGuide").textContent = tr("Read about {tech} in the guide", { tech: TECH_NAMES_UI[tech] });
+  $("hintGuide").textContent = tr("Read about {tech} in the guide", { tech: inText(TT.label(tech)) });
 }
 $("hintPrev").onclick = () => {
   if (hint && hint.data && hint.k > 0) {
@@ -374,7 +370,7 @@ $("hintGuide").onclick = () => {
 
 // ---------- Guide: inside the app when it is self-hosted, otherwise in a new window
 function openGuide(tech) {
-  const anchor = tech != null && GUIDE_IDS[tech] ? "#" + GUIDE_IDS[tech] : "";
+  const anchor = tech != null && TT.guide(tech) ? "#" + TT.guide(tech) : "";
   const page = LANG === BASE_LANG ? "guide.html" : "guide-" + LANG + ".html";
   if (location.protocol === "file:") {
     window.open(page + anchor, "_blank", "noopener");
@@ -394,6 +390,7 @@ const IC = {
   check: '<path d="M4 12l5 5L20 6"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   restart: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  pause: '<path d="M9 5v14M15 5v14"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   share: '<path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -407,6 +404,26 @@ const IC = {
     '<path d="M12 5.5a3 3 0 0 0-5.4-1.8A3 3 0 0 0 4 8a3 3 0 0 0 .5 5.3A3.2 3.2 0 0 0 7 18.5a3 3 0 0 0 5 1.2z"/><path d="M12 5.5a3 3 0 0 1 5.4-1.8A3 3 0 0 1 20 8a3 3 0 0 1-.5 5.3 3.2 3.2 0 0 1-2.5 5.2 3 3 0 0 1-5 1.2z"/><path d="M12 5.5v14.2"/>',
   target: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/>',
 };
+// A pause you take yourself (tap the clock, or Pause in the menu): the time stops and the board is covered until you
+// tap it. Not in a timed trial, where the clock is the point. A break you did not announce is judged after the game
+// (route.js judgeMoves: away).
+function setPause(on) {
+  if (on && (!P || solved || (meta && meta.trial))) return;
+  paused = !!on;
+  syncClock();
+  const board = document.querySelector("#v-game .board");
+  let cov = $("pauseCover");
+  if (paused && board && !cov) {
+    cov = document.createElement("button");
+    cov.type = "button";
+    cov.id = "pauseCover";
+    cov.className = "pausecover";
+    cov.innerHTML = `<b>${tr("Paused")}</b><span>${tr("The time has stopped. Tap to go on.")}</span>`;
+    cov.onclick = () => setPause(false);
+    board.appendChild(cov);
+  } else if (!paused && cov) cov.remove();
+  renderStatus();
+}
 function showMenu() {
   openSheet(
     `<div class="menu">` +
@@ -417,6 +434,7 @@ function showMenu() {
         : menuItem("mCheck", IC.check, tr("Check for errors"), (meta.checks ? tr("used {n}×", { n: meta.checks }) + " · " : "") + tr("counts as a hint")) +
           menuItem("mReveal", IC.eye, reveal ? tr("Hide solution") : tr("Show solution"), reveal ? "" : tr("counts as given up"))) +
       menuItem("mRestart", IC.restart, tr("Start over")) +
+      (meta.trial || solved ? "" : menuItem("mPause", IC.pause, tr("Pause"), tr("the time stops"))) +
       `</div><div class="menu">` +
       menuItem("mInfo", IC.info, tr("About the puzzle and its difficulty")) +
       (meta.trial ? "" : menuItem("mTools", IC.pen, tr("Pencil and chains"), tr("how they work"))) +
@@ -463,6 +481,10 @@ function showMenu() {
             }),
           280,
         );
+      });
+      on("mPause", () => {
+        closeSheet();
+        setPause(true);
       });
       b.querySelector("#mRestart").onclick = () => {
         closeSheet();
@@ -564,18 +586,24 @@ async function shareCode() {
 
 // ---------- About the puzzle (difficulty)
 function showRating() {
-  const r = P.rating;
-  const hardestIdx = r.uses.reduce((best, u, i) => (u > 0 ? i : best), -1);
-  const items = E.TECH.map((t, i) => {
-    const used = r.uses[i] > 0;
-    return (
-      `<li class="${used ? "" : "unused"} ${i === hardestIdx ? "hardest" : ""}"><span class="lv">${t.level}</span><span class="name"${i === hardestIdx ? ` data-hardest="${tr("hardest")}"` : ""}>${t.label}</span>` +
-      `<span class="n">${used ? "×" + r.uses[i] : "–"}</span><span class="d">${t.desc}</span></li>`
-    );
-  }).join("");
+  // the techniques the puzzle's route uses (the grade's; an older game's rating has the rater's), the hardest marked
+  const uses = (P.grade && P.grade.uses) || P.rating.uses,
+    top = TT.methods(techOf(P)).filter((i) => uses[i] > 0),
+    hardestIdx = top.length ? top.reduce((a, b) => (uses[b] >= uses[a] ? b : a)) : -1;
+  // this game's methods, in the table's order (from easy to hard)
+  const items = TT.list()
+    .flatMap((c) => TT.methods(c))
+    .filter((i) => TT.label(i))
+    .map((i) => {
+      const used = uses[i] > 0;
+      return (
+        `<li class="${used ? "" : "unused"} ${i === hardestIdx ? "hardest" : ""}"><span class="lv">${TT.num(TT.unitOf(i))}</span><span class="name"${i === hardestIdx ? ` data-hardest="${tr("hardest")}"` : ""}>${TT.label(i)}</span>` +
+        `<span class="n">${used ? "×" + uses[i] : "–"}</span><span class="d">${TT.desc(i)}</span></li>`
+      );
+    })
+    .join("");
   openSheet(
     `<div class="rating"><h2>${tr("Why {v}?", { v: levelValue(P) })}</h2>` +
-      personalLineHtml(shownGrade(P), P.rating.level) +
       penLineHtml(P.grade) +
       profileHtml(P.grade) +
       `<h3>${tr("Puzzle code")}</h3><p>${GAME.codeNote}</p><div class="codebox">${P.code}</div>` +
@@ -655,7 +683,7 @@ function visText(h) {
 function penReason(k, h) {
   switch (k) {
     case "nopenT":
-      return tr("{tech} requires remembering the cells' options", { tech: inText(E.TECH[h.T].label) });
+      return tr("{tech} requires remembering the cells' options", { tech: inText(TT.label(h.T)) });
     case "multiT":
       return h.multi === 1 ? tr("1 cell is left with several options after the elimination") : tr("{n} cells are left with several options after the elimination", { n: h.multi });
     case "memT":
@@ -725,7 +753,7 @@ function profileHtml(g0) {
         tr("On average {n} places to make progress from. Fewer places make the next number harder to spot.", { n: f(g.avgOpts) }),
       );
   } else {
-    const techName = E.TECH[h.T].label;
+    const techName = TT.label(h.T);
     const mem =
       h.mem === 0
         ? tr("Nothing needs to be remembered.")
@@ -741,7 +769,7 @@ function profileHtml(g0) {
       row("+" + f(h.memT), tr("Memory."), mem) +
       row("+" + f(h.lenT), tr("Length."), h.len === 1 ? tr("The reasoning has 1 link.") : tr("The reasoning has {n} links.", { n: h.len })) +
       (h.innerT
-        ? row("+" + f(h.innerT), tr("Along the way."), tr("Along the way in the assumption you need {tech}.", { tech: list2((h.inner || []).map((t) => esc(inText(E.TECH[t].label)))) }))
+        ? row("+" + f(h.innerT), tr("Along the way."), tr("Along the way in the assumption you need {tech}.", { tech: list2((h.inner || []).map((t) => esc(inText(TT.label(t))))) }))
         : TT.method(h.T).within != null
           ? row("+0", tr("Along the way."), tr("Along the way in the assumption there are only singles."))
           : "") +
@@ -760,11 +788,11 @@ function profileHtml(g0) {
           " " +
           tr("Each of the others adds a little, and repeats of the same technique count less and less. The addition is at most {max}.", { max: dec(1) }),
       );
-    if (E.TECH[h.T].level !== g.tech)
+    if (TT.unitOf(h.T) !== g.tech)
       rows += row(
         tr("NB"),
         "",
-        tr("The most advanced technique in the puzzle is {tech}, but it is not the heaviest step here.", { tech: esc(LEVEL_TECH[g.tech]) }),
+        tr("The most advanced technique in the puzzle is {tech}, but it is not the heaviest step here.", { tech: esc(TT.lower(g.tech)) }),
       );
   }
   return (
@@ -774,17 +802,14 @@ function profileHtml(g0) {
       esc(tr("The number is the heaviest step (peak) plus an addition for how many heavy steps there are (load). It measures effort, not which technique is used.")),
     ) +
     effortStrip(g) +
-    `<dl class="profile">${rows}<dt><b>${f(total)}</b></dt><dd><b>${BAND[band]}</b>${total >= GW.cap ? " " + tr("(the scale stops at {max})", { max: dec(GW.cap) }) : ""}</dd></dl>` +
-    estLineHtml(g0.lv, P ? P.rows * P.cols : undefined, g0.value, P && P.rows, P && P.cols)
+    `<dl class="profile">${rows}<dt><b>${f(total)}</b></dt><dd><b>${BAND[band]}</b>${total >= GW.cap ? " " + tr("(the scale stops at {max})", { max: dec(GW.cap) }) : ""}</dd></dl>`
   );
 }
 
-const FELT = [tr("Much easier"), tr("Easier"), tr("About right"), tr("Harder"), tr("Much harder")];
 function showSolved(rec) {
   if (view !== "game") return;
   const st = streaks();
-  const gNow = games.find((g) => g.id === rec.id),
-    feltNow = gNow && gNow.felt != null ? gNow.felt : null;
+  const gNow = games.find((g) => g.id === rec.id);
   let record = "";
   if (rec.solved && !rec.hints) {
     const prev = games.filter(
@@ -819,9 +844,6 @@ function showSolved(rec) {
       `<div class="actions sbtns"><span id="sPractice"></span><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button></div>` +
       `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
       `<div id="focusLine">${gNow && !gNow.routePending ? focusNoteHtml(gNow) : ""}</div>` +
-      `<p class="feltq">${tr("How did it feel compared with {v}?", { v: dec(gradeFor(rec)) })}</p><div class="seg felt" id="feltSeg">` +
-      FELT.map((t, i) => `<button type="button" data-f="${i - 2}" aria-pressed="${feltNow === i - 2}">${t}</button>`).join("") +
-      `</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="sStats">${tr("Statistics")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
       if (gNow && gNow.moves && !gNow.routePending) {
@@ -833,16 +855,6 @@ function showSolved(rec) {
         closeSheet();
         newSame();
       };
-      b.querySelectorAll("#feltSeg button").forEach(
-        (x) =>
-          (x.onclick = () => {
-            const g = games.find((y) => y.id === rec.id);
-            if (!g) return;
-            g.felt = +x.dataset.f;
-            saveGames();
-            b.querySelectorAll("#feltSeg button").forEach((y) => y.setAttribute("aria-pressed", y === x));
-          }),
-      );
       b.querySelector("#routeLine").onclick = () => {
         const g = games.find((x) => x.id === rec.id);
         if (g && g.moves) {
@@ -865,26 +877,18 @@ function showSolved(rec) {
     },
   );
 }
-// "Practise {technique}" after the game: the technique of the first moment that has a drill
+// "Practise {technique}" after the game: what to practise next (statui.js whatToPractise, the same answer as home,
+// Statistics and Learn)
 function fillPractice(root, g) {
   const slot = root.querySelector("#sPractice");
   if (!slot) return;
-  let L = null;
-  try {
-    const t = takeaway(g);
-    const m = t && t.moments.find((x) => DRILL_TECHS.includes(x.L));
-    if (m) L = m.L;
-  } catch (e) {}
-  slot.innerHTML = L ? `<button class="secondary big" type="button" id="sPractise">${tr("Practise {tech}", { tech: LEVEL_TECH[L] })}</button>` : "";
+  const w = whatToPractise(),
+    L = w ? w.L : null;
+  slot.innerHTML = L ? `<button class="secondary big" type="button" id="sPractise">${tr("Practise {tech}", { tech: TT.lower(L) })}</button>` : "";
   const b = slot.querySelector("#sPractise");
   if (b)
     b.onclick = () => {
       closeSheet();
-      setTimeout(() => startDrill(L), 280);
+      setTimeout(() => practise(L), 280);
     };
-}
-// The concentration line after the game only when something was off
-function concWarnHtml(g) {
-  const h = concLineHtml(g);
-  return h.includes("insight warn") ? h : "";
 }

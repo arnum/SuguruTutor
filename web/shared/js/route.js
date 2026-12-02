@@ -122,6 +122,7 @@ function analyzeRoute(SE, p, moves, onProgress, typ) {
       m.early = 1;
     }
   });
+  judgeMoves(out, typ);
   // The longest searches: what was the easiest move while you were searching?
   out
     .map((m, i) => ({ m, i }))
@@ -211,8 +212,54 @@ function markEpisodes(list) {
   });
   return list;
 }
-// Moves that count in rating the route: not hints, not follow-on errors and not moves placed on a wrong board
-const judged = (m) => m.cls !== "hint" && !m.amid && !m.unsure && !m.slip && !(m.cls === "wrong" && m.follow);
+// The move judgement, in one place (2 Dec. 2026: before, several screens had their own idea of "slow"). After the
+// analysis each placed number may get one of:
+//   away  a step the basics could do (singles, neighbour elimination) took over MJ.AWAY times your normal for it, and at
+//         least MJ.AWAY_S seconds: you were away (the phone, the door), not searching. Every judgement after the game
+//         skips it (the moments, the practice suggestion, the mode's step, Focus and Skill); the time and Performance
+//         count the game as it went. A pause you take yourself (tap the clock) is not in the time at all.
+//   stuck any other long search: over MJ.STUCK times your normal for the easiest technique there was, and at least
+//         MJ.STUCK_S seconds (without a normal: MJ.STUCK_GAME times this game's median move, at least MJ.STUCK_S0).
+//         The moments and Relax's stalls read it.
+//   quick a hard step at under MJ.QUICK times your normal for its technique (the note on your quickest hard step).
+// m.nrm keeps the normal it was judged against (seconds), for the screens to say so. typ: your normal seconds per
+// technique (analysis.js typicalTimes); the basics' fall back on this game's own easy moves.
+const MJ = { V: 1, AWAY: 6, AWAY_S: 60, STUCK: 2.5, STUCK_S: 30, STUCK_GAME: 3, STUCK_S0: 45, QUICK: 0.6 };
+// The analysis's version: the weights' and the judgement's. A game analysed with another is analysed again (main.js).
+const routeVer = () => GW.fit + "." + MJ.V;
+function judgeMoves(list, typ) {
+  const med = (a) => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : null);
+  const easyMed = med(list.filter((m) => m.cls === "easy" && m.avail === TT.SINGLES && m.dt > 0).map((m) => m.dt / 1000)),
+    gameMed = med(list.filter((m) => m.cls !== "hint" && m.cls !== "wrong" && m.dt > 0).map((m) => m.dt / 1000)) || 8,
+    normal = (L) => (typ && typ[L]) || (L === TT.SINGLES ? easyMed : null);
+  const basic = (L) => L === TT.SINGLES || L === TT.code("neighbour");
+  for (const m of list) {
+    delete m.away;
+    delete m.stuck;
+    delete m.quick;
+    if (m.cls === "wrong" || m.cls === "hint" || !(m.dt > 0) || !m.avail) continue;
+    const sec = m.dt / 1000,
+      n = normal(m.avail);
+    if (basic(m.avail) && n && sec >= Math.max(MJ.AWAY_S, MJ.AWAY * n)) {
+      m.away = 1;
+      m.nrm = Math.round(n * 10) / 10;
+    } else if (n ? sec >= Math.max(MJ.STUCK_S, MJ.STUCK * n) : sec >= Math.max(MJ.STUCK_S0, MJ.STUCK_GAME * gameMed)) {
+      m.stuck = 1;
+      if (n) m.nrm = Math.round(n * 10) / 10;
+    }
+    const L = moveLevel(m),
+      nl = normal(L);
+    if (!m.away && !m.stuck && TT.beyond(L) && L !== TT.GUESS && nl && sec <= MJ.QUICK * nl) {
+      m.quick = 1;
+      m.nrm = Math.round(nl * 10) / 10;
+    }
+  }
+  return list;
+}
+// A long search for an easy number while several were ready (at least 3): a lapse of attention, shown as such
+const isLapse = (m) => !!m.stuck && m.avail === TT.SINGLES && (m.nAvail || 0) >= 3 && !m.early;
+// Moves that count in rating the route: not hints, not follow-on errors, not moves placed on a wrong board, not away
+const judged = (m) => m.cls !== "hint" && !m.amid && !m.unsure && !m.slip && !m.away && !(m.cls === "wrong" && m.follow);
 // The level of the move itself: the route in your head if it was easier, unless the move took too long for that (aheadSlow)
 const ownLevel = (m) => (m.aheadSlow ? m.direct : TT.min(m.direct, m.ahead || TT.GUESS));
 // Which level the move really needed (the one the time is attributed to)
@@ -226,7 +273,7 @@ function moveLevel(m) {
       : m.cls === "harder"
         ? ownLevel(m)
         : m.cls === "guess"
-          ? 13
+          ? TT.GUESS
           : 0;
 }
 function routeSummary(list) {
@@ -248,7 +295,7 @@ function routeSummary(list) {
     unsure: list.filter((m) => m.unsure).length,
     slips: list.filter((m) => m.slip).length,
     checks: list.reduce((a, m) => a + (m.chk || 0), 0),
-    excess: harder.length ? harder.reduce((s, m) => s + (ownLevel(m) - m.avail), 0) / harder.length : 0,
+    excess: harder.length ? harder.reduce((s, m) => s + (TT.rank(ownLevel(m)) - TT.rank(m.avail)), 0) / harder.length : 0,
     tEasy: avgT(a.filter((m) => m.cls === "easy")),
     tOther: avgT(a.filter((m) => m.cls === "harder" || m.cls === "ahead")),
     times: a.reduce((o, m) => {

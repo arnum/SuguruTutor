@@ -1,0 +1,85 @@
+# Working on Suguru and Sudoku
+
+Read this first. [README.md](README.md) describes the apps and their structure, [TODO.md](TODO.md) the open work (the
+four packages of the refactor first), [CHANGELOG.md](CHANGELOG.md) what has been done and why. The tools have their own
+READMEs: `tools/grade/README.md` (the grade, the technique table) and `tools/stats/README.md` (the statistics model).
+
+## The aim
+Everything clear, and still detailed. Fun to just play, with options to learn. Easy to expand and change, which is why
+the architecture matters.
+
+## The rules
+They decide every change and every new feature.
+- **One concept, one name, one scale, one owner,** on screen and in code. Three scales on screen: the grade (band words
+  only for grade bands), the time, and Focus (100 = your usual). A new number says which of the three it uses.
+- **The record is what happened,** and the player declares the exceptions (the pause, the pencil style). Nothing is
+  judged during play; judgements come after the game.
+- **Each screen answers one question.** On-screen text says what a thing is, never how it is calculated; how lives in
+  Debug and in the tools' READMEs.
+- **Teach with boards, summarise with the seal.** Show, don't tell; one thing at a time.
+- **Words, colours and icons mean one thing** across the app.
+- **Find the cause, not the symptom.** A fix that patches one case of a deeper problem (a share of a time where the
+  time has a fixed part, say) is the wrong fix; name the cause and fix that.
+- **In code:** only the technique table (`tools/grade/techniques.json`, read through `TT`) knows techniques, and
+  techniques are ordered by it, never by their code numbers; only the statistics model answers "how long should this
+  take" and "how did it go"; only the move judgement judges a move; only the data registry (`web/shared/js/data.js`)
+  knows the stored keys; screens render and compute nothing; the pure core (the layers the worker loads, in
+  `web/files.json`) never touches the page or storage. Plain scripts, no build step: deploy is a folder copy, and the
+  apps also run as artifacts.
+- `python3 tools/check.py` checks what can be checked of this (and a short headless run of both apps); the deploy
+  runs it too. `--static` skips the browser.
+
+## Working with the user
+- Short answers. Honesty over positivity: constructive, not negative. Say plainly what did not work or does not
+  hold, with the numbers.
+- The user likes analogies and connections to other fields, and simple, elegant, holistic solutions.
+- When a review or a proposal is asked for, the user comments before anything goes into TODO.md, unless they say to
+  add it.
+- After each finished task, send TODO.md.
+- **The user's email address is private:** never put it in files, commits, artifacts or anything sent to a service.
+
+## Conventions
+- **Languages:** English in the code, the changelog, the TODO and the READMEs; `README.da.md` and
+  `tools/grade/README.da.md` are Danish versions to keep in step. The apps' texts are English in `tr("…")`, with the
+  Danish in `web/shared/js/lang/da.js` (the technique table's texts too). `python3 tools/lang_sync.py NEW.json` adds
+  Danish lines and drops unused ones; `python3 tools/check_lang.py` reports what is missing.
+- **The changelog:** changes go under `## Next build` at the top until a build is made, in the sections Changed, Fixed
+  and Changed (behind the scenes). Write what changed for the player and why, with the numbers measured.
+- **The TODO:** open work only; built work leaves it (the changelog has it). Each item says what is wrong today and
+  what it should become; how to build it is left open unless that matters. Numbers that still need setting from data
+  go under Tuning.
+- **Generated files:** the weights and the technique table (`python3 tools/grade/gen.py`), the apps' script lists
+  (`python3 tools/files.py`, from `web/files.json`), the guides (`tools/guide/`), the statistics reference and profiles
+  (`tools/stats/fit_reference.py`, `tools/grade/profiles.js`). Change the source, then regenerate.
+
+## Releasing (only when the user says so)
+Building is on hold until the user asks for a build; collect changes under `## Next build` meanwhile.
+1. Set `APP_BUILD` in `web/shared/js/build.js` (the date and a letter per release that day: `2026-11-28a`), and rename
+   `## Next build` to it.
+2. Run `python3 tools/check.py`.
+3. Zip the repository (without `__pycache__` and `java/out/*`) as `suguru-repo.zip` for the user.
+4. Publish both apps as artifacts (the user's: Suguru `d6aa0525-b9ee-4c98-99ee-a66792a53c49`, Sudoku
+   `f5ae61d0-9e3c-45db-9945-cd8a6ba08248`): `web/shared/**` and `web/<game>/**` without `sw.js`, as a patch, removing
+   files that were deleted. The artifact's root `index.html` is a small page of its own that opens the game; it does
+   not change.
+
+## Words used
+- **Grade:** a puzzle's difficulty as effort (1 to 9 and up; `5.1`). **Band:** its whole part, with a band word
+  ("Very hard"). With and without pencil.
+- **Technique (unit)** and **method:** a unit is what a player learns and what a level means (pairs, chains); a method
+  is one way of doing it (a naked or a hidden pair). Both live in the technique table.
+- **The tutor:** the one solver; its hints, its ladder (`rate`, which the generator uses) and the cheapest route
+  (`solveProfile`), on which the grade is priced. A puzzle's technique is the hardest on that route.
+- **Skill, Performance, Focus:** the statistics model. Skill is what you can do (on the grade scale), Performance how
+  one game went (on the grade scale), Focus your concentration on the easy moves (100 = your usual).
+- **Your normal** and **the place:** a game's expected time is the median of your normal (the model's draws), with its
+  range; a time is told by its place in that range ("faster than 70 % of your normal"), never as a share of it.
+- **The modes:** Manual, Relax, Challenge, Learn, each a distance from your Skill with its own aim (flow, a stretch, a
+  technique); also the daily puzzle, the timed trial (its own statistics, a level on the grade scale) and the campaign
+  (one step per technique).
+- **Practice** (Danish "Træning"): the drills (short rounds where one technique is next) and the practice games
+  (Cascade, What changed?, Sweep, Count them, Quick call), each rated as a **step** on its board ladder (1 to 6, a
+  rating with an uncertainty, like a chess puzzle rating). **Training boards** (Danish "Øvelse"): a whole board that
+  starts where a chosen technique is the next step.
+- **The route analysis:** your moves replayed against the tutor after the game; **moments** are the boards it shows,
+  the **seal** the game's summary mark. Each move is judged once there (route.js `judgeMoves`: away, stuck, quick).

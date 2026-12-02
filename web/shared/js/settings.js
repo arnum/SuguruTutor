@@ -193,8 +193,7 @@ function renderSettings() {
       text: tr("All {n} saved games will be deleted from this device. This cannot be undone.", { n: games.length }),
       ok: tr("Delete statistics"),
       onOk: () => {
-        games = [];
-        saveGames(true);
+        dataReset(); // your games and what is computed from them (data.js)
         statReset();
         renderSettings();
         toast(tr("Statistics have been reset"));
@@ -274,7 +273,7 @@ function storageSheet() {
   );
 }
 function exportData() {
-  const data = JSON.stringify({ app: APP.id, v: 1, levelsV: LEVELS_V, build: APP_BUILD, exported: new Date().toISOString(), history: games, drills: store.get("drills", {}), practiceLog: store.get("practicelog", []), campaign: store.get("campaign", null), trials: store.get("trials", null), training: store.get("training", []) });
+  const data = JSON.stringify(dataExport()); // everything DATA_KEYS exports (data.js)
   openSheet(
     `<h2>${tr("Export statistics")}</h2><p>${tr("Copy the text and paste it under “Import” on the other device or version.")}</p>` +
       (noteCount().fresh ? `<p class="sub">${tr("The new debug notes come along and count as copied.")}</p>` : "") +
@@ -325,49 +324,15 @@ function importData() {
           toast(tr("That is not a {name} export", { name: APP.name }));
           return;
         }
-        // an export from before the levels were renumbered (26 Nov. 2026): moved along first (main.js)
-        if ((d.levelsV || 1) < LEVELS_V) {
-          d.history.forEach(levelsGame);
-          if (d.drills) d.drills = levelsDrills(d.drills);
-        }
-        const have = new Set(games.map((g) => g.id));
-        const add = d.history.filter((g) => g && g.id && !have.has(g.id) && typeof g.ms === "number");
-        games = games.concat(add).sort((a, b2) => (a.end < b2.end ? -1 : 1));
-        ARCH_N = 0; // the order may have changed: rewrite all of it
-        saveGames(true);
-        if (add.length) statReset(); // the statistics' record is read again from all the games
-        if (d.drills && typeof d.drills === "object") mergeDrills(d.drills);
+        // every exported key joined with what is here (data.js); the new games are regraded before the statistics read
+        // them again (main.js, statui.js)
+        const added = dataImport(d);
+        if (!regradeOld()) statReset();
         closeSheet();
         renderSettings();
-        toast(add.length ? tr("{n} games imported", { n: add.length }) : tr("No new games to import"));
+        toast(added ? tr("{n} games imported", { n: added }) : tr("No new games to import"));
       };
       b.querySelector("#ioClose").onclick = closeSheet;
     },
   );
-}
-// Practice levels from another device: the logs are joined, and the level is taken from the device that practised last
-function mergeDrills(other) {
-  const all = Object.assign({}, store.get("drills", {}));
-  for (const L of Object.keys(other)) {
-    const a = drillMigrate(all[L]),
-      b = drillMigrate(other[L]); // levels from before 25 Nov 2026 onto the new scale
-    if (!b || !Array.isArray(b.log)) continue;
-    if (!a) {
-      all[L] = b;
-      continue;
-    }
-    const last = (x) => (x.log && x.log.length ? x.log[x.log.length - 1].d : "");
-    const seen = new Set(),
-      log = (a.log || [])
-        .concat(b.log)
-        .filter((x) => {
-          const k = JSON.stringify(x);
-          return seen.has(k) ? false : seen.add(k);
-        })
-        .sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0))
-        .slice(-400);
-    const newer = last(b) > last(a) ? b : a;
-    all[L] = { v: 2, lv: newer.lv, days: Object.assign({}, b.days, a.days, newer.days), log };
-  }
-  store.set("drills", all);
 }

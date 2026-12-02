@@ -4,7 +4,8 @@
 
 Two logic puzzles with difficulty measured as effort, guided hints, route analysis and statistics.
 They share most of the code but are two separate apps: each has its own name, icon, data and offline storage,
-and each is added to the home screen on its own. What has been added over time is in [CHANGELOG.md](CHANGELOG.md); what is planned is in [TODO.md](TODO.md).
+and each is added to the home screen on its own. What has been added over time is in [CHANGELOG.md](CHANGELOG.md); what is planned is in [TODO.md](TODO.md);
+how the work is done (the aim, the rules, the words used) is in [CLAUDE.md](CLAUDE.md).
 
 - **`web/suguru/`** is Suguru, **`web/sudoku/`** is Sudoku, and **`web/shared/`** is the code they share.
   **`web/index.html`** is the front page with the two games.
@@ -21,16 +22,18 @@ web/
   suguru/
     index.html, sw.js, manifest.webmanifest, icons/, guide.html, guide-da.html
     js/app.js        the app's name, version and where the shared code is
-    js/game.js       the game's rules for the shared code: houses, neighbours, texts, levels, techniques (GAME, boardModel)
-    js/engine.js     regions, solver, technique rater and generator
+    js/game.js       the game's rules for the shared code: houses, neighbours, texts (GAME, boardModel)
+    js/engine.js     regions, solver and generator (it rates with the tutor's ladder)
     js/code.js       puzzle codes
     js/gradew.js     the weights for the difficulty and the technique table (generated, see below)
     js/worker.js     background work: generation and analysis
   sudoku/            the same files for Sudoku, plus css/sudoku.css (colour and stamp)
+  files.json         the apps' scripts in layers, and what the worker and the offline copy need (see below)
   shared/
     css/app.css    the look
+    js/data.js     the data registry: every stored key, its export, merge and reset, and the data version
     js/lang/da.js  Danish texts (both games)
-    js/tutor.js    the easiest next number with an explanation (hints); works for both games via boardModel
+    js/tutor.js    the one solver: hints, the cheapest route and the generator's ladder; both games via boardModel
     js/grade.js    difficulty: effort per step, peak and load
     js/route.js    route analysis of the player's moves
     js/drillgen.js finding practice positions (runs in the worker); js/drill.js the practice screens;
@@ -55,7 +58,12 @@ so the old app can open without a network too. Shared links to the old address (
 On an iPhone each app on the home screen has its own storage, so if you install Suguru again from `suguru/`, it starts
 empty: move the games with *Settings → Export/Import*, or keep the old icon, which works as before.
 
-There is no build step. Scripts are loaded in the order they appear in `index.html` and share one global namespace.
+There is no build step. Scripts are plain files that share one global namespace, loaded in the order of their layers
+in `web/files.json`: identity and texts, game data, the pure core (engine, tutor, grade, route, statistics model, rating), data,
+services, screens, start-up. The worker loads only the first three. `python3 tools/files.py` writes each `index.html`'s
+script list, each `sw.js` and each `worker.js` from it (`--check` reports a difference), and the tools load the same
+layers (`tools/lib/load.js`). `python3 tools/check.py` checks the rest: translations, generated files, the data
+registry, the pure core, and a short headless run of both apps; the deploy runs it before publishing.
 
 **Try it locally:** `python3 -m http.server 8000 --directory web` and open `http://localhost:8000` (the front page),
 `http://localhost:8000/suguru/` or `http://localhost:8000/sudoku/`.
@@ -87,9 +95,11 @@ automatically at startup. When the same English text needs different Danish, the
 
 - **New or changed text:** wrap it in `tr("…")`, add the Danish line in `da.js`, and run `python3 tools/check_lang.py`.
   It reports texts without a translation, translations that are not used, and placeholders that do not match.
+  `python3 tools/lang_sync.py NEW.json` adds Danish lines from a file and drops the unused ones. The techniques' names
+  and texts are in the technique table (below) and translated the same way.
 - **New language:** copy `da.js` to e.g. `de.js` (with `const LANG_DE`), translate the values, and add the language to
-  `LANGS` and `DICTS` in `shared/js/i18n.js` and a `<script>` line in both games' `index.html` and `js/worker.js`. The
-  front page (`web/index.html`) has its few texts in itself.
+  `LANGS` and `DICTS` in `shared/js/i18n.js` and the file to the base layer in `web/files.json` (then
+  `python3 tools/files.py`). The front page (`web/index.html`) has its few texts in itself.
 
 **English as the base language (November 2026).** Until then the texts in the code were Danish and `lang/en.js`
 translated them into English. The Danish texts are unchanged in `da.js`. Some internal values are still Danish words:
@@ -102,9 +112,9 @@ stored data and links, so they were left as they are.
 - **Sudoku:** `node tools/guide/build_sudoku.js`. The examples are found by solving real puzzles with the app's own
   tutor, so the texts are the same as the game's hints show. It takes about ten minutes (`GUIDE_SECONDS`, default 600).
   The well-known puzzle AI Escargot (Arto Inkala, 2006) is used for the deepest technique. All 14 of Sudoku's techniques
-  have an example; "both ways" was found for the first time in November 2026. (Suguru has a 15th, the mixed pair, which
-  Sudoku cannot have.) If a technique is not found within the time, it
-  is left out, and hints about it should not link there (`null` in `GUIDE_IDS` in `sudoku/js/game.js`).
+  have an example; "both ways" was found for the first time in November 2026. If a technique is not found within the
+  time, it is left out, and hints about it should not link there (its `guide` in the technique table's texts).
+- Both guides name the techniques as the app does, from the technique table.
 
 `guide.html` is the English guide and `guide-da.html` the Danish one.
 
@@ -124,7 +134,7 @@ The Danish option names from before (`--antal`, `--str`, `--grad`, `--ud` …) s
 
 | File | Contents |
 |---|---|
-| `SuguruEngine.java` | regions, solver, technique rater and generator |
+| `SuguruEngine.java` | regions, solver, technique rater and generator (the app now rates with its tutor) |
 | `SuguruTutor.java` | the easiest next number (the same logic as `shared/js/tutor.js`) |
 | `SuguruGrade.java` | difficulty (the same calculation as `shared/js/grade.js`) |
 | `SuguruCode.java` | puzzle codes |
@@ -143,13 +153,18 @@ used to play" for old games where it is not known. The grade can go above 10; le
 The weights are in `tools/grade/weights.json` (Suguru) and `tools/grade/sudoku.json` (Sudoku).
 `python3 tools/grade/gen.py` writes them into `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` and
 `java/src/SuguruGrade.java`, so JavaScript and Java are always the same. See `tools/grade/README.md`.
-The techniques' order, families and flags are in one table, `tools/grade/techniques.json`; `gen.py` writes it into the
-same files. Code asks the table (`TT` in JavaScript) instead of comparing level numbers.
+Everything about the techniques is in one table, `tools/grade/techniques.json`: their order, families, flags, the grade
+band where each is typical, the practice par, and their names and texts in both games. `gen.py` writes it into the same
+files. Code asks the table (`TT` in JavaScript) instead of comparing level numbers; a puzzle's technique is the hardest
+on its cheapest route.
 
 The Suguru weights are fitted to measured solving times. The Sudoku weights are an estimate based on the established
 Sudoku raters (Sudoku Explainer, HoDoKu) and research into what makes Sudoku hard for people, until there are measured times.
 
 ## Data
 
-Games and statistics are stored only in the browser on the device where you play. *Settings → Export/Import* moves them.
-The two apps each have their own data.
+Games and statistics are stored only in the browser on the device where you play. *Settings → Export/Import* moves them
+(everything: games, practice, campaign, timed trials, training, the modes' settings), and an export from an older build
+is upgraded on import. The two apps each have their own data. Every stored key is in the data registry
+(`web/shared/js/data.js`): whether it is yours or the device's (a guest's are kept apart), how it is exported and merged,
+and whether a reset clears it.

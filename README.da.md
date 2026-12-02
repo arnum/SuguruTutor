@@ -4,7 +4,8 @@
 
 To logikspil med sværhedsgrad målt som indsats, guidede hints, ruteanalyse og statistik.
 De deler det meste af koden, men er to selvstændige apps: hver sit navn, ikon, data og offline-lager,
-og de lægges på hjemmeskærmen hver for sig. Hvad der er kommet til, står i [CHANGELOG.md](CHANGELOG.md), og hvad der er planlagt, i [TODO.md](TODO.md) (begge på engelsk).
+og de lægges på hjemmeskærmen hver for sig. Hvad der er kommet til, står i [CHANGELOG.md](CHANGELOG.md), hvad der er planlagt, i [TODO.md](TODO.md),
+og hvordan arbejdet gøres (målet, reglerne, ordene), i [CLAUDE.md](CLAUDE.md) (alle på engelsk).
 
 - **`web/suguru/`** er Suguru, **`web/sudoku/`** er Sudoku, og **`web/shared/`** er koden, de deler.
   **`web/index.html`** er forsiden med de to spil.
@@ -21,16 +22,18 @@ web/
   suguru/
     index.html, sw.js, manifest.webmanifest, icons/, guide.html, guide-da.html
     js/app.js        appens navn, version og hvor den fælles kode ligger
-    js/game.js       spillets regler for den fælles kode: huse, naboer, tekster, niveauer, teknikker (GAME, boardModel)
-    js/engine.js     regioner, løser, teknik-rater og generator
+    js/game.js       spillets regler for den fælles kode: huse, naboer, tekster (GAME, boardModel)
+    js/engine.js     regioner, løser og generator (den vurderer med tutorens stige)
     js/code.js       opgavekoder
     js/gradew.js     vægtene til sværhedsgraden (genereret, se nedenfor)
     js/worker.js     baggrundsarbejde: generering og analyse
   sudoku/            samme filer for Sudoku, plus css/sudoku.css (farve og stempel)
+  files.json         appenes scripts i lag, og hvad workeren og offline-kopien skal bruge (se nedenfor)
   shared/
     css/app.css    udseende
+    js/data.js     dataregistret: hver gemt nøgle, dens eksport, fletning og nulstilling, og dataversionen
     js/lang/da.js  danske tekster (begge spil)
-    js/tutor.js    det letteste næste tal med forklaring (hints); virker for begge spil via boardModel
+    js/tutor.js    den ene løser: hints, den billigste vej og generatorens stige; begge spil via boardModel
     js/grade.js    sværhedsgrad: indsats pr. skridt, top og mængde
     js/route.js    ruteanalyse af spillerens træk
     js/drillgen.js finder træningspositioner (kører i workeren); js/drill.js træningsskærmene;
@@ -55,7 +58,12 @@ app også kan åbne uden net. Delte links til den gamle adresse (`…/#SU1-…`)
 På en iPhone har hver app på hjemmeskærmen sit eget lager, så installerer man Suguru igen fra `suguru/`, starter den
 tom: flyt spillene med *Indstillinger → Eksportér/Importér*, eller behold det gamle ikon, som virker som før.
 
-Der er intet byggetrin. Scripts indlæses i den rækkefølge, de står i `index.html`, og deler ét globalt navnerum.
+Der er intet byggetrin. Scripts er almindelige filer, der deler ét globalt navnerum, og indlæses i rækkefølgen af deres
+lag i `web/files.json`: identitet og tekster, spildata, den rene kerne (motor, tutor, grad, rute, statistikmodel, rating), data,
+tjenester, skærme, opstart. Workeren indlæser kun de tre første. `python3 tools/files.py` skriver hver `index.html`s
+scriptliste, hver `sw.js` og hver `worker.js` ud fra den (`--check` melder en forskel), og værktøjerne indlæser de samme
+lag (`tools/lib/load.js`). `python3 tools/check.py` tjekker resten: oversættelser, genererede filer, dataregistret, den
+rene kerne og en kort kørsel af begge apps i en browser uden skærm; udgivelsen kører det, før den publicerer.
 
 **Prøv lokalt:** `python3 -m http.server 8000 --directory web` og åbn `http://localhost:8000` (forsiden),
 `http://localhost:8000/suguru/` eller `http://localhost:8000/sudoku/`.
@@ -87,9 +95,11 @@ ved opstart. Skal samme engelske tekst have forskellig dansk, får nøglen en ko
 
 - **Ny eller ændret tekst:** pak den ind i `tr("…")`, tilføj den danske linje i `da.js`, og kør `python3 tools/check_lang.py`.
   Den melder tekster uden oversættelse, oversættelser der ikke bruges, og pladsholdere der ikke passer.
+  `python3 tools/lang_sync.py NY.json` tilføjer danske linjer fra en fil og fjerner de ubrugte. Teknikkernes navne og
+  tekster står i teknik-tabellen (nedenfor) og oversættes på samme måde.
 - **Nyt sprog:** kopiér `da.js` til fx `de.js` (med `const LANG_DE`), oversæt værdierne, og tilføj sproget i `LANGS` og `DICTS`
-  i `shared/js/i18n.js` og en `<script>`-linje i begge spils `index.html` og `js/worker.js`. Forsiden (`web/index.html`)
-  har sine få tekster i sig selv.
+  i `shared/js/i18n.js` og filen til basislaget i `web/files.json` (derefter `python3 tools/files.py`). Forsiden
+  (`web/index.html`) har sine få tekster i sig selv.
 
 **Engelsk som grundsprog (november 2026).** Indtil da stod teksterne på dansk i koden, og `lang/en.js` oversatte dem til
 engelsk. De danske tekster er uændrede i `da.js`. Nogle interne værdier er stadig danske ord: gemte indstillinger (fx
@@ -103,7 +113,8 @@ derfor ladt, som de er.
   så teksterne er de samme, som spillets hints viser. Det tager omkring ti minutter (`GUIDE_SECONDS`, standard 600).
   Den kendte opgave AI Escargot (Arto Inkala, 2006) bruges til den dybeste teknik. Alle 14 teknikker har et eksempel;
   "begge veje" blev fundet første gang i november 2026. Findes en teknik ikke inden for tiden, udelades den, og hints om
-  den skal så ikke linke dertil (`null` i `GUIDE_IDS` i `sudoku/js/game.js`).
+  den skal så ikke linke dertil (dens `guide` i teknik-tabellens tekster).
+- Begge guider navngiver teknikkerne som appen, fra teknik-tabellen.
 
 `guide.html` er den engelske guide og `guide-da.html` den danske.
 
@@ -123,7 +134,7 @@ De danske navne på valgene (`--antal`, `--str`, `--grad`, `--ud` …) virker st
 
 | Fil | Indhold |
 |---|---|
-| `SuguruEngine.java` | regioner, løser, teknik-rater og generator |
+| `SuguruEngine.java` | regioner, løser, teknik-rater og generator (appen vurderer nu med sin tutor) |
 | `SuguruTutor.java` | det letteste næste tal (samme logik som `shared/js/tutor.js`) |
 | `SuguruGrade.java` | sværhedsgrad (samme beregning som `shared/js/grade.js`) |
 | `SuguruCode.java` | opgavekoder |
@@ -142,11 +153,18 @@ for gamle spil, hvor det ikke vides. Graden kan gå over 10; niveau 9 dækker al
 Vægtene står i `tools/grade/weights.json` (Suguru) og `tools/grade/sudoku.json` (Sudoku).
 `python3 tools/grade/gen.py` skriver dem ind i `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` og
 `java/src/SuguruGrade.java`, så JavaScript og Java altid er ens. Se `tools/grade/README.da.md`.
+Alt om teknikkerne står i én tabel, `tools/grade/techniques.json`: deres rækkefølge, familier, flag, det gradbånd hvor
+hver er typisk, træningens par og deres navne og tekster i begge spil. `gen.py` skriver den ind i de samme filer. Koden
+spørger tabellen (`TT` i JavaScript) i stedet for at sammenligne niveaunumre; en opgaves teknik er den sværeste på dens
+billigste vej.
 
 Suguru-vægtene er tilpasset målte løsningstider. Sudoku-vægtene er et skøn ud fra de etablerede Sudoku-raters
 (Sudoku Explainer, HoDoKu) og forskning i, hvad der gør Sudoku svært for mennesker, indtil der er målte tider.
 
 ## Data
 
-Spil og statistik gemmes kun i browseren på den enhed, hvor der spilles. *Indstillinger → Eksportér/Importér* flytter dem.
-De to apps har hver sine data.
+Spil og statistik gemmes kun i browseren på den enhed, hvor der spilles. *Indstillinger → Eksportér/Importér* flytter dem
+(det hele: spil, træning, kampagne, tidsprøver, øvelser, tilstandenes indstillinger), og en eksport fra en ældre udgave
+opgraderes ved import. De to apps har hver sine data. Hver gemt nøgle står i dataregistret (`web/shared/js/data.js`):
+om den er din eller enhedens (en gæsts holdes adskilt), hvordan den eksporteres og flettes, og om en nulstilling
+rydder den.

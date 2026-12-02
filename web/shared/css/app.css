@@ -776,6 +776,38 @@ svg.i {
   color: var(--ink);
   font-size: 15px;
 }
+/* the clock is a button: tap it to pause (play.js setPause) */
+.status button.timer {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+/* a pause: the board covered until you tap it */
+.pausecover {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.pausecover b {
+  font-size: 22px;
+}
+.pausecover span {
+  font-size: 13px;
+  color: var(--mute);
+}
 .board {
   position: relative;
 }
@@ -978,30 +1010,6 @@ svg#grid {
 }
 .pad.chain button.cur {
   box-shadow: none;
-}
-/* The pencil's price in this game: the grade with pencil, while the game still counts as without */
-.tools button#noteBtn {
-  position: relative;
-}
-.penstake {
-  position: absolute;
-  top: 1px;
-  left: calc(50% + 9px);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--warn) 16%, var(--cell));
-  color: var(--warn);
-  pointer-events: none;
-}
-.penstake.gain {
-  background: color-mix(in srgb, var(--indigo) 16%, var(--cell));
-  color: var(--indigo);
-}
-.tools button[aria-pressed="true"] .penstake {
-  background: var(--cell);
 }
 .padhint {
   font-size: 12px;
@@ -3286,7 +3294,28 @@ details.fold.lead[open] .more {
   margin-top: 2px;
   font-size: 13px;
 }
-.dsum .dpace {
+.dsum /* after a round: each board, what it was and how far it moved your step */
+.dboards {
+  list-style: none;
+  margin: 10px 0 4px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+.dboards li {
+  padding: 3px 0;
+}
+.dboards b {
+  color: var(--ink);
+  font-weight: 600;
+  margin-right: 4px;
+}
+.dboards .ddr {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.dpace {
   margin: -4px 0 0;
   font-size: 13.5px;
   color: var(--mute);
@@ -3709,10 +3738,11 @@ body.guest .dock {
   margin-top: 18px;
 }
 
-/* After a game: the time against the expectation (timeMeterHtml in calib.js): time · bar with a tick · percentage */
+/* After a game: the time against your normal (timeMeterHtml in statui.js): time · bar with your normal's band and a
+   tick at its middle; the place in words under it (.tm-place) */
 .tmeter {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   gap: 12px;
   align-items: center;
   margin: 12px 0 2px;
@@ -3721,9 +3751,10 @@ body.guest .dock {
 .tmeter .tm-t {
   font-size: 17px;
 }
-.tmeter .tm-p {
-  font-size: 15px;
-  color: var(--ink);
+.tm-place {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--mute);
 }
 .tmeter .tm-bar {
   position: relative;
@@ -3737,6 +3768,14 @@ body.guest .dock {
   height: 6px;
   border-radius: 3px;
   background: var(--grid);
+}
+/* your normal's band (8 in 10 of your games), over the fill so it shows on both sides of your time */
+.tmeter .tm-band {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
 }
 .tmeter .tm-fill {
   position: absolute;

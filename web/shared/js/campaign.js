@@ -10,8 +10,9 @@
 // First version 25 Nov. 2026, the rating 27 Nov. 2026; the numbers below are a first guess, to be tuned.
 
 // The rating per step (Glicko-1, Glickman 1999). Each board is a game against a standard board of the technique (rating
-// CAMP_OPP, no uncertainty). The score is how it went: 1 within your usual time (the estimate), falling to 0 at CAMP_ZERO
-// times it, and 0 when it was not solved without help. The rating moves a lot while it is uncertain (rd) and little once
+// CAMP_OPP, no uncertainty). The score is how it went, by the time's place in your own spread (statui.js expectedBefore):
+// 1 at your normal or faster, falling to 0 when slower than CAMP_PZERO of your normal, and 0 when it was not solved
+// without help. The rating moves a lot while it is uncertain (rd) and little once
 // it has settled, and the uncertainty grows again after a break. A step is passed when rating - rd reaches CAMP_BAR: with
 // nothing known, two quick clean boards; slower boards need more. The bar shows rating - rd from where it started to CAMP_BAR.
 const CAMP_OPP = 1500,
@@ -22,10 +23,9 @@ const CAMP_OPP = 1500,
   CAMP_KNOWN = 3,
   CAMP_BAR = 1450,
   CAMP_DAY = 30, // rd grows by this per day without a board (added as squares), up to CAMP_RD0
-  CAMP_FAST = 1.0, // score 1 up to this many times your usual time ...
-  CAMP_ZERO = 2.5, // ... falling to 0 here
-  CAMP_SLOW = 2.0, // slower than this, or not solved without help: practise outside the campaign first
-  CAMP_GQ = Math.log(10) / 400;
+  CAMP_PFAST = 0.5, // score 1 at this place or better (faster than half your normal) ...
+  CAMP_PZERO = 0.05, // ... falling to 0 here (slower than 95 % of your normal)
+  CAMP_PSLOW = 0.05; // slower than this, or not solved without help: practise outside the campaign first
 const CAMP_PART = 2; // the first boards of a step (over all its tries) start part-solved, where the technique is the next step
 const CAMP_PRACTICE = 3; // after a board that did not go well: this many puzzles that need the technique, outside the campaign
 const CAMP_DRILLS = 15; // ... or this many practice boards of it (techniques with a practice drill)
@@ -34,6 +34,8 @@ const CAMP_KEEP = 20, // campaign boards kept (for the sheet afterwards, the rou
   CAMP_KEEP_MOVES = 5; // of which the latest keep their moves
 
 const campLevels = () => TT.list();
+// An import keeps the campaign that was played last (data.js)
+DATA_HOOKS.campaign = { stamp: (c) => ((c && c.log) || []).reduce((m, e) => (e.end > m ? e.end : m), "") };
 function campState() {
   const s = store.get("campaign", null) || {};
   const c = { passed: s.passed || {}, run: s.run || null, practice: s.practice || {}, rate: s.rate || {}, log: s.log || [], boards: s.boards || [] };
@@ -47,8 +49,9 @@ function campState() {
     let rt = campFresh(L);
     for (const e of c.log) {
       if (e.L !== L || e.s !== undefined) continue;
-      const r = e.est ? e.ms / 1000 / e.est : null;
-      rt = Object.assign(campGlicko(campAged(rt, +new Date(e.end)), campScore(e.solved && (e.ok || (r != null && r > 1.5)), r)), { t: e.end });
+      const r = e.est ? e.ms / 1000 / e.est : null,
+        p = e.est ? curvePlace({ median: e.est, spread: CURVE_SPREAD }, e.ms / 1000) : null;
+      rt = Object.assign(campGlicko(campAged(rt, +new Date(e.end)), campScore(e.solved && (e.ok || (r != null && r > 1.5)), p)), { t: e.end });
       if (campDone(rt)) {
         c.passed[L] = e.end;
         delete c.practice[L];
@@ -79,13 +82,6 @@ function campKeep(rec) {
 }
 // The step you are on: the first technique not passed (null when all are)
 const campStep = (c = campState()) => campLevels().find((L) => !c.passed[L]) || null;
-// The grade band where a technique is typical (the generator's starting technique per band, GAME.gradeStart)
-function campBand(L) {
-  const START = GAME.gradeStart || [0, 1, 2, 2, 3, 6, 7, 9, 10, 11];
-  let b = 1;
-  for (let k = 1; k <= 9; k++) if (START[k] <= L) b = k;
-  return b;
-}
 // The board size: the one chosen in New game, but not 4×4 (the campaign needs room for the techniques): then the game's
 // usual size
 function campSize() {
@@ -129,19 +125,12 @@ function campFresh(L) {
     rd = k ? CAMP_RDK : CAMP_RD0;
   return { r, rd, n: 0, t: null, lb0: r - rd };
 }
-// One board: s from 0 to 1 against the standard board
-function campGlicko(rt, s) {
-  const E = 1 / (1 + Math.pow(10, -(rt.r - CAMP_OPP) / 400)),
-    inv = 1 / (rt.rd * rt.rd) + CAMP_GQ * CAMP_GQ * E * (1 - E);
-  return Object.assign({}, rt, { r: rt.r + (CAMP_GQ / inv) * (s - E), rd: Math.sqrt(1 / inv), n: (rt.n || 0) + 1 });
-}
+// One board: s from 0 to 1 against the standard board (rating.js)
+const campGlicko = (rt, s) => glickoAdd(rt, CAMP_OPP, s);
 // The uncertainty grows with the days since the last board
-function campAged(rt, now = Date.now()) {
-  if (!rt.t) return rt;
-  const days = Math.max(0, (now - Date.parse(rt.t)) / 864e5);
-  return Object.assign({}, rt, { rd: Math.min(CAMP_RD0, Math.sqrt(rt.rd * rt.rd + CAMP_DAY * CAMP_DAY * days)) });
-}
-const campScore = (clean, r) => (!clean ? 0 : r == null ? 0.75 : Math.max(0, Math.min(1, (CAMP_ZERO - r) / (CAMP_ZERO - CAMP_FAST))));
+const campAged = (rt, now = Date.now()) => glickoAged(rt, now, CAMP_DAY, CAMP_RD0);
+// p: the time's place in your normal (the share of it that is slower)
+const campScore = (clean, p) => (!clean ? 0 : p == null ? 0.75 : Math.max(0, Math.min(1, (p - CAMP_PZERO) / (CAMP_PFAST - CAMP_PZERO))));
 // The step's rating now. A step without one starts fresh, after the boards played before the rating came in (27 Nov.
 // 2026, logged without a score) are replayed: "ok" then meant solved without help within 1.5 times your usual time.
 // The step's rating now (boards from before the rating are replayed into it by campState)
@@ -163,7 +152,7 @@ function campBarHtml(L, to, from = to) {
     b = Math.max(from, to),
     w = (x) => (100 * x).toFixed(1) + "%",
     p = Math.round(100 * to);
-  const label = tr("{tech}: {p} % of the way to passing", { tech: cap(LEVEL_TECH[L]), p });
+  const label = tr("{tech}: {p} % of the way to passing", { tech: cap(TT.lower(L)), p });
   return (
     `<div class="campbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(label)}" data-tip="${esc(label)}">` +
     `<span class="cb-track"><span class="cb-fill" style="width:${w(a)}"></span>` +
@@ -187,7 +176,7 @@ function campExampleFetch(L) {
   campExBusy[L] = 1;
   const s = campSize();
   askWorker(
-    { type: "example", L, rows: s.r, cols: s.c, band: campBand(L), maxRegion: ui.maxRegion, seed: (Math.random() * 1e9) >>> 0, budget: 8000 },
+    { type: "example", L, rows: s.r, cols: s.c, band: TT.band(L), maxRegion: ui.maxRegion, seed: (Math.random() * 1e9) >>> 0, budget: 8000 },
     (r) => findExample(E, r),
   ).then((b) => {
     if (!b) return; // none found in the time: tried again next time the app starts
@@ -219,7 +208,7 @@ function campExampleHtml(L) {
   const kv = keyView(m.h),
     mark = { c: m.h.cell, v: m.h.v, col: "var(--indigo)" };
   return (
-    `<details class="campex" data-cex="${L}"${campKnows(L) ? "" : " open"}><summary>${esc(tr("Example: {tech}", { tech: LEVEL_TECH[L] }))}</summary>` +
+    `<details class="campex" data-cex="${L}"${campKnows(L) ? "" : " open"}><summary>${esc(tr("Example: {tech}", { tech: TT.lower(L) }))}</summary>` +
     `<div class="campexb">${miniBoard(m.P2, ex.givens, kv, null)}${viewLegend(kv)}</div>` +
     `<details class="campsteps"><summary>${tr("Step by step")}</summary>${stepsHtml(m.P2, ex.givens, m.h, mark)}</details></details>`
   );
@@ -246,7 +235,7 @@ function campStart() {
       {
         rows: s.r,
         cols: s.c,
-        level: campBand(L),
+        level: TT.band(L),
         must: L,
         seed: (Math.random() * 1e9) >>> 0,
         budget: 20000,
@@ -258,15 +247,15 @@ function campStart() {
         np: noPen(),
         startAt: part ? L : 0,
       },
-      tr("Campaign: looking for a board with {tech} …", { tech: LEVEL_TECH[L] }),
+      tr("Campaign: looking for a board with {tech} …", { tech: TT.lower(L) }),
       (p) => {
         loadPuzzle(p, null, { camp: { L, board: k, part: !!p.startAt } });
         go("game");
         setMsg(
           (p.startAt
-            ? tr("Campaign · {tech}, board {k}. The board starts where {tech} is the next step.", { tech: LEVEL_TECH[L], k: k + 1 })
-            : tr("Campaign · {tech}, board {k}.", { tech: LEVEL_TECH[L], k: k + 1 })) +
-            (p.rating.level !== L ? " " + tr("No board that needs {tech} turned up in time; this one needs {got}.", { tech: LEVEL_TECH[L], got: LEVEL_TECH[p.rating.level] }) : ""),
+            ? tr("Campaign · {tech}, board {k}. The board starts where {tech} is the next step.", { tech: TT.lower(L), k: k + 1 })
+            : tr("Campaign · {tech}, board {k}.", { tech: TT.lower(L), k: k + 1 })) +
+            (techOf(p) !== L ? " " + tr("No board that needs {tech} turned up in time; this one needs {got}.", { tech: TT.lower(L), got: TT.lower(techOf(p)) }) : ""),
           "",
         );
       },
@@ -280,14 +269,16 @@ function campRecord(rec) {
     { L } = rec.camp;
   const run = c.run && c.run.L === L ? c.run : { L, board: rec.camp.board || 0, results: [] };
   const clean = rec.solved && !rec.hints && !rec.checks && !rec.revealed,
-    r = rec.est ? rec.ms / 1000 / rec.est : null,
-    s = campScore(clean, r),
-    bad = !clean || (r != null && r > CAMP_SLOW);
+    ex = rec.solved ? expectedBefore(rec.lv, rec.rows, rec.cols, gradeFor(rec)) : null,
+    p = ex ? ex.place(rec.ms / 1000) : null,
+    s = campScore(clean, p),
+    bad = !clean || (p != null && p < CAMP_PSLOW);
+  if (ex) rec.exp = { median: ex.median, lo: ex.lo, hi: ex.hi, place: p }; // for the bar on the sheet
   const before = campRating(L, c, +new Date(rec.end)),
     after = Object.assign(campGlicko(before, s), { t: rec.end });
   c.rate[L] = after;
-  run.results.push({ ms: rec.ms, est: rec.est, s, part: !!rec.camp.part });
-  c.log.push({ L, board: run.board, s: Math.round(s * 100) / 100, ok: !bad, solved: !!rec.solved, ms: rec.ms, est: rec.est, end: rec.end, code: rec.code, r: Math.round(after.r), rd: Math.round(after.rd) });
+  run.results.push({ ms: rec.ms, place: p, s, part: !!rec.camp.part });
+  c.log.push({ L, board: run.board, s: Math.round(s * 100) / 100, ok: !bad, solved: !!rec.solved, ms: rec.ms, place: p == null ? undefined : Math.round(p * 100) / 100, end: rec.end, code: rec.code, r: Math.round(after.r), rd: Math.round(after.rd) });
   rec.campProg = { from: campPct(before), to: campPct(after), more: campMore(after), s };
   let out;
   if (campDone(after)) {
@@ -306,7 +297,7 @@ function campRecord(rec) {
     out = "next";
   }
   rec.campOut = out;
-  rec.campRatio = r;
+  rec.campPlace = p;
   c.boards = c.boards.filter((b) => b.id !== rec.id).concat([rec]);
   campSave(c);
 }
@@ -333,7 +324,7 @@ function campGiveUp() {
 // After a campaign board: the conclusion as the heading, then the same analysis as after any game (the moments worth a
 // second look and the route), then what to do next
 function campHead(rec) {
-  const tech = LEVEL_TECH[rec.camp.L],
+  const tech = TT.lower(rec.camp.L),
     out = rec.campOut;
   const pg = rec.campProg || {};
   return out === "fast" || out === "passed"
@@ -352,28 +343,28 @@ function campHead(rec) {
 }
 function campResult(rec) {
   const L = rec.camp.L,
-    tech = LEVEL_TECH[rec.camp.L],
+    tech = TT.lower(rec.camp.L),
     out = rec.campOut,
     next = campStep();
   const facts = [
     esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)),
     rec.cols + "×" + rec.rows,
-    rec.solved && !rec.est ? fmt(rec.ms) : "",
+    rec.solved && !rec.exp ? fmt(rec.ms) : "",
   ].filter(Boolean);
   const pg = rec.campProg;
   const why =
     out === "fast"
-      ? tr("Within your usual time on the first board, so the step is done.")
+      ? tr("At your normal pace or faster on the first board, so the step is done.")
       : out === "passed"
         ? tr("The bar is full: the boards show that you master it.")
         : out === "next"
           ? pg && pg.to < pg.from
-            ? tr("Slower than usual, so the bar went down a little.")
+            ? tr("Slower than your normal, so the bar went down a little.")
             : tr("Quick boards count most.")
           : !rec.solved
             ? ""
-            : rec.campRatio != null && rec.campRatio > CAMP_SLOW
-              ? tr("It took {r} times your usual time; over {x} times means practising first.", { r: dec(rec.campRatio), x: dec(CAMP_SLOW) })
+            : rec.campPlace != null && rec.campPlace < CAMP_PSLOW
+              ? tr("Slower than {n} % of your normal, so practise first.", { n: Math.round(100 * (1 - rec.campPlace)) })
               : tr("Help was used.");
   const after =
     out === "practice"
@@ -388,20 +379,19 @@ function campResult(rec) {
       ? `<button class="primary big" type="button" id="cPlay">${esc(tr("Play a puzzle with {tech}", { tech }))}</button>` +
         (campCanPractise(L) ? `<button class="secondary" type="button" id="cDrill">${esc(tr("Practise {tech}", { tech }))}</button>` : "")
       : next
-        ? `<button class="primary big" type="button" id="cNext">${esc(out === "next" ? tr("Next board") : tr("Next step: {tech}", { tech: LEVEL_TECH[next] }))}</button>`
+        ? `<button class="primary big" type="button" id="cNext">${esc(out === "next" ? tr("Next board") : tr("Next step: {tech}", { tech: TT.lower(next) }))}</button>`
         : "";
   const analysed = rec.moves && !rec.routePending;
   openSheet(
     `<div class="solved v2 campres"><div class="shead"><div class="smallstamp" aria-hidden="true">${out === "practice" ? "練" : "解"}</div>` +
       `<div><h2>${esc(campHead(rec))}</h2><p class="sub">${facts.join(" · ")}</p></div></div>` +
-      (rec.solved && rec.est ? timeMeterHtml(rec.ms, rec.est, tr("expected")) : "") +
+      (rec.solved && rec.exp ? timeMeterHtml(rec.ms, rec.exp) : "") +
       (pg ? campBarHtml(L, pg.to, pg.from) : "") +
       (why || after ? `<p class="sub campwhy">${esc([why, after].filter(Boolean).join(" "))}</p>` : "") +
       `<div id="takeaway">${analysed ? afterGameHtml(rec) : rec.routePending ? `<p class="sub mwait">${tr("Finding the moments worth a second look …")}</p>` : ""}</div>` +
       (out === "passed" && next ? `<div class="campnext">${campExampleHtml(next)}</div>` : "") + // the next step's example, by its button
       `<div class="actions sbtns">${primary}</div>` +
       `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
-      `<div id="concLine">${concWarnHtml(rec)}</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="cPath">${tr("The campaign")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
       if (analysed) bindAfterGame(b, rec);
@@ -443,12 +433,12 @@ function campPracticeGame(L) {
   const s = campSize();
   replaceGame(() =>
     generate(
-      { rows: s.r, cols: s.c, level: campBand(L), must: L, seed: (Math.random() * 1e9) >>> 0, budget: 20000, lo: 0, hi: 9, nuance: "alle", kind: "alle", maxRegion: ui.maxRegion, np: noPen() },
-      tr("Looking for a puzzle with {tech} …", { tech: LEVEL_TECH[L] }),
+      { rows: s.r, cols: s.c, level: TT.band(L), must: L, seed: (Math.random() * 1e9) >>> 0, budget: 20000, lo: 0, hi: 9, nuance: "alle", kind: "alle", maxRegion: ui.maxRegion, np: noPen() },
+      tr("Looking for a puzzle with {tech} …", { tech: TT.lower(L) }),
       (p) => {
         loadPuzzle(p, null, {});
         go("game");
-        setMsg(tr("Practice for the campaign: a normal game with {tech}. It counts in your statistics.", { tech: LEVEL_TECH[L] }), "");
+        setMsg(tr("Practice for the campaign: a normal game with {tech}. It counts in your statistics.", { tech: TT.lower(L) }), "");
       },
     ),
   );
@@ -461,7 +451,7 @@ function campStat() {
     L = campStep(c);
   if (!L) return tr("All passed");
   if (!Object.keys(c.passed).length && !c.run && !Object.keys(c.practice).length) return tr("Start");
-  return campStatus(L, c).kind === "practice" ? tr("Practise {tech}", { tech: LEVEL_TECH[L] }) : tr("Step {i} of {n}", { i: campLevels().indexOf(L) + 1, n: campLevels().length });
+  return campStatus(L, c).kind === "practice" ? tr("Practise {tech}", { tech: TT.lower(L) }) : tr("Step {i} of {n}", { i: campLevels().indexOf(L) + 1, n: campLevels().length });
 }
 function renderCamp() {
   const c = campState(),
@@ -480,14 +470,14 @@ function renderCamp() {
           (DRILL_TECHS.includes(L) ? " " + tr("or {a} of {n} practice boards", { a: st.d, n: CAMP_DRILLS }) : " " + tr("or {a} of {n} training boards", { a: st.t, n: CAMP_TRAIN })) +
           ".";
         act =
-          `<button class="primary" type="button" data-cplay="${L}">${esc(tr("Play a puzzle with {tech}", { tech: LEVEL_TECH[L] }))}</button>` +
-          (campCanPractise(L) ? `<button class="secondary" type="button" data-cdrill="${L}">${esc(tr("Practise {tech}", { tech: LEVEL_TECH[L] }))}</button>` : "");
+          `<button class="primary" type="button" data-cplay="${L}">${esc(tr("Play a puzzle with {tech}", { tech: TT.lower(L) }))}</button>` +
+          (campCanPractise(L) ? `<button class="secondary" type="button" data-cdrill="${L}">${esc(tr("Practise {tech}", { tech: TT.lower(L) }))}</button>` : "");
       } else if (isCur) {
         // short; the rule in full is a tap away
         sub = tldr(
           esc(tr("Quick, clean boards fill the bar.")),
           esc(
-            (TT.beyond(L) && campRating(L, c).n < CAMP_PART ? tr("The first boards start where {tech} is the next step.", { tech: LEVEL_TECH[L] }) + " " : "") +
+            (TT.beyond(L) && campRating(L, c).n < CAMP_PART ? tr("The first boards start where {tech} is the next step.", { tech: TT.lower(L) }) + " " : "") +
               tr("Quick, clean boards fill the bar; a full bar passes the step."),
           ),
         );
@@ -496,7 +486,7 @@ function renderCamp() {
       return (
         `<li class="campstep ${st.kind === "passed" ? "done" : isCur ? "cur" : "later"}">` +
         `<span class="campn" aria-hidden="true">${st.kind === "passed" ? "✓" : i + 1}</span>` +
-        `<div><strong>${esc(cap(LEVEL_TECH[L]))}</strong>${sub ? (sub.startsWith("<details") ? sub : `<span class="sub">${esc(sub)}</span>`) : ""}` +
+        `<div><strong>${esc(cap(TT.lower(L)))}</strong>${sub ? (sub.startsWith("<details") ? sub : `<span class="sub">${esc(sub)}</span>`) : ""}` +
         (isCur ? campBarHtml(L, campPct(campRating(L, c))) + campExampleHtml(L) : "") +
         `${act ? `<div class="campact">${act}</div>` : ""}</div></li>`
       );

@@ -22,7 +22,7 @@ function trainGenerate(L) {
     {
       rows: s.r,
       cols: s.c,
-      level: campBand(L),
+      level: TT.band(L),
       must: L,
       startAt: L,
       seed: (Math.random() * 1e9) >>> 0,
@@ -34,7 +34,7 @@ function trainGenerate(L) {
       maxRegion: ui.maxRegion,
       np: noPen(),
     },
-    tr("Looking for a board where {tech} is next …", { tech: LEVEL_TECH[L] }),
+    tr("Looking for a board where {tech} is next …", { tech: TT.lower(L) }),
     (p) => trainLoad(p, L, "practice"),
   );
 }
@@ -45,8 +45,8 @@ function trainLoad(p, L, from) {
   go("game");
   setMsg(
     p.startAt
-      ? tr("Training: the board starts where {tech} is the next step.", { tech: LEVEL_TECH[L] })
-      : tr("No board where {tech} is next turned up in time. This one starts from the beginning.", { tech: LEVEL_TECH[L] }),
+      ? tr("Training: the board starts where {tech} is the next step.", { tech: TT.lower(L) })
+      : tr("No board where {tech} is next turned up in time. This one starts from the beginning.", { tech: TT.lower(L) }),
     p.startAt ? "" : "bad",
   );
 }
@@ -68,9 +68,9 @@ function trainCheck(cell, v, known) {
     setMsg("", ""); // the bar says it now
     return "";
   }
-  if (lv > t.L) {
+  if (TT.harder(lv, t.L)) {
     t.harder = (t.harder || 0) + 1;
-    return tr("That number needs more than {tech}: a harder step, or a guess.", { tech: LEVEL_TECH[t.L] });
+    return tr("That number needs more than {tech}: a harder step, or a guess.", { tech: TT.lower(t.L) });
   }
   return "";
 }
@@ -81,7 +81,7 @@ function renderTrain() {
   const t = meta && meta.train;
   bar.hidden = !(t && t.used && !solved);
   if (bar.hidden) return;
-  const tech = LEVEL_TECH[t.L];
+  const tech = TT.lower(t.L);
   $("trainText").textContent = t.used.hint
     ? tr("{tech} placed with a hint.", { tech: cap(tech) })
     : tr("{tech} found in {time}.", { tech: cap(tech), time: fmt(t.used.t) });
@@ -94,7 +94,9 @@ $("trainNext").onclick = () => {
 // Called from recordGame instead of storing the game in the statistics
 function trainRecord(rec) {
   const t = rec.train,
-    log = trainLog();
+    log = trainLog(),
+    ex = rec.solved ? expectedBefore(rec.lv, rec.rows, rec.cols, gradeFor(rec)) : null;
+  if (ex) rec.exp = { median: ex.median, lo: ex.lo, hi: ex.hi, place: ex.place(rec.ms / 1000) }; // the bar on the sheet
   log.push({
     id: rec.id,
     end: rec.end,
@@ -108,14 +110,14 @@ function trainRecord(rec) {
     ms: rec.ms,
     hints: rec.hints,
     value: rec.value,
-    est: rec.est,
+    place: rec.exp && rec.exp.place != null ? Math.round(rec.exp.place * 100) / 100 : undefined, // the time's place in your normal
     code: rec.code,
   });
   store.set("training", log.slice(-TRAIN_KEEP));
 }
 function trainHead(rec) {
   const t = rec.train,
-    tech = LEVEL_TECH[t.L];
+    tech = TT.lower(t.L);
   return t.used
     ? t.used.hint
       ? tr("{tech} placed with a hint", { tech: cap(tech) })
@@ -126,9 +128,9 @@ function trainHead(rec) {
 }
 function trainResult(rec) {
   const t = rec.train,
-    tech = LEVEL_TECH[t.L],
+    tech = TT.lower(t.L),
     analysed = rec.moves && !rec.routePending;
-  const facts = [tr("Training"), esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)), rec.cols + "×" + rec.rows, rec.est ? "" : fmt(rec.ms)].filter(Boolean);
+  const facts = [tr("Training"), esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)), rec.cols + "×" + rec.rows, rec.exp ? "" : fmt(rec.ms)].filter(Boolean);
   const why = t.used
     ? tr("{tech} after {a}; the whole board took {b}.", { tech: cap(tech), a: fmt(t.used.t), b: fmt(rec.ms) })
     : t.part && t.harder
@@ -139,12 +141,11 @@ function trainResult(rec) {
   openSheet(
     `<div class="solved v2 trainres"><div class="shead"><div class="smallstamp" aria-hidden="true">練</div>` +
       `<div><h2>${esc(trainHead(rec))}</h2><p class="sub">${facts.join(" · ")}</p></div></div>` +
-      (rec.solved && rec.est ? timeMeterHtml(rec.ms, rec.est, tr("expected")) : "") +
+      (rec.solved && rec.exp ? timeMeterHtml(rec.ms, rec.exp) : "") +
       (why ? `<p class="sub campwhy">${esc(why)}</p>` : "") +
       `<div id="takeaway">${analysed ? afterGameHtml(rec) : rec.routePending ? `<p class="sub mwait">${tr("Finding the moments worth a second look …")}</p>` : ""}</div>` +
       `<div class="actions sbtns"><button class="primary big" type="button" id="tNext">${tr("Next board")}</button></div>` +
       `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
-      `<div id="concLine">${concWarnHtml(rec)}</div>` +
       `<p class="sub">${tr("Training boards are not part of the statistics.")}</p>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
@@ -182,7 +183,7 @@ function trainListHtml() {
     .map((L) => {
       const n = log.filter((e) => e.L === L && e.used != null && !e.uh).length;
       return (
-        `<button type="button" class="drow trow" data-train="${L}"><span class="dname">${esc(cap(LEVEL_TECH[L]))}</span>` +
+        `<button type="button" class="drow trow" data-train="${L}"><span class="dname">${esc(cap(TT.lower(L)))}</span>` +
         `<span class="dlv">${n ? tr("{n} found", { n }) : tr("new")}</span></button>`
       );
     })

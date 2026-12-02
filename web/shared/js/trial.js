@@ -1,11 +1,14 @@
 // Timed trial (25 Nov. 2026): boards against the clock, without pencil, kept apart from the statistics in a store of their own.
-// Two flavours, each with its own level and index:
+// Two flavours, each with its own level:
 //  - soft: erase and correct as you like;
 //  - hardcore: the first wrong number ends the board.
 // The board is always 6×6 (Sudoku: 9×9). The difficulty follows your results: solved in time, the next is harder; time
-// out or give up, it is easier; a wrong number (hardcore) leaves it as it is. The time limit and the index are measured
-// against a fixed point, not your own curve, so the index shows real change: 100 = a board of grade 3.0 solved within
-// the fixed time.
+// out or give up, it is easier; a wrong number (hardcore) leaves it as it is. The time limit is measured against a fixed
+// point, the same for everybody (the old time curve's starting values), not your own normal: a limit from your own
+// normal would be equally reachable on any board, and the level would mean nothing. Your level is on the grade scale
+// (since 2 Dec. 2026; before, an index where 100 = grade 3): the grade you solve in time about half the time, under the
+// trial's rules. It stays out of Skill and Performance: no pencil, and in hardcore no fixing, is another mindset (as
+// blitz and classical chess have ratings of their own).
 //
 // Your level per flavour is a rating (Glicko-1, Glickman 1999; since 27 Nov. 2026, before a fixed ±0.25 staircase): T, in
 // grades, with an uncertainty rd (in rating points, TRIAL_PTS per grade). Each board is a game against the board: you win
@@ -19,7 +22,6 @@ const TRIAL_START = 3.0, // the grade a flavour starts at
   TRIAL_RDMIN = 70,
   TRIAL_OPP = 100, // the board's grade is known to within half a grade
   TRIAL_DAY = 30,
-  TRIAL_PER_GRADE = 1.35, // the index per grade: about 35 % more work per grade, so grade 4.0 = index 135
   TRIAL_SLACK = 1.0; // the time limit as a share of the fixed time
 const TRIAL_FLAVOURS = ["soft", "hard"];
 const trialName = (f) => (f === "hard" ? tr("Hardcore") : tr("Soft"));
@@ -30,30 +32,25 @@ function trialLimit(p) {
   const lv = p.grade && p.grade.lv;
   return lv && lv.length ? Math.round(sumOfMeans(TRIAL_CAL, lv, p.rows * p.cols) * TRIAL_SLACK) : 300;
 }
-const trialIndex = (T) => Math.round(100 * Math.pow(TRIAL_PER_GRADE, T - TRIAL_START));
-// One board against a board of grade g: s 1 in time, 0 not. f: { T, rd }
+const trialLv = (T) => dec(T, 1); // the level as shown: a grade
+// One board against a board of grade g: s 1 in time, 0 not. f: { T, rd }; the rating helper counts in points
+// (rating.js), TRIAL_PTS per grade
 function trialGlicko(f, g, s) {
-  const q = Math.log(10) / 400,
-    gj = 1 / Math.sqrt(1 + (3 * q * q * TRIAL_OPP * TRIAL_OPP) / (Math.PI * Math.PI)),
-    E = 1 / (1 + Math.pow(10, (-gj * (f.T - g) * TRIAL_PTS) / 400)),
-    inv = 1 / (f.rd * f.rd) + q * q * gj * gj * E * (1 - E);
-  return {
-    T: Math.round(Math.max(1, Math.min(9.5, f.T + ((q / inv) * gj * (s - E)) / TRIAL_PTS)) * 100) / 100,
-    rd: Math.max(TRIAL_RDMIN, Math.sqrt(1 / inv)),
-  };
+  const x = glickoAdd({ r: f.T * TRIAL_PTS, rd: f.rd }, g * TRIAL_PTS, s, { ord: TRIAL_OPP, rdMin: TRIAL_RDMIN });
+  return { T: Math.round(Math.max(1, Math.min(9.5, x.r / TRIAL_PTS)) * 100) / 100, rd: x.rd };
 }
 // The uncertainty grows with the days since the last board
-function trialAged(f, now = Date.now()) {
-  if (!f.t) return f;
-  const days = Math.max(0, (now - Date.parse(f.t)) / 864e5);
-  return Object.assign({}, f, { rd: Math.min(TRIAL_RD0, Math.sqrt(f.rd * f.rd + TRIAL_DAY * TRIAL_DAY * days)) });
-}
-// Your level now, with its likely range as an index (one rd either side)
+const trialAged = (f, now = Date.now()) => glickoAged(f, now, TRIAL_DAY, TRIAL_RD0);
+// Your level now, with its likely range (one rd either side), in grades
 function trialLevel(f) {
   const a = trialAged(f),
     w = a.rd / TRIAL_PTS;
-  return { T: a.T, rd: a.rd, lo: trialIndex(a.T - w), hi: trialIndex(a.T + w) };
+  return { T: a.T, rd: a.rd, lo: a.T - w, hi: a.T + w };
 }
+// An import keeps the trials played last (data.js)
+DATA_HOOKS.trials = {
+  stamp: (t) => [t && t.soft, t && t.hard].reduce((m, f) => ((f && f.hist) || []).reduce((m2, h) => (h.d > m2 ? h.d : m2), m), ""),
+};
 function trialState() {
   const s = store.get("trials", null) || {};
   const one = (x) => {
@@ -200,14 +197,14 @@ function trialGiveUp() {
   });
 }
 function trialHead(rec) {
-  const [a, b] = rec.trialT.map(trialIndex);
+  const [a, b] = rec.trialT.map(trialLv);
   return rec.trialOut === "solved"
-    ? tr("Solved in time: index {a} → {b}", { a, b })
+    ? tr("Solved in time: level {a} → {b}", { a, b })
     : rec.trialOut === "timeout"
-      ? tr("Time is up: index {a} → {b}", { a, b })
+      ? tr("Time is up: level {a} → {b}", { a, b })
       : rec.trialOut === "giveup"
-        ? tr("Given up: index {a} → {b}", { a, b })
-        : tr("Wrong number: the board ends, index stays {a}", { a });
+        ? tr("Given up: level {a} → {b}", { a, b })
+        : tr("Wrong number: the board ends, level stays {a}", { a });
 }
 function trialResult(rec) {
   const fl = rec.trial.fl,
@@ -226,12 +223,11 @@ function trialResult(rec) {
   openSheet(
     `<div class="solved v2 trialres"><div class="shead"><div class="smallstamp" aria-hidden="true">${rec.trialOut === "solved" ? "解" : "時"}</div>` +
       `<div><h2>${esc(trialHead(rec))}</h2><p class="sub">${facts.join(" · ")}</p></div></div>` +
-      timeMeterHtml(Math.min(rec.ms, rec.trial.lim * 1000), rec.trial.lim, tr("limit")) +
+      timeMeterHtml(Math.min(rec.ms, rec.trial.lim * 1000), { median: rec.trial.lim }, { label: tr("limit") }) +
       `<p class="sub campwhy">${esc(why)}</p>` +
       `<div id="takeaway">${analysed ? afterGameHtml(rec) : rec.routePending ? `<p class="sub mwait">${tr("Finding the moments worth a second look …")}</p>` : ""}</div>` +
       `<div class="actions sbtns"><button class="primary big" type="button" id="tNext">${tr("Next board")}</button></div>` +
       `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
-      `<div id="concLine">${concWarnHtml(rec)}</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="tView">${tr("Timed trial")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
       if (analysed) bindAfterGame(b, rec);
@@ -266,40 +262,40 @@ function trialResult(rec) {
 function trialStat() {
   const t = trialState(),
     f = t[t.fl];
-  return f.n ? tr("{flavour} · index {i}", { flavour: trialName(t.fl), i: trialIndex(trialLevel(f).T) }) : tr("Start");
+  return f.n ? tr("{flavour} · level {i}", { flavour: trialName(t.fl), i: trialLv(trialLevel(f).T) }) : tr("Start");
 }
-// The index after each board, with its likely range (one rd either side) as a band
+// The level after each board, with its likely range (one rd either side) as a band
 function trialChart(hist) {
   const pts = hist.slice(-40);
   if (pts.length < 2) return "";
   const W = 340,
     H = 150,
-    L = 34,
+    X0 = 34,
     R = 8,
     Tp = 10,
     B = 12;
   const w = (h) => (h.rd || 0) / TRIAL_PTS,
-    mid = pts.map((h) => trialIndex(h.T1)),
-    up = pts.map((h) => trialIndex(h.T1 + w(h))),
-    dn = pts.map((h) => trialIndex(h.T1 - w(h)));
+    mid = pts.map((h) => h.T1),
+    up = pts.map((h) => h.T1 + w(h)),
+    dn = pts.map((h) => h.T1 - w(h));
   const lo = Math.min(...dn),
     hi = Math.max(...up),
-    pad = Math.max(3, (hi - lo) * 0.05),
+    pad = Math.max(0.1, (hi - lo) * 0.05),
     y0 = lo - pad,
     y1 = hi + pad;
-  const x = (i) => L + (i * (W - L - R)) / Math.max(1, pts.length - 1),
+  const x = (i) => X0 + (i * (W - X0 - R)) / Math.max(1, pts.length - 1),
     y = (v) => Tp + ((y1 - v) * (H - Tp - B)) / (y1 - y0);
   const ticks = [Math.min(...mid), Math.max(...mid)].filter((v, i, a) => a.indexOf(v) === i);
-  let s = `<svg class="trialchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("Index after each board"))}">`;
+  let s = `<svg class="trialchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("Level after each board"))}">`;
   s += `<polygon points="${up.map((v, i) => x(i) + "," + y(v)).concat(dn.map((v, i) => x(i) + "," + y(v)).reverse()).join(" ")}" fill="var(--indigo)" opacity="0.12"/>`;
-  ticks.forEach((v) => (s += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${v}</text>`));
+  ticks.forEach((v) => (s += `<text x="${X0 - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${trialLv(v)}</text>`));
   s += `<polyline points="${mid.map((v, i) => x(i) + "," + y(v)).join(" ")}" fill="none" stroke="var(--indigo)" stroke-width="2" stroke-linejoin="round"/>`;
   const outName = { solved: tr("in time"), timeout: tr("time out"), giveup: tr("given up"), wrong: tr("wrong number") };
   // no markers on the line (28 Nov. 2026): each board is a strip of its own to tap for its details, and only the latest
   // board is marked, filled when solved in time and hollow when not
-  const step = (W - L - R) / Math.max(1, pts.length - 1);
+  const step = (W - X0 - R) / Math.max(1, pts.length - 1);
   pts.forEach((h, i) => {
-    const tip = new Date(h.d).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + " · " + dec(h.g) + " · " + outName[h.out] + " · " + fmt(Math.min(h.ms, h.lim * 1000)) + " / " + fmt(h.lim * 1000) + " · " + tr("index {i}", { i: mid[i] }) + (h.rd ? " (" + dn[i] + "–" + up[i] + ")" : "");
+    const tip = new Date(h.d).toLocaleDateString(LOCALE, { day: "numeric", month: "short" }) + " · " + dec(h.g) + " · " + outName[h.out] + " · " + fmt(Math.min(h.ms, h.lim * 1000)) + " / " + fmt(h.lim * 1000) + " · " + tr("level {i}", { i: trialLv(mid[i]) }) + (h.rd ? " (" + trialLv(dn[i]) + "–" + trialLv(up[i]) + ")" : "");
     s += `<rect x="${(x(i) - step / 2).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${H - Tp - B}" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
   const k = pts.length - 1;
@@ -318,7 +314,7 @@ function renderTrial() {
     .map(
       (h) =>
         `<tr><td>${new Date(h.d).toLocaleDateString(LOCALE, { day: "numeric", month: "short" })}</td><td>${dec(h.g)}</td><td>${esc(outName[h.out])}</td>` +
-        `<td style="text-align:right">${fmt(Math.min(h.ms, h.lim * 1000))} / ${fmt(h.lim * 1000)}</td><td style="text-align:right">${trialIndex(h.T1)}</td></tr>`,
+        `<td style="text-align:right">${fmt(Math.min(h.ms, h.lim * 1000))} / ${fmt(h.lim * 1000)}</td><td style="text-align:right">${trialLv(h.T1)}</td></tr>`,
     )
     .join("");
   // the rules: a short line, the whole of them a tap away (tldr)
@@ -334,9 +330,9 @@ function renderTrial() {
   $("trialBody").innerHTML =
     `<div class="seg" id="trialSeg">${TRIAL_FLAVOURS.map((k) => `<button type="button" data-f="${k}" aria-pressed="${k === fl}">${trialName(k)}</button>`).join("")}</div>` +
     rules +
-    `<div class="kpis"><div class="kpi"><b>${trialIndex(lv.T)}</b><span>${tr("Index")}</span></div><div class="kpi"><b>${f.n}</b><span>${tr("Boards")}</span></div></div>` +
+    `<div class="kpis"><div class="kpi"><b>${trialLv(lv.T)}</b><span>${tr("Level")}</span></div><div class="kpi"><b>${f.n}</b><span>${tr("Boards")}</span></div></div>` +
     trialChart(f.hist) +
-    (recent ? `<table class="data trialtab"><tr><th>${tr("Date")}</th><th>${tr("Grade")}</th><th>${tr("Result")}</th><th style="text-align:right">${tr("Time")}</th><th style="text-align:right">${tr("Index")}</th></tr>${recent}</table>` : "") +
+    (recent ? `<table class="data trialtab"><tr><th>${tr("Date")}</th><th>${tr("Grade")}</th><th>${tr("Result")}</th><th style="text-align:right">${tr("Time")}</th><th style="text-align:right">${tr("Level")}</th></tr>${recent}</table>` : "") +
     `<div class="actions"><button class="primary big" type="button" id="trialGo">${tr("Start a board")}</button></div>`;
   $("trialBody")
     .querySelectorAll("#trialSeg button")

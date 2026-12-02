@@ -1,0 +1,114 @@
+{
+  "_about": "The apps' scripts in load order, by layer (28 Nov 2026). Each layer may use only the layers before it. tools/files.py writes each app's index.html script block, sw.js file list and worker.js imports from this, and checks them (part of tools/check.py); tools/lib/load.js loads the pure layers for the tools. Paths are from web/; {game} is suguru or sudoku.",
+  "layers": [
+    {
+      "id": "base",
+      "about": "identity and texts",
+      "files": [
+        "{game}/js/app.js",
+        "shared/js/build.js",
+        "shared/js/lang/da.js",
+        "shared/js/i18n.js",
+        "shared/js/lz.js"
+      ]
+    },
+    {
+      "id": "data",
+      "about": "game data: rules and sizes, the generated technique table and weights, the statistics reference",
+      "files": [
+        "{game}/js/game.js",
+        "{game}/js/gradew.js",
+        "{game}/js/statref.js",
+        "{game}/js/statprof.js"
+      ]
+    },
+    {
+      "id": "core",
+      "about": "the pure core: no page, no storage, no app state; it runs in the page, the worker and the tools",
+      "files": [
+        "{game}/js/engine.js",
+        "shared/js/tutor.js",
+        "shared/js/grade.js",
+        "shared/js/rating.js",
+        "{game}/js/code.js",
+        "shared/js/route.js",
+        "shared/js/statmodel.js",
+        "shared/js/drillgen.js"
+      ]
+    },
+    {
+      "id": "app",
+      "about": "storage, the game list and the state shared by the screens",
+      "files": [
+        "shared/js/data.js",
+        "shared/js/core.js",
+        "shared/js/calib.js",
+        "shared/js/store.js"
+      ]
+    },
+    {
+      "id": "ui",
+      "about": "services and screens",
+      "files": [
+        "shared/js/home.js",
+        "shared/js/newgame.js",
+        "shared/js/board.js",
+        "shared/js/draw.js",
+        "shared/js/play.js",
+        "shared/js/stats.js",
+        "shared/js/analysis.js",
+        "shared/js/statui.js",
+        "shared/js/takeaway.js",
+        "shared/js/games.js",
+        "shared/js/drill.js",
+        "shared/js/campaign.js",
+        "shared/js/trial.js",
+        "shared/js/train.js",
+        "shared/js/chains.js",
+        "shared/js/toolguide.js",
+        "shared/js/debug.js",
+        "shared/js/settings.js"
+      ]
+    },
+    {
+      "id": "start",
+      "about": "start-up",
+      "files": [
+        "shared/js/main.js"
+      ]
+    }
+  ],
+  "worker": [
+    "base",
+    "data",
+    "core"
+  ],
+  "workers": [
+    "{game}/js/worker.js",
+    "shared/js/lzworker.js"
+  ],
+  "offline": {
+    "_about": "Everything else a service worker stores for offline use, besides the scripts and the workers",
+    "suguru": [
+      "suguru/index.html",
+      "suguru/guide.html",
+      "suguru/guide-da.html",
+      "suguru/manifest.webmanifest",
+      "shared/css/app.css"
+    ],
+    "sudoku": [
+      "sudoku/index.html",
+      "sudoku/guide.html",
+      "sudoku/guide-da.html",
+      "sudoku/manifest.webmanifest",
+      "shared/css/app.css",
+      "sudoku/css/sudoku.css"
+    ],
+    "icons": [
+      "icons/icon-192.png",
+      "icons/icon-512.png",
+      "icons/icon-maskable-512.png",
+      "icons/apple-touch-icon.png"
+    ]
+  }
+}

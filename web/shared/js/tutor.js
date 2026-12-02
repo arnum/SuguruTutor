@@ -13,7 +13,6 @@ function theHouse(M, u) {
 // Finds the easiest next number from a position and explains the way there step by step.
 function createTutor(G, region) {
   const { n, cols } = G;
-  const TECH_NAMES = TECH_LABELS; // the game's names for the techniques (game.js)
   // The techniques come from the technique table (tools/grade/techniques.json, TT in gradew.js, 27 Nov. 2026): units (what
   // a player learns, named by a code that never changes, in the table's order) and methods (what the solver applies, the
   // technique numbers). "Level" below means a unit's code; levels are compared by the table's order (TT), never as numbers.
@@ -118,8 +117,11 @@ function createTutor(G, region) {
     });
     return s;
   }
+  // applies an elimination; true if it removed anything
   const apply = (s, a) => {
-    for (const t of a.targets) elim(s, t.cell, t.mask);
+    let r = 0;
+    for (const t of a.targets) r |= elim(s, t.cell, t.mask);
+    return r !== 0;
   };
 
   // ---------- singles (all), with a simple human difficulty score
@@ -351,17 +353,26 @@ function createTutor(G, region) {
   function chainApps(s, first, mode = "all", kLo = 2, kHi = 7, tech = mode === "x" ? 7 : mode === "xy" ? 8 : 9, accept = null) {
     const strong = strongLinks(s, mode);
     if (strong.size < 4) return [];
+    const sl = new Array(n * 16); // the strong links by node, for fast lookup in the search (the Map keeps the order nodes are tried in)
+    for (const [k, v] of strong) sl[k] = v;
     const out = [],
-      seen = new Set();
+      seen = new Set(),
+      wn = new Array(n * 16), // each node's weak neighbours, found once per search (the board does not change during it)
+      nbrs = (k) => wn[k] || (wn[k] = weakNbrs(s, k, mode)),
+      onPath = new Uint8Array(n * 16),
+      path = [];
     for (let maxK = kLo; maxK <= kHi; maxK++) {
       let budget = 20000;
-      const path = [],
-        onPath = new Set();
       const dfs = (A, Y, k) => {
         if (--budget < 0) return false;
         if (k === maxK) {
-          const zs = weakNbrs(s, A, mode).filter((z) => !onPath.has(z) && weakLink(z, Y, mode));
-          if (zs.length && (!accept || accept(path))) {
+          const na = nbrs(A);
+          let zs = null;
+          for (let i = 0; i < na.length; i++) {
+            const z = na[i];
+            if (!onPath[z] && weakLink(z, Y, mode)) (zs || (zs = [])).push(z);
+          }
+          if (zs && (!accept || accept(path))) {
             const targets = groupTargets(zs);
             const sig = targets
               .map((t) => t.cell + ":" + t.mask)
@@ -375,30 +386,29 @@ function createTutor(G, region) {
           }
           return false;
         }
-        for (const W of weakNbrs(s, Y, mode)) {
-          if (onPath.has(W) || !strong.has(W)) continue;
-          onPath.add(W);
+        for (const W of nbrs(Y)) {
+          if (onPath[W] || !sl[W]) continue;
+          onPath[W] = 1;
           path.push(W);
-          for (const Z of strong.get(W)) {
-            if (onPath.has(Z)) continue;
-            onPath.add(Z);
+          for (const Z of sl[W]) {
+            if (onPath[Z]) continue;
+            onPath[Z] = 1;
             path.push(Z);
             if (dfs(A, Z, k + 1)) return true;
-            onPath.delete(Z);
+            onPath[Z] = 0;
             path.pop();
           }
-          onPath.delete(W);
+          onPath[W] = 0;
           path.pop();
         }
         return false;
       };
       for (const [A, list] of strong) {
         for (const B of list) {
+          for (const x of path) onPath[x] = 0;
           path.length = 0;
-          onPath.clear();
           path.push(A, B);
-          onPath.add(A);
-          onPath.add(B);
+          onPath[A] = onPath[B] = 1;
           if (dfs(A, B, 1)) return out;
         }
         if (budget < 0) break;
@@ -1076,11 +1086,7 @@ function createTutor(G, region) {
         // only removes options: all of them, and on from there
         const T = clone(S),
           st = steps.slice();
-        for (const a of apps) {
-          const before = T.cand.join();
-          apply(T, a);
-          if (T.cand.join() !== before) st.push(a);
-        }
+        for (const a of apps) if (apply(T, a)) st.push(a);
         if (st.length === steps.length) continue;
         triedOn = true;
         const on = search(T, st);
@@ -1335,8 +1341,8 @@ function createTutor(G, region) {
         const own = b.tech === 2 ? b.spots : b.cells;
         parts.push(
           own && own.length
-            ? tr("{tech} in {cells} removes {what}.", { tech: TECH_NAMES[b.tech], cells: list(own.map(nm)), what })
-            : tr("{tech} removes {what}.", { tech: TECH_NAMES[b.tech], what }),
+            ? tr("{tech} in {cells} removes {what}.", { tech: TT.label(b.tech), cells: list(own.map(nm)), what })
+            : tr("{tech} removes {what}.", { tech: TT.label(b.tech), what }),
         );
       }
     }
@@ -1737,11 +1743,11 @@ function createTutor(G, region) {
           res.kind === "shape"
             ? tr("The next number comes from the shape of the regions. Look at the marked cell and the region it touches all of.")
             : res.kind === "naked"
-            ? tr("Technique for the next number: {tech}. Look at the marked cell: which numbers can it not be?", { tech: inText(TECH_NAMES[0]) })
+            ? tr("Technique for the next number: {tech}. Look at the marked cell: which numbers can it not be?", { tech: inText(TT.label(0)) })
             : KING
-              ? tr("Technique for the next number: {tech}. Look at the marked region: which number can only go in one place?", { tech: inText(TECH_NAMES[1]) })
+              ? tr("Technique for the next number: {tech}. Look at the marked region: which number can only go in one place?", { tech: inText(TT.label(1)) })
               : tr("The next number can be found with {tech}. Look at the highlighted {kind}: which number can only go in one place?", {
-                  tech: inText(TECH_NAMES[1]),
+                  tech: inText(TT.label(1)),
                   kind: MODEL.unitKind(holdUnit(S0, cell, v, res.kind)),
                 }),
         pattern: res.kind === "naked" ? [cell] : res.kind === "shape" ? [cell].concat(RC[shapeVia[cell]]) : RC[holdUnit(S0, cell, v, res.kind)].filter((c) => !S0.val[c]),
@@ -1755,7 +1761,7 @@ function createTutor(G, region) {
       view.push({
         nudge: true,
         text: tr("Easiest next: {tech}. Start at the marked cells, try it, then tap Next.", {
-          tech: inText(TECH_NAMES[hardest]),
+          tech: inText(TT.label(hardest)),
         }),
         pattern: pat,
         target: [],
@@ -1786,7 +1792,7 @@ function createTutor(G, region) {
       for (const c of show) if (!st.val[c]) cand[c] = st.cand[c];
       for (const t of a.targets) strike[t.cell] = (strike[t.cell] || 0) | t.mask;
       const v1 = {
-        title: tr("Step {k}: {tech}", { k: i + 1, tech: TECH_NAMES[a.tech] }),
+        title: tr("Step {k}: {tech}", { k: i + 1, tech: TT.label(a.tech) }),
         tech: a.tech,
         text: stepText(a, st),
         pattern: pat,
@@ -1925,7 +1931,7 @@ function createTutor(G, region) {
     view.push(
       withFocus({
         final: true,
-        title: res.kind === "shape" ? tr("Region shape") : `${TECH_NAMES[finalTech]}`,
+        title: res.kind === "shape" ? tr("Region shape") : `${TT.label(finalTech)}`,
         tech: finalTech,
         text: finalText(S0, res, cell, v, stepIdxOf),
         say: fs.say,
@@ -2022,7 +2028,7 @@ function createTutor(G, region) {
       v,
       hardest,
       hardestLevel: TECH_LEVEL[hardest],
-      hardestName: TECH_NAMES[hardest],
+      hardestName: TT.label(hardest),
       views: view,
       support,
       vis,
@@ -2046,12 +2052,12 @@ function createTutor(G, region) {
       if (TT.harder(l, L)) break;
       const apps = levelApps(S, l);
       if (!apps.length) continue;
-      const before = S.cand.join();
+      let changed = false;
       for (const a of apps) {
-        apply(S, a);
+        if (apply(S, a)) changed = true;
         if (S.broken) return false;
       }
-      if (S.cand.join() !== before) return true;
+      if (changed) return true;
     }
     return false;
   }
@@ -2308,10 +2314,9 @@ function createTutor(G, region) {
           }
         }
         for (const a of levelApps(S, L)) {
-          const before = S.cand.join();
-          apply(S, a);
+          const ch = apply(S, a);
           if (S.broken) return null;
-          if (S.cand.join() !== before) {
+          if (ch) {
             steps.push(a);
             done = true;
           }
@@ -2365,10 +2370,10 @@ function createTutor(G, region) {
   const st = (cand, val) => ({ cand: cand.slice(), val: val.slice(), broken: null });
   // A fast logical solver for the generator: place singles, and otherwise use all moves at the easiest level that helps,
   // at most maxL. The same techniques as hints. { solved, level (the hardest unit used, or TT.GUESS), uses: moves per unit,
-  // tech: moves per technique (0 naked single, 1 hidden single, 2- as TECH_LABELS) }
+  // tech: moves per technique (the method numbers: 0 naked single, 1 hidden single, …; TT.label) }
   function rate(givens, maxL = TT.last()) {
     const S = fromKnown(givens);
-    const tech = new Array(TECH_NAMES.length).fill(0);
+    const tech = new Array(TECHS.methods.length).fill(0);
     if (S.broken) return { solved: false, level: TT.GUESS, uses: {}, tech };
     let level = SINGLES;
     const uses = {};
@@ -2389,14 +2394,14 @@ function createTutor(G, region) {
         if (moved || TT.harder(L, maxL)) break;
         const apps = levelApps(S, L);
         if (!apps.length) continue;
-        const before = S.cand.join();
-        for (const a of apps) {
-          const b0 = S.cand.join();
-          apply(S, a);
-          if (a.tech != null && S.cand.join() !== b0) tech[a.tech]++;
-        }
+        let changed = false;
+        for (const a of apps)
+          if (apply(S, a)) {
+            changed = true;
+            if (a.tech != null) tech[a.tech]++;
+          }
         if (S.broken) return { solved: false, level: TT.GUESS, uses, tech };
-        if (S.cand.join() !== before) {
+        if (changed) {
           moved = true;
           level = TT.max(level, L);
           uses[L] = (uses[L] || 0) + 1;

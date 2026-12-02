@@ -138,129 +138,25 @@ function sumOfMeans(cal, lv, cells) {
     return a + calTime(cal, L, x % 100, true, cells) * Math.exp((L === TT.SINGLES ? cal.s2[0] : cal.s2[1]) / 2);
   }, 0);
 }
-// Puzzle times are skewed: a few long searches pull the average up, so most puzzles come in under the sum of the average
-// moves (in one player's latest 60 puzzles, 0.82 of it). The estimate is therefore the typical puzzle: that sum times how
-// your latest 60 puzzles have come out against it (the median). Faster than the estimate is then as common as slower.
-let SKEW = null;
-function calSkew(cal) {
-  if (SKEW && SKEW.cal === cal) return SKEW.q;
-  const r = ownGames()
-    .filter((g) => g.solved && !g.hints && !g.replay && g.lv && g.lv.length && g.ms > 0)
-    .slice(-60)
-    .map((g) => g.ms / 1000 / sumOfMeans(cal, g.lv, g.rows * g.cols))
-    .filter((x) => isFinite(x) && x > 0)
-    .sort((a, b) => a - b);
-  const q = r.length >= 10 ? Math.max(0.6, Math.min(1.2, r[Math.floor(r.length / 2)])) : 1;
-  SKEW = { cal, q };
-  return q;
+// The old curve's expected time for a whole board, where the statistics model has none (Sudoku until it has its own
+// reference, 4×4, a new player): the typical game and the band where 8 in 10 of your games land. Puzzle times are
+// skewed (a few long searches pull the average up), so the typical game is under the sum of the average moves: 0.82 of
+// it in one player's latest 60 puzzles (Nov. 2026). A whole game's time varies about ±35 % around it (log spread 0.35).
+const CURVE_TYPICAL = 0.82,
+  CURVE_SPREAD = 0.35;
+function curveExpected(lv, cells) {
+  const sum = lv && lv.length ? sumOfMeans(myCal(), lv, cells) : 0;
+  if (!(sum > 0)) return null;
+  const median = sum * CURVE_TYPICAL,
+    z = 1.2816 * CURVE_SPREAD;
+  return { median, lo: median * Math.exp(-z), hi: median * Math.exp(z), spread: CURVE_SPREAD };
 }
-// Personal time estimate (seconds) for a whole puzzle on a board of that many cells: what a puzzle with these steps
-// typically takes you
-function estimateSec(cal, lv, cells) {
-  if (!cal || !lv || !lv.length) return null;
-  return sumOfMeans(cal, lv, cells) * calSkew(cal);
+// A time's place against the curve: the share of your normal games that would be slower (as smPlace for the model)
+function curvePlace(ex, sec) {
+  const z = Math.log(sec / ex.median) / ex.spread,
+    t = 1 / (1 + 0.2316419 * Math.abs(z)),
+    tail = 0.3989423 * Math.exp((-z * z) / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); // the normal's upper tail
+  return z > 0 ? tail : 1 - tail;
 }
 
-// Estimate and comparison as text (used in the "why" sheet, after solving and in the statistics)
 const estFmt = (sec) => fmt(Math.max(10, Math.round(sec / 10) * 10) * 1000);
-// After a game: your time against the expectation in one quiet line (26 Nov. 2026): the time, a thin bar with a tick at
-// the expected time, and the percentage of it. refLabel names the tick ("expected", or "limit" in a timed trial).
-function timeMeterHtml(ms, refSec, refLabel) {
-  const t = ms / 1000,
-    pct = Math.round((100 * t) / refSec),
-    max = Math.max(t, refSec) * 1.12,
-    at = (x) => Math.min(100, (100 * x) / max);
-  const tick = at(refSec),
-    // the label under the tick stays inside the bar: right-aligned to the tick when it sits far right
-    align = tick > 62 ? "translateX(-100%)" : tick < 38 ? "none" : "translateX(-50%)";
-  const tip = tr("{t} · {pct} % of {label} {ref}", { t: fmt(ms), pct, label: refLabel, ref: estFmt(refSec) });
-  return (
-    `<div class="tmeter" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">` +
-    `<b class="tm-t">${fmt(ms)}</b>` +
-    `<span class="tm-bar"><span class="tm-track"><span class="tm-fill" style="width:${at(t).toFixed(1)}%"></span>` +
-    `<span class="tm-ref" style="left:${tick.toFixed(1)}%"></span></span>` +
-    `<span class="tm-lab" style="left:${tick.toFixed(1)}%;transform:${align}">${esc(refLabel)} ${estFmt(refSec)}</span></span>` +
-    `<b class="tm-p">${pct} %</b></div>`
-  );
-}
-function estLineHtml(lv, cells, grade, rows, cols) {
-  // the statistics model's expected time where it has one (statui.js): the same model as the bar after the game
-  const ex = rows ? statExpectedFor(lv, rows, cols, grade) : null;
-  if (ex) return `<p class="estline"><b>${tr("Expected time: about {t}.", { t: estFmt(ex) })}</b></p>`;
-  const cal = myCal(),
-    est = estimateSec(cal, lv, cells);
-  if (!est) return "";
-  return (
-    `<p class="estline"><b>${tr("Your time estimate: about {t}.", { t: estFmt(est) })}</b> ` +
-    tr("Your time for each step in the puzzle, on this board size, from {n} of your moves, scaled to how your puzzles usually turn out.", { n: cal.n }) +
-    (cal.n < 100 ? " " + tr("Until you have played a bit more, it relies mostly on starting values.") : "") +
-    `</p>`
-  );
-}
-// ---------- Personal grade: how a puzzle will probably feel to you
-// From your solved puzzles without hints: how long per empty cell each grade usually takes you, and how much puzzles with
-// the same hardest technique have been above or below their grade. The deviation is damped when there are few puzzles of that kind.
-// Tested on 46 real puzzles (Nov. 2026): 0.80 against 0.72. A forward test on 40 new puzzles gave no gain, so
-// the deviation is now strongly damped (n + 12) and needs at least 5 puzzles with the same hardest technique.
-let PGM = null;
-// The personal grade's groups: each technique on its own, but bivalue chains and everything harder in one group (few puzzles each)
-const calGroup = (tech) => TT.min(tech, TT.code("chain2"));
-function personalModel() {
-  const key = (microNow() ? "4x4:" : "") + games.length + ":" + (games.length ? games[games.length - 1].id : "");
-  if (PGM && PGM.key === key) return PGM.m;
-  const hist = ownGames().filter((g) => g.solved && !g.hints && g.empty > 0 && g.ms > 0 && g.value && g.tech).slice(-80);
-  let m = null;
-  if (hist.length >= 10) {
-    const x = hist.map(gradeFor),
-      y = hist.map((g) => Math.log(g.ms / 1000 / g.empty));
-    const n = x.length,
-      mx = x.reduce((a, b) => a + b) / n,
-      my = y.reduce((a, b) => a + b) / n;
-    let sxy = 0,
-      sxx = 0;
-    for (let i = 0; i < n; i++) {
-      sxy += (x[i] - mx) * (y[i] - my);
-      sxx += (x[i] - mx) ** 2;
-    }
-    const b = sxx ? sxy / sxx : 0,
-      a = my - b * mx;
-    if (b >= 0.15) {
-      const grp = {};
-      hist.forEach((g, i) => {
-        const k = calGroup(g.tech),
-          e = (grp[k] = grp[k] || { n: 0, sum: 0 });
-        e.n++;
-        e.sum += (y[i] - a) / b - x[i]; // how many grades the puzzle felt above or below its grade (measured in time)
-      });
-      // Cautious: a technique must have shown the same pattern in many puzzles before it moves the grade much
-      for (const k in grp) grp[k].adj = grp[k].sum / (grp[k].n + 12);
-      m = { a, b, n, grp, step: Math.exp(b) };
-    }
-  }
-  PGM = { key, m };
-  return m;
-}
-function personalGrade(value, tech) {
-  const m = personalModel();
-  if (!m || !tech) return null;
-  const e = m.grp[calGroup(tech)];
-  if (!e || e.n < 5) return null;
-  return { value: Math.max(1, Math.min(GW.cap, Math.round((value + e.adj) * 10) / 10)), adj: e.adj, n: e.n };
-}
-function personalLineHtml(value, tech) {
-  const pg = personalGrade(value, tech);
-  if (!pg) {
-    const solvedClean = games.filter((g) => g.solved && !g.hints).length;
-    return solvedClean < 10
-      ? `<p class="estline">${tr("After 10 puzzles solved without hints, the app can tell how a puzzle will probably feel for you ({n} so far).", { n: solvedClean })}</p>`
-      : "";
-  }
-  const name = LEVEL_TECH[calGroup(tech)] + (calGroup(tech) === TT.code("chain2") ? " " + tr("or harder") : "");
-  const why =
-    pg.adj >= 0.2
-      ? tr("Puzzles where {tech} is the hardest technique have taken you longer than their grade says ({n} puzzles).", { tech: name, n: pg.n })
-      : pg.adj <= -0.2
-        ? tr("Puzzles where {tech} is the hardest technique have gone faster for you than their grade says ({n} puzzles).", { tech: name, n: pg.n })
-        : tr("Puzzles where {tech} is the hardest technique have matched their grade for you ({n} puzzles).", { tech: name, n: pg.n });
-  return `<p class="estline"><b>${tr("Based on your history, this will probably feel like a {v}.", { v: dec(pg.value) })}</b> ${why}</p>`;
-}

@@ -70,7 +70,7 @@ function renderHome() {
       (meta.hints ? " · " + (meta.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: meta.hints })) : "");
   }
   $("installCard").hidden = !(IOS && !STANDALONE && !FRAMED && !settings.installHidden);
-  // practice shows up once you have played a game: the drill suggested by your last game
+  // practice shows up once you have played a game: what to practise next (statui.js whatToPractise)
   $("practiceRow").hidden = !games.length;
   if (games.length) $("practiceStat").textContent = drillName(drillSuggest().L);
 }
@@ -124,6 +124,7 @@ function endGuest() {
       GUEST = false; // so leaving the page does not note the guest's time again
       wipeGuest();
       store.del("guest");
+      dataFreeze(); // and does not save the guest's game again
       location.reload();
     },
   });

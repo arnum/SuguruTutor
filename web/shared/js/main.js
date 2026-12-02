@@ -30,12 +30,15 @@ function openFromHash() {
 window.claude?.hot?.snapshot?.(() => (P ? { current: { puzzle: P, entries, notes, elapsed: elapsed(), solved, meta }, view } : {}));
 
 // Old games are recomputed to the newest scale from the puzzle code, a little at a time, so the statistics do not mix scales.
-// The statistics wait for it (REGRADING, statui.js): they read each game's grade and steps.
+// Games that still keep their moves also get their route analysis again (28 Nov. 2026), so each move's technique is the
+// one the newest solver finds (g.rfit: the weights' version the analysis was made with). The statistics wait for both
+// (REGRADING, statui.js): they read each game's grade, steps and moves. Returns whether there was anything to do.
 let REGRADING = false;
+const needsRoute = (g) => g.moves && g.moves.length && g.code && g.rfit !== routeVer() && !g.noRegrade && !g.camp && !g.trial && !g.train;
 function regradeOld() {
   // All at once in the background (40 ms at a time); newest first, saving along the way every 500 games
   const todo = games.filter((g) => (g.fit !== GW.fit || (!g.lv && !g.arc)) && g.code && !g.noRegrade).reverse();
-  if (!todo.length) return;
+  if (!todo.length && !games.some(needsRoute)) return false;
   REGRADING = true;
   let i = 0,
     lastSave = 0;
@@ -49,11 +52,6 @@ function regradeOld() {
         const st = solveProfile(createTutor(G2, d.region), d.givens),
           gr = st && gradeFromSteps(st);
         if (gr) {
-          if (g.oldValue == null) g.oldValue = g.value;
-          if (g.felt != null && Math.abs(gr.value - g.value) >= 0.3) {
-            g.feltOld = g.felt;
-            delete g.felt;
-          }
           g.value = gr.value;
           g.level = gr.band;
           g.tech = gr.tech;
@@ -86,100 +84,98 @@ function regradeOld() {
       setTimeout(step, 30);
     } else {
       saveGames(todo.some((g) => g.arc)); // older games in the archive have changed
-      REGRADING = false;
-      statAfterRegrade();
-      if (view === "home") renderHome();
-      if (view === "stats") renderStats();
+      reanalyseOld(() => {
+        REGRADING = false;
+        statAfterRegrade();
+        if (view === "home") renderHome();
+        if (view === "stats") renderStats();
+      });
     }
   };
   setTimeout(step, 800);
+  return true;
 }
-// ---------- Levels renumbered (26 Nov. 2026): the mixed pair came in as level 4, so the levels from triples up (old 4-12) moved
-// one up (5-13). Everything stored that names a level is moved along once (store "levelsV"); the grades and step codes are
-// recomputed anyway by regradeOld (fit 12). An export from before is moved the same way when it is imported (settings.js).
-const LEVELS_V = 2;
-const upL = (L) => (typeof L === "number" && L >= 4 ? L + 1 : L);
-const upLv = (x) => (typeof x === "number" && Math.floor(x / 100) >= 4 ? x + 100 : x);
-const upKeys = (o) => {
-  const n = {};
-  for (const k in o || {}) n[/^\d+$/.test(k) ? upL(+k) : k] = o[k];
-  return n;
-};
-function levelsGame(g) {
-  if (!g || typeof g !== "object") return g;
-  if (typeof g.tech === "number") g.tech = upL(g.tech);
-  if (Array.isArray(g.lv)) g.lv = g.lv.map(upLv);
-  if (Array.isArray(g.moves))
-    g.moves.forEach((m) => {
-      for (const k of ["direct", "avail", "ahead"]) if (typeof m[k] === "number") m[k] = upL(m[k]);
-    });
-  if (g.route) {
-    if (Array.isArray(g.route.ctx)) g.route.ctx.forEach((x) => (x[0] = upL(x[0])));
-    if (g.route.times) g.route.times = upKeys(g.route.times);
-  }
-  if (g.camp && typeof g.camp.L === "number") g.camp.L = upL(g.camp.L);
-  if (g.train && typeof g.train.L === "number") g.train.L = upL(g.train.L);
-  return g;
-}
-// The other stores, as plain data (also used for an import): drills, the practice log, the campaign, the trials, training
-const levelsDrills = (d) => upKeys(d);
-const levelsPlog = (l) => (l || []).map((e) => (typeof e.k === "number" ? Object.assign({}, e, { k: upL(e.k) }) : e));
-function levelsCampaign(c) {
-  if (!c) return c;
-  return Object.assign({}, c, {
-    passed: upKeys(c.passed),
-    practice: upKeys(c.practice),
-    run: c.run ? Object.assign({}, c.run, { L: upL(c.run.L) }) : c.run,
-    log: (c.log || []).map((e) => Object.assign({}, e, { L: upL(e.L) })),
-    boards: (c.boards || []).map(levelsGame),
-  });
-}
-const levelsTrials = (t) => (t ? Object.assign({}, t, { boards: (t.boards || []).map(levelsGame) }) : t);
-const levelsTraining = (l) => (l || []).map((e) => Object.assign({}, e, { L: upL(e.L) }));
-function migrateLevels() {
-  if (store.get("levelsV", 1) >= LEVELS_V) return;
-  games.forEach(levelsGame);
-  saveGames(true);
-  store.set("drills", levelsDrills(store.get("drills", {})));
-  store.set("practicelog", levelsPlog(store.get("practicelog", [])));
-  const c = store.get("campaign", null);
-  if (c) store.set("campaign", levelsCampaign(c));
-  const t = store.get("trials", null);
-  if (t) store.set("trials", levelsTrials(t));
-  store.set("training", levelsTraining(store.get("training", [])));
-  const cur = store.get("current", null);
-  if (cur && cur.puzzle) {
-    if (cur.puzzle.rating) cur.puzzle.rating.level = upL(cur.puzzle.rating.level);
-    if (typeof cur.puzzle.startAt === "number") cur.puzzle.startAt = upL(cur.puzzle.startAt);
-    if (cur.meta) levelsGame(cur.meta);
-    store.set("current", cur);
-  }
-  if (typeof ui.must === "number" && ui.must) {
-    ui.must = upL(ui.must);
-    saveUi();
-  }
-  store.set("daily", null); // the cached daily puzzle and the stash of practice boards are made again
-  store.set("drillstash", {});
-  store.set("levelsV", LEVELS_V);
-}
-// 27 Nov. 2026: the route analysis is kept for 200 games instead of 40, to collect data for the grading experiments. A
-// setting of 40 (the old default and maximum) is raised once; a smaller choice is kept.
-function raiseKeepMoves() {
-  if (store.get("keepV", 1) >= 2) return;
-  if (settings.keepMoves === 40) {
-    settings.keepMoves = KEEP_MOVES;
-    saveSettings();
-  }
-  store.set("keepV", 2);
+// The route analysis again from the stored moves (erased numbers are not stored, but wrong numbers do not count in the
+// position anyway, so the result is the same as from the raw moves): a few workers side by side (a phone has 4 to 8
+// cores), each kept for many games, since starting one costs more than a game's analysis.
+function reanalyseOld(done) {
+  const todo = games.filter(needsRoute).reverse();
+  if (!todo.length) return done();
+  const K = Math.max(1, Math.min(4, ((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 2) - 1)),
+    typ = typicalTimes();
+  let n = 0,
+    lanes = 0;
+  const store1 = (g, list) => {
+    if (list && list.length) {
+      g.moves = list.map((m) => {
+        const o = Object.assign({}, m);
+        for (const k in o) if (o[k] === undefined) delete o[k];
+        return o;
+      });
+      g.route = routeSummary(list);
+    }
+    g.rfit = routeVer();
+    n++;
+  };
+  const job = (g) => {
+    try {
+      const raw = [];
+      g.moves.forEach((m) => {
+        if (m.hint) raw.push({ hint: m.hint, hc: m.c, t: m.hintT != null ? m.hintT : m.t });
+        raw.push({ c: m.c, v: m.v, t: m.t, h: m.cls === "hint" ? 1 : 0 });
+      });
+      return { type: "route", puzzle: puzzleFromCode(g.code), moves: raw, typ };
+    } catch (e) {
+      g.rfit = routeVer(); // a code that cannot be read: left as it is
+      return null;
+    }
+  };
+  const finish = () => {
+    if (--lanes > 0) return;
+    if (n) saveGames();
+    done();
+  };
+  const lane = () => {
+    lanes++;
+    let w = null,
+      g = null;
+    const send = () => {
+      let msg = null;
+      while (!msg && todo.length) msg = job((g = todo.shift()));
+      if (!msg) {
+        if (w) w.terminate();
+        return finish();
+      }
+      if (w) return w.postMessage(msg);
+      // no worker (or it failed): in the page, one game at a time
+      store1(g, analyzeRoute(E, msg.puzzle, msg.moves, null, msg.typ));
+      setTimeout(send, 10);
+    };
+    try {
+      w = newWorker();
+      w.onmessage = (e) => {
+        if (e.data.type !== "route") return;
+        store1(g, e.data.list);
+        send();
+      };
+      w.onerror = () => {
+        w.terminate();
+        w = null;
+        if (g && g.rfit !== routeVer()) todo.unshift(g);
+        send();
+      };
+    } catch (e) {
+      w = null;
+    }
+    send();
+  };
+  for (let k = 0; k < Math.min(K, todo.length); k++) lane();
 }
 function start(hot) {
   translateDom(document.body);
   applyTheme();
-  migrateLevels();
-  raiseKeepMoves();
+  dataStart(); // the stored data moved to this version, once (data.js)
   regradeOld();
-  refreshRouteSummaries();
-  upgradeAheadVia();
   const cur = store.get("current", null) || (hot && hot.current) || null;
   if (cur && cur.puzzle) {
     try {

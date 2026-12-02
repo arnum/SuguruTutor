@@ -83,7 +83,7 @@ function renderStatsIn() {
   html += `<div class="panelcard"><h3>${tr("Activity")}</h3><p>${tr("Puzzles solved per day.")}</p>${heatmap(won)}</div>`;
   // Skill: the level, the techniques, practice and hints
   html += TAB("skill") + skillPanel() + drillPanel();
-  const tc = new Array(E.TECH.length).fill(0);
+  const tc = new Array(TECHS.methods.length).fill(0);
   games.forEach((g) => (g.hintTechs || []).forEach((t) => tc[t]++));
   const totalHints = tc.reduce((a, b) => a + b, 0);
   if (totalHints) {
@@ -92,11 +92,11 @@ function renderStatsIn() {
       `<div class="panelcard"><h3>${tr("What hints have taught you")}</h3><p>${tr("The hardest technique in each hint.")}</p>` +
       tc
         .map((n, t) => [n, t])
-        .sort((a, b) => TT.order(E.TECH[a[1]].level, E.TECH[b[1]].level) || a[1] - b[1]) // in the table's order (the mixed pair, 14, sits after the pairs)
+        .sort((a, b) => TT.order(TT.unitOf(a[1]), TT.unitOf(b[1])) || a[1] - b[1]) // in the table's order (the mixed pair, 14, sits after the pairs)
         .map(([n, t]) =>
           n
-            ? `<div class="barrow" data-tip="${esc(E.TECH[t].label)}: ${n === 1 ? tr("1 hint") : tr("{n} hints", { n })}"><span class="n">${E.TECH[t].level}</span>` +
-              `<span class="name">${esc(E.TECH[t].label)}</span><span class="cnt">${n}</span><span class="best"></span>` +
+            ? `<div class="barrow" data-tip="${esc(TT.label(t))}: ${n === 1 ? tr("1 hint") : tr("{n} hints", { n })}"><span class="n">${TT.unitOf(t)}</span>` +
+              `<span class="name">${esc(TT.label(t))}</span><span class="cnt">${n}</span><span class="best"></span>` +
               `<span class="track"><span class="fill" style="display:block;width:${((100 * n) / maxT).toFixed(1)}%"></span></span></div>`
             : "",
         )
@@ -129,12 +129,12 @@ function renderStatsIn() {
     ["opgaver", tr("Games")],
     ["debug", tr("Debug")],
   ];
-  if (!chunks[ui.statsTab]) ui.statsTab = "overblik";
+  if (!tabs.some(([k]) => k === ui.statsTab)) ui.statsTab = "overblik";
   body.innerHTML =
     `<div class="seg" id="statTabs" role="tablist">` +
     tabs.map(([k, t]) => `<button type="button" role="tab" data-k="${k}" aria-pressed="${k === ui.statsTab}">${t}</button>`).join("") +
     `</div>` +
-    chunks[ui.statsTab];
+    (chunks[ui.statsTab] || `<div class="panelcard"><p class="sub">${tr("This fills in as you play more games.")}</p></div>`); // a tab with nothing to show yet
   foldLong(body);
   body.querySelectorAll("#statTabs button").forEach(
     (b) =>
@@ -145,11 +145,11 @@ function renderStatsIn() {
         window.scrollTo(0, 0);
       }),
   );
-  const cp = $("feltCopy");
+  const cp = $("gradeCopy");
   if (cp)
     cp.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(feltExport());
+        await navigator.clipboard.writeText(gradeExport());
         toast(tr("Copied. Paste it into the chat with Claude."));
       } catch (e) {
         toast(tr("Could not copy"));
@@ -291,21 +291,21 @@ function heatmap(won) {
 function trendChart(list) {
   const W = 320,
     H = 150,
-    L = 26,
+    X0 = 26,
     R = 10,
     T = 10,
     B = 20;
   const maxV = Math.min(Math.ceil(GW.cap), Math.max(3, Math.ceil(Math.max(...list.map(gradeFor)) + 0.5)));
   const minV = Math.max(1, Math.floor(Math.min(...list.map(gradeFor))));
-  const x = (i) => L + (list.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (list.length - 1));
+  const x = (i) => X0 + (list.length === 1 ? (W - X0 - R) / 2 : (i * (W - X0 - R)) / (list.length - 1));
   const y = (v) => T + (H - T - B) * (1 - (v - minV) / Math.max(1, maxV - minV));
   let s = `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("Difficulty of your latest solved puzzles")}">`;
   const step = maxV - minV > 6 ? 2 : 1;
   for (let v = minV; v <= maxV; v += step)
     s +=
-      `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
-      `<text x="${L - 8}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
-  s += `<text x="${L}" y="${H - 4}" font-size="10" fill="var(--mute)">${tr("oldest")}</text><text x="${W - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("newest")}</text>`;
+      `<line x1="${X0}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+      `<text x="${X0 - 8}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${tr("oldest")}</text><text x="${W - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("newest")}</text>`;
   s += `<polyline points="${list.map((g, i) => x(i) + "," + y(gradeFor(g))).join(" ")}" fill="none" stroke="var(--indigo)" stroke-width="2" stroke-linejoin="round" opacity="0.55"/>`;
   list.forEach((g, i) => {
     const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });

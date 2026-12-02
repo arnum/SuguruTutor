@@ -99,31 +99,13 @@ function renderPad() {
     b.dataset.d = d;
     pad.appendChild(b);
   }
-  const stake = penStake(),
-    sb = $("penStake");
-  sb.hidden = !stake;
-  if (stake) {
-    // Without-pencil view: what the puzzle drops to with pencil. With-pencil view: what it counts as as long as the pencil is not used.
-    const np = noPen();
-    sb.textContent = dec(np ? stake.pen : stake.nopen);
-    sb.classList.toggle("gain", !np);
-    sb.title = np
-      ? tr("With pencil the puzzle counts as {a} instead of {b}.", { a: dec(stake.pen), b: dec(stake.nopen) })
-      : tr("Without pencil the puzzle counts as {b} instead of {a}.", { a: dec(stake.pen), b: dec(stake.nopen) });
-  }
-  $("noteBtn").setAttribute("aria-label", tr("Pencil") + (stake ? ". " + sb.title : ""));
-  // The line below the numbers: the consequence of the pencil is always shown; guidance on use (tap a cell, which numbers a
+  $("noteBtn").setAttribute("aria-label", tr("Pencil"));
+  // The line below the numbers: the chain tool's hint; guidance on use (tap a cell, which numbers a
   // cell can have, etc.) only for new players (the first BEGINNER_GAMES games), not for those who know the game.
   $("padhint").textContent = solved
     ? ""
     : chainTool
     ? chainPadHint()
-    : noteMode && stake
-      ? stake.left === PEN_MIN
-        ? tr("Pencil: from note {k} on, the puzzle counts as {a} instead of {b}.", { k: PEN_MIN, a: dec(stake.pen), b: dec(stake.nopen) })
-        : stake.left === 1
-          ? tr("1 more note and the puzzle counts as {a} instead of {b}.", { a: dec(stake.pen), b: dec(stake.nopen) })
-          : tr("{n} more notes and the puzzle counts as {a} instead of {b}.", { n: stake.left, a: dec(stake.pen), b: dec(stake.nopen) })
     : !beginner()
       ? ""
       : selected < 0
@@ -143,19 +125,15 @@ function renderPad() {
   $("noteBtn").hidden = $("chainBtn").hidden = !!(meta && meta.trial); // ... and a trial has no pencil, nor colours
   $("eraseBtn").hidden = $("undoBtn").hidden = !!(meta && meta.trial && meta.trial.fl === "hard"); // hardcore: nothing to correct
 }
-function pillPersonal() {
-  const pg = P.grade && personalGrade(shownGrade(P), P.rating.level);
-  return pg && Math.abs(pg.value - shownGrade(P)) >= 0.2 ? ` <span class="pval">${tr("for you ≈{v}", { v: dec(pg.value) })}</span>` : "";
-}
 function renderStatus() {
   if (!P) return;
   const lv = pBand(P);
   const dots = Array.from({ length: 9 }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("");
   $("levelPill").innerHTML =
-    `${esc(BAND[lv])} <span class="val">${levelValue(P)}</span>${pillPersonal()}<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`;
+    `${esc(BAND[lv])} <span class="val">${levelValue(P)}</span><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`;
   // Hardest technique, peak and load (the size can be seen on the board, and the puzzle's number says nothing during the game)
   $("gameSub").textContent =
-    (meta && meta.train ? tr("Training · {tech}", { tech: LEVEL_TECH[meta.train.L] }) : LEVEL_TECH[P.rating.level]) +
+    (meta && meta.train ? tr("Training · {tech}", { tech: TT.lower(meta.train.L) }) : TT.lower(techOf(P))) +
     (P.grade ? " · " + plText(P.grade) : "") +
     (meta && meta.daily ? " · " + tr("Daily") : "");
   $("status").innerHTML =
@@ -165,8 +143,10 @@ function renderStatus() {
     (meta && meta.trial
       ? `<span class="timer${meta.trial.lim * 1000 - elapsed() < 30000 ? " short" : ""}" id="timer">${fmt(Math.max(0, meta.trial.lim * 1000 - elapsed()))}</span>` // the time left
       : settings.timer
-        ? `<span class="timer" id="timer">${fmt(elapsed())}</span>`
+        ? `<button type="button" class="timer tap" id="timer" aria-label="${esc(tr("Pause"))}">${fmt(elapsed())}</button>`
         : `<span class="timer" id="timer" hidden></span>`);
+  const tb = $("timer");
+  if (tb && tb.tagName === "BUTTON") tb.onclick = () => setPause(!paused); // tap the clock: pause
   renderTrain();
 }
 function renderAll() {

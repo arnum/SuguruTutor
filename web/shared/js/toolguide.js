@@ -264,7 +264,7 @@ function renderToolGuide() {
       tr("Clear removes all colours and links. Undo brings them back."),
       tr("A placed number takes its marks and colours away from the cells it rules out."),
       tr("Colours and links are hidden while a hint is shown, and kept with the game."),
-      tr("From mark {n} on (colours and links count too), the game counts as played with pencil: the Pencil button shows that grade.", { n: PEN_MIN }),
+      tr("From mark {n} on (colours and links count too), the game counts as played with pencil; its grade is settled when the game ends.", { n: PEN_MIN }),
       tr("The timed trial has no pencil and no chains."),
     ]
       .map((t) => `<li>${esc(t)}</li>`)

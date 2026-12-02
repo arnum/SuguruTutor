@@ -12,15 +12,18 @@ function sizeIcon(s) {
   for (let r = 1; r < s.r; r++) d += `M${ox} ${oy + r * cw}h${w}`;
   return `<svg viewBox="0 0 34 34" aria-hidden="true"><path d="${d}" stroke="var(--grid)" stroke-width="0.8"/><rect x="${ox}" y="${oy}" width="${w}" height="${h}" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
-// ---------- Play modes: choose everything yourself (Manual), or let the app pick the grade from your own games.
-// Your usual grade is the median of your latest 20 solved puzzles without hints on this size (all sizes with fewer than 5).
-// Each mode starts from it and then moves after each game in the mode (modeAfterGame; Relax and Learn since 28 Nov. 2026),
-// so the effort stays the same as you get better. Kept per board size, in your own data (the guest has their own).
-//   Relax: starts a grade under your usual. Aims well under the expected time without hints (0.8 of it), so it stays easy.
-//   Challenge: starts a little above your usual. Aims at the expected time without hints.
-//   Learn: puzzles that need your focus technique (the weakest in the statistics), or the one you have met least, using
-//     "require a technique"; starts at your usual. Aims at the expected time without hints, so the technique stays the
-//     hard part and not the rest of the board.
+// ---------- Play modes (each its own aim since 2 Dec. 2026): choose everything yourself (Manual), or let the app pick.
+// The modes are different kinds of game, each with its own sign of too easy and too hard, not one dial at three settings
+// (a runner judges an easy run by whether they can still talk, intervals by finishing the set, a race by the clock):
+//   Relax: flow. Starts a grade under your Skill (MODE.relax). Too hard is getting stuck: a long stall (the move judgement,
+//     route.js), a hint, giving up. A game without any moves it down a little, a smooth one up a little. No clock.
+//   Challenge: a stretch in technique. Starts half a grade over your Skill, never under it. A hint or giving up moves it
+//     down; a solve without help at your normal pace or faster (its place in your spread, statui.js) moves it up.
+//   Learn: one technique, what to practise next (statui.js whatToPractise), at the grade band where it is typical (the
+//     technique table), as the hardest step on the board, so the rest stays easy. It moves on that technique's moments.
+// Each mode keeps a distance from your Skill (Learn: within the technique's band), in your own data ("play"), so the modes
+// rise with your Skill. Without a Skill (Sudoku until it has its own reference, 4×4, the first games): your usual grade on
+// the board size, the median of your latest 20 solves without hints.
 const MODES = ["manual", "relax", "challenge", "learn"];
 const modeName = (m) => ({ manual: tr("Manual"), relax: tr("Relax"), challenge: tr("Challenge"), learn: tr("Learn") })[m];
 const sizeKey = (s) => s.c + "x" + s.r;
@@ -38,57 +41,69 @@ function usualGrade(s) {
   if (pool.length < 5) (pool = clean.slice(-20)), (same = false);
   return pool.length >= 5 ? { g: median(pool.map(gradeFor)), same } : null;
 }
-function learnTech() {
-  // the statistics' "Practise next" (statui.js): the technique where Skill has most to gain
-  const P2 = microNow() ? null : statPractiseL();
-  if (P2 && TT.known(P2) && TT.beyond(P2)) return { L: P2, focus: true };
-  const cal = myCal(),
-    L = TT.list("learn").sort((a, b) => ((cal.lvl[a] || {}).n || 0) - ((cal.lvl[b] || {}).n || 0))[0];
-  return { L, focus: false };
+// Your Skill, where the statistics have one for this board size (not on a 4×4, not without the model)
+function skillNow(s) {
+  if (s.r * s.c < SM.MIN_CELLS || microNow() || !smFitted()) return null;
+  try {
+    const R = statRec();
+    return R && R.n >= 5 ? smSkill(R).grade : null;
+  } catch (e) {
+    return null;
+  }
 }
+// The modes' aims: where each starts from your Skill (d), how far it may move (lo, hi), and its steps
+const MODE = {
+  relax: { d: -1, lo: -2, hi: 0, up: 0.1, down: 0.2, out: 0.3 },
+  challenge: { d: 0.5, lo: 0, hi: 1.5, up: 0.2, down: 0.3 },
+  learn: { d: 0.3, lo: 0, hi: 0.9, up: 0.1, down: 0.2 }, // within the technique's band: band + d
+};
+const modeKept = (mode) => store.get("play", {})[mode] || {};
 function modePlan(mode) {
   const s = SIZES[ui.sizeIdx],
-    u = usualGrade(s),
-    base = u ? u.g : ui.level + 0.5,
-    play = store.get("play", {}),
-    kept = (play[modeStore(mode)] || {})[sizeKey(s)];
+    top = microTop(s),
+    A = MODE[mode],
+    kept = A ? modeKept(mode) : {};
   let t,
     must = 0,
     why,
-    short = "",
     more = "";
-  const usual = u ? (u.same ? tr("your usual {g} on this size", { g: dec(u.g) }) : tr("your usual {g}", { g: dec(u.g) })) : "";
-  if (MODE_STEP[mode]) short = tr("Moves after each game.");
-  if (mode === "relax") {
-    t = kept != null ? kept : Math.max(1, base - 1);
-    why = kept != null ? tr("Where puzzles go smoothly for you on this size.") : u ? tr("A grade under {usual}, so it goes smoothly.", { usual }) : tr("A gentle grade. After 5 solved puzzles without hints, it follows your own level.");
-    more = tr("It moves after each game: up after a solve without hints well under the expected time, down after a slow solve, hints or giving up. So it stays relaxing as you get better.");
-  } else if (mode === "challenge") {
-    t = kept != null ? kept : base + 0.5;
-    why = u ? tr("A little above {usual}.", { usual }) : tr("A little above where you start.");
-    more = tr("It moves after each game: up after a solve without hints at or under the expected time, down after a slow solve, hints or giving up.");
-  } else if (mode === "learn" && microTop(s) < 2) {
+  const sk = skillNow(s),
+    u = sk == null ? usualGrade(s) : null,
+    base = sk != null ? sk : u ? u.g : ui.level + 0.5,
+    from = sk != null ? tr("your Skill {g}", { g: dec(sk) }) : u ? (u.same ? tr("your usual {g} on this size", { g: dec(u.g) }) : tr("your usual {g}", { g: dec(u.g) })) : "";
+  const dist = (d) => (d >= 0 ? "+ " : "− ") + dec(Math.abs(d));
+  if (mode === "relax" || mode === "challenge") {
+    const d = kept.d != null ? kept.d : A.d;
+    t = base + d;
+    why = from ? tr("{from} {d}.", { from: cap(from), d: dist(d) }) : tr("A first guess, until you have played a few games.");
+    more =
+      mode === "relax"
+        ? tr("For flow: down a little when you get stuck, take a hint or give up; up a little when it goes smoothly. The clock does not count.")
+        : tr("For a stretch: up after a solve without help at your normal pace or faster, down after a hint or giving up. Never under your Skill.");
+  } else if (mode === "learn" && top < 2) {
     // nothing beyond singles fits on this board (a 4×4 Sudoku): no technique to require
-    t = kept != null ? kept : base;
+    t = base;
     why = GAME.microNote || "";
   } else if (mode === "learn") {
-    const lt = withScope(s.r * s.c <= 16 ? "micro" : "main", learnTech);
-    must = lt.L;
-    t = kept != null ? kept : base;
-    more = tr("It moves after each game: up after a solve without hints at or under the expected time, down after a slow solve, hints or giving up. So the technique stays the hard part.");
-    why = lt.focus
-      ? tr("Puzzles that need {tech}, where your Skill has most to gain, around {usualg}.", { tech: LEVEL_TECH[must], usualg: dec(t) })
-      : tr("Puzzles that need {tech}, the technique you have met least, around {usualg}.", { tech: LEVEL_TECH[must], usualg: dec(t) });
+    const w = withScope(s.r * s.c <= 16 ? "micro" : "main", whatToPractise),
+      L = w && TT.beyond(w.L) ? w.L : TT.code("pairs");
+    must = L;
+    const d = kept[L] != null ? kept[L] : A.d;
+    t = TT.band(L) + d;
+    why = tr("{tech}, at its band {b}, as the hardest step.", { tech: cap(TT.lower(L)), b: TT.band(L) }) + (w && w.why === "skill" ? " " + tr("Where your Skill has most to gain.") : "");
+    more = tr("It moves on that technique's moments: up when you find it without help, the same when a hint shows it, down after a hint elsewhere or giving up.");
   }
-  const top = microTop(s);
-  t = Math.round(Math.min(top, Math.max(1, t)) * 10) / 10;
-  return { mode, t, level: Math.floor(t), must, why, short, more };
+  t = Math.round(Math.max(1, t) * 10) / 10;
+  const near = t > top; // the board size cannot reach it: the nearest it can have
+  if (near) t = top;
+  return { mode, t, level: Math.floor(t), must, why, more, near };
 }
 function modeLine(pl) {
   const s = SIZES[ui.sizeIdx];
   return (
-    `<b>${modeName(pl.mode)}: ${esc(BAND[pl.level])} ${dec(pl.t)} · ${s.c}×${s.r}${pl.must ? " · " + esc(LEVEL_TECH[pl.must]) : ""}</b> ${esc(pl.why)}` +
-    (pl.more ? " " + tldr(esc(pl.short), esc(pl.more), "inline") : "")
+    `<b>${modeName(pl.mode)} ${dec(pl.t)}: ${esc(BAND[pl.level])} · ${s.c}×${s.r}${pl.must ? " · " + esc(TT.lower(pl.must)) : ""}</b> ${esc(pl.why)}` +
+    (pl.near ? " " + esc(tr("The nearest this board size can have.")) : "") +
+    (pl.more ? " " + tldr(esc(tr("Moves after each game.")), esc(pl.more), "inline") : "")
   );
 }
 // Start a game in the chosen mode: the grade within ±0.2 of the plan
@@ -111,37 +126,43 @@ function startMode(mode = ui.mode) {
       maxRegion: ui.maxRegion,
       np: noPen(),
     },
-    tr("{mode}: looking for {band} {g}", { mode: modeName(mode), band: BAND[pl.level], g: dec(pl.t) }) + (pl.must ? " " + tr("with {tech}", { tech: LEVEL_TECH[pl.must] }) : "") + " …",
+    tr("{mode}: looking for {band} {g}", { mode: modeName(mode), band: BAND[pl.level], g: dec(pl.t) }) + (pl.must ? " " + tr("with {tech}", { tech: TT.lower(pl.must) }) : "") + " …",
     (p) => {
-      loadPuzzle(p, null, { mode, modeT: pl.t });
+      loadPuzzle(p, null, { mode, modeT: pl.t, modeL: pl.must || undefined });
       go("game");
-      setMsg(tr("{mode}: {band} {g}.", { mode: modeName(mode), band: BAND[pBand(p)], g: levelValue(p) }) + (pl.must && p.rating.level !== pl.must ? " " + tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: LEVEL_TECH[pl.must], got: LEVEL_TECH[p.rating.level] }) : ""), pl.must && p.rating.level !== pl.must ? "bad" : "");
+      setMsg(tr("{mode}: {band} {g}.", { mode: modeName(mode), band: BAND[pBand(p)], g: levelValue(p) }) + (pl.must && techOf(p) !== pl.must ? " " + tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: TT.lower(pl.must), got: TT.lower(techOf(p)) }) : ""), pl.must && techOf(p) !== pl.must ? "bad" : "");
     },
   );
 }
-// After a game in a mode: the grade for the next one on this size. r = your time ÷ the expected time shown before the
-// game (the statistics model's, the old estimate where it has none). A solve without hints at or under the mode's aim
-// (fast) moves it up, up to the mode's ok a little or not at all, slower down 0.2, hints or giving up down 0.4. The aims
-// and steps are a first setting (TODO.md: tuning).
-const MODE_STEP = {
-  relax: { fast: 0.8, ok: 1.0, up: 0.2, mid: 0 },
-  challenge: { fast: 1.0, ok: 1.3, up: 0.3, mid: 0.1 },
-  learn: { fast: 1.0, ok: 1.3, up: 0.2, mid: 0 },
-};
-const modeStore = (mode) => (mode === "challenge" ? "chal" : mode); // where a mode keeps its grades ("chal" from before)
-function modeAfterGame(rec) {
-  const st = MODE_STEP[rec.mode];
-  if (!st) return;
-  const key = rec.cols + "x" + rec.rows,
-    play = store.get("play", {}),
-    k = modeStore(rec.mode),
-    kept = Object.assign({}, play[k]),
-    old = kept[key] != null ? kept[key] : rec.modeT != null ? rec.modeT : gradeFor(rec),
-    ex = (rec.lv && statExpectedFor(rec.lv, rec.rows, rec.cols, gradeFor(rec))) || rec.est,
-    r = ex ? rec.ms / 1000 / ex : 1;
-  const step = !rec.solved || rec.hints ? -0.4 : r <= st.fast ? st.up : r <= st.ok ? st.mid : -0.2;
-  kept[key] = Math.round(Math.min(9.9, Math.max(1, old + step)) * 10) / 10;
-  store.set("play", Object.assign({}, play, { [k]: kept }));
+// After a game in a mode, once its route analysis is done (analysis.js startRoute): the mode's distance for the next one,
+// by the mode's own sign of too easy and too hard. Without moves (an old game, a revealed board): giving up only.
+function modeAfterGame(g) {
+  const A = MODE[g.mode];
+  if (!A) return;
+  const all = store.get("play", {}),
+    kept = Object.assign({}, all[g.mode]),
+    list = g.moves || [],
+    helped = !g.solved || g.hints > 0 || g.revealed;
+  const clamp = (x) => Math.round(Math.min(A.hi, Math.max(A.lo, x)) * 100) / 100;
+  if (g.mode === "relax") {
+    const stalls = list.filter((m) => judged(m) && m.stuck).length,
+      d = kept.d != null ? kept.d : A.d;
+    kept.d = clamp(helped ? d - A.out : stalls ? d - A.down : d + A.up);
+  } else if (g.mode === "challenge") {
+    const ex = expectedAfter(g),
+      d = kept.d != null ? kept.d : A.d;
+    kept.d = clamp(helped ? d - A.down : ex && ex.place != null && ex.place >= 0.5 ? d + A.up : d);
+  } else if (g.mode === "learn" && g.modeL) {
+    // the technique's moments: the moves the board needed it for
+    const L = g.modeL,
+      at = list.filter((m) => m.cls !== "wrong" && m.avail === L),
+      found = at.filter((m) => judged(m) && !m.stuck && !m.hint && m.cls !== "hint").length,
+      hintOn = at.some((m) => m.cls === "hint" || m.hint),
+      hintElse = list.some((m) => (m.cls === "hint" || m.hint) && m.avail !== L),
+      d = kept[L] != null ? kept[L] : A.d;
+    kept[L] = clamp(!g.solved || g.revealed || hintElse ? d - A.down : hintOn ? d : found ? d + A.up : d);
+  }
+  store.set("play", Object.assign({}, all, { [g.mode]: kept }));
 }
 // The New game screen: how to play first; in a mode the grade, nuance, type and technique are picked for you
 function renderModes() {
@@ -165,9 +186,11 @@ function renderModes() {
 function renderNew() {
   if (!MODES.includes(ui.mode)) ui.mode = "manual";
   renderModes();
-  const solvedBy = {};
+  // solved per band on the chosen size
+  const solvedBy = {},
+    sz = SIZES[ui.sizeIdx];
   games.forEach((g) => {
-    if (g.solved) solvedBy[gBand(g)] = (solvedBy[gBand(g)] || 0) + 1;
+    if (g.solved && g.rows === sz.r && g.cols === sz.c) solvedBy[gBand(g)] = (solvedBy[gBand(g)] || 0) + 1;
   });
   // with only one size there is nothing to choose: hide the choice and its heading
   const oneSize = SIZES.length < 2,
@@ -220,8 +243,8 @@ function renderNew() {
         g.levels
           .map(
             (l) =>
-              `<button class="lvl" type="button" data-l="${l}" aria-pressed="${l === ui.must}"><span class="n">${TT.num(l)}</span><span class="t">${E.LEVELS[l]}</span>` +
-              `<span class="d">${LEVEL_INFO[l]}</span><span class="c"></span><span class="r" aria-hidden="true"></span></button>`,
+              `<button class="lvl" type="button" data-l="${l}" aria-pressed="${l === ui.must}"><span class="n">${TT.num(l)}</span><span class="t">${TT.name(l)}</span>` +
+              `<span class="d">${TT.info(l)}</span><span class="c"></span><span class="r" aria-hidden="true"></span></button>`,
           )
           .join("") +
         `</div>`,
@@ -289,14 +312,14 @@ function renderNew() {
     ? note(microNote(s))
     : TT.beyond(ui.must) && ui.startAt
     ? note(
-        tr("Starts where {tech} is next.", { tech: LEVEL_TECH[ui.must] }),
-        tr("The board starts part-solved, where {tech} is the next step. Once you have used it, you can skip to the next board.", { tech: LEVEL_TECH[ui.must] }) +
+        tr("Starts where {tech} is next.", { tech: TT.lower(ui.must) }),
+        tr("The board starts part-solved, where {tech} is the next step. Once you have used it, you can skip to the next board.", { tech: TT.lower(ui.must) }) +
           (TT.is(ui.must, "rare") ? " " + GAME.rareNote : ""),
       )
     : ui.must
     ? note(
-        tr("Needs {tech}, close to {g}.", { tech: LEVEL_TECH[ui.must], g: ui.level }),
-        tr("The puzzle will require {tech}. The difficulty will be as close to {g} as possible.", { tech: LEVEL_TECH[ui.must], g: ui.level }) +
+        tr("Needs {tech}, close to {g}.", { tech: TT.lower(ui.must), g: ui.level }),
+        tr("The puzzle will require {tech}. The difficulty will be as close to {g} as possible.", { tech: TT.lower(ui.must), g: ui.level }) +
           (TT.is(ui.must, "rare") ? " " + GAME.rareNote : ""),
       )
     : microNote(s) && ui.level > Math.floor(microTop(s))
@@ -395,21 +418,21 @@ function generateFromUi(trainL) {
     np: noPen(), // hit the band for the grade without pencil
   };
   if (tL) {
-    generate(req, tr("Looking for a board where {tech} is next …", { tech: LEVEL_TECH[tL] }), (p) => trainLoad(p, tL, "new"));
+    generate(req, tr("Looking for a board where {tech} is next …", { tech: TT.lower(tL) }), (p) => trainLoad(p, tL, "new"));
     return;
   }
   generate(
     req,
     tr("Looking for grade {g}", { g: req.level }) +
-      (ui.must ? " " + tr("with {tech}", { tech: LEVEL_TECH[ui.must] }) : "") +
+      (ui.must ? " " + tr("with {tech}", { tech: TT.lower(ui.must) }) : "") +
       (nu.id !== "alle" ? " (" + nu.label.toLowerCase() + ")" : "") +
       " …",
     (p) => {
       loadPuzzle(p, null, {});
       go("game");
       const n2 = NUANCES.find((x) => x.id === p.nuance);
-      if (ui.must && p.rating.level !== ui.must)
-        setMsg(tr("Could not find a puzzle with {tech} in time. This one requires {got}.", { tech: LEVEL_TECH[ui.must], got: LEVEL_TECH[p.rating.level] }), "bad");
+      if (ui.must && techOf(p) !== ui.must)
+        setMsg(tr("Could not find a puzzle with {tech} in time. This one requires {got}.", { tech: TT.lower(ui.must), got: TT.lower(techOf(p)) }), "bad");
       else if (pBand(p) !== p.target)
         setMsg(tr("Could not find grade {g} in time. Showing the closest: {v}.", { g: p.target, v: levelValue(p) }), "bad");
       else if (n2 && p.grade && (Math.round((shownGrade(p) % 1) * 10) < n2.lo || Math.round((shownGrade(p) % 1) * 10) > n2.hi))

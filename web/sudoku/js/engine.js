@@ -4,55 +4,7 @@
 // which techniques a puzzle needs.
 
 function engineFactory() {
-  const TECH = [
-    { label: TECH_LABELS[0], desc: tr("The cell has only one possible number left.") },
-    { label: TECH_LABELS[1], desc: tr("A number can only go in one place in a row, column or box.") },
-    {
-      label: TECH_LABELS[2],
-      desc: tr("All the places for a number in a box lie in the same row or column (or the other way round). Then the number cannot go anywhere else there."),
-    },
-    { label: TECH_LABELS[3], desc: tr("Two cells in the same house have only two possible numbers between them. The rest of the house cannot have them.") },
-    { label: TECH_LABELS[4], desc: tr("Two numbers can only go in the same two cells of a house. Those cells cannot have other numbers.") },
-    { label: TECH_LABELS[5], desc: tr("Like a naked pair, but with three cells and three numbers.") },
-    { label: TECH_LABELS[6], desc: tr("Like a hidden pair, but with three numbers and three cells.") },
-    {
-      label: TECH_LABELS[7],
-      desc: tr("Follow one number through houses where it has only two places (X-wing, skyscraper and the like). Cells that see both ends cannot have the number."),
-    },
-    {
-      label: TECH_LABELS[8],
-      desc: tr("Cells with only two options in a chain (XY-wing and longer): cells that see both ends cannot have the ends' shared number."),
-    },
-    { label: TECH_LABELS[9], desc: tr("A chain that mixes both kinds of links: cells with two options and numbers with two places in a house.") },
-    { label: TECH_LABELS[10], desc: tr("Assume a number and follow only that number. If it ends in a contradiction, the assumption is wrong.") },
-    { label: TECH_LABELS[11], desc: tr("Assume a number and follow it with simple moves until a contradiction appears.") },
-    { label: TECH_LABELS[12], desc: tr("Try both options: whatever happens in both cases is true.") },
-    { label: TECH_LABELS[13], desc: tr("Long assumptions where the hard techniques are used along the way too.") },
-    { label: TECH_LABELS[14], desc: "" }, // the mixed pair: Suguru only (level 4 is empty in Sudoku)
-    { label: TECH_LABELS[15], desc: "" }, // the mixed triple: Suguru only (in Sudoku three cells that see each other share a house)
-    { label: TECH_LABELS[16], desc: "" }, // the short single-number chain: split off in Suguru only (here it stays in the chain)
-    { label: TECH_LABELS[17], desc: "" }, // the nook: Suguru only (it needs touching)
-    { label: TECH_LABELS[18], desc: "" }, // XY-Wing and W-Wing: named in Suguru only so far (here they stay in the chains)
-    { label: TECH_LABELS[19], desc: "" },
-  ];
-  // each technique's unit (its "level") and weight come from the technique table (TT, tools/grade/techniques.json)
-  TECH.forEach((t, m) => Object.assign(t, { level: TT.unitOf(m), weight: TT.method(m).weight }));
-  const LEVELS = [
-    "",
-    tr("Easy"),
-    tr("Medium"),
-    tr("Hard"),
-    "", // level 4, the mixed pair: not in Sudoku
-    tr("Very hard"),
-    tr("Chain: one number"),
-    tr("Chain: two options"),
-    tr("Chain: mixed"),
-    tr("What-if: one number"),
-    tr("What-if: singles"),
-    tr("Both ways"),
-    tr("What-if: techniques"),
-    tr("Needs guessing"),
-  ];
+  // the methods (technique numbers), each with its unit and weight, from the technique table (texts: TT.label, TT.desc)
 
   function mulberry32(a) {
     return function () {
@@ -279,7 +231,7 @@ function engineFactory() {
     }
   }
 
-  const api = { TECH, LEVELS, makeGeometry, createRater, createSolver, generate, boxes };
+  const api = { makeGeometry, createRater, createSolver, generate, boxes };
   if (typeof self !== "undefined") self.SudokuEngine = api;
   return api;
 }

@@ -1,15 +1,23 @@
 // Background work, so the screen does not freeze: generating puzzles, route analysis and practice boards.
 // Started from newgame.js (generation) and analysis.js (route analysis).
+// tools/files.py writes this from web/files.json: the pure layers
 importScripts(
   "app.js",
+  "../../shared/js/build.js",
   "../../shared/js/lang/da.js",
   "../../shared/js/i18n.js",
+  "../../shared/js/lz.js",
   "game.js",
+  "gradew.js",
+  "statref.js",
+  "statprof.js",
   "engine.js",
   "../../shared/js/tutor.js",
-  "gradew.js",
   "../../shared/js/grade.js",
+  "../../shared/js/rating.js",
+  "code.js",
   "../../shared/js/route.js",
+  "../../shared/js/statmodel.js",
   "../../shared/js/drillgen.js",
 );
 

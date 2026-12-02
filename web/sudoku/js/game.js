@@ -1,111 +1,13 @@
-// Sudoku: the game's rules as a model that the tutor, board and analysis build on, and the texts and lists that are
-// Sudoku-specific. The techniques are the same 15 as in Suguru (the same numbers, see shared/js/tutor.js); only the names and
-// explanations are Sudoku's own.
+// Sudoku: the game's rules as a model that the tutor, board and analysis build on, and the texts that are Sudoku-specific.
+// The techniques are the same table as Suguru's (tools/grade/techniques.json, read through TT), with Sudoku's own names
+// and explanations there.
 
-// The names of the 14 techniques. "Single-number chain" covers X-wing, skyscraper and other X-chains; "bivalue chain"
-// covers XY-wing and XY-chains; "locked candidates" is pointing and claiming.
-const TECH_LABELS = [
-  tr("Naked single"),
-  tr("Hidden single"),
-  tr("Locked candidates"),
-  tr("Naked pair"),
-  tr("Hidden pair"),
-  tr("Naked triple"),
-  tr("Hidden triple"),
-  tr("Single-number chain"),
-  tr("Bivalue chain"),
-  tr("Mixed chain"),
-  tr("Single-number what-if"),
-  tr("What-if with singles"),
-  tr("Both ways"),
-  tr("What-if with techniques"),
-  "", // 14: the mixed pair needs touching cells, so Sudoku never has it (its level 4 stays empty and hidden)
-  "", // 15: the mixed triple, likewise (unit 14)
-  "", // 16: the short single-number chain is split off in Suguru only (here skyscrapers and kites stay in the chain)
-  "", // 17: the nook needs touching: Suguru only
-  "", // 18, 19: XY-Wing and W-Wing are named in Suguru only so far (here they stay in the chains)
-  "",
-];
-
-// ---------- Lists the shared code uses (core.js, newgame.js, stats.js, play.js)
-// the guide's anchors per technique (sudoku/guide.html, built by tools/guide/build_sudoku.js). null = no example in the
-// guide, so hints about that technique do not link to it. Since 22 Nov. 2026 all 14 have an example.
-const GUIDE_IDS = ["eneste-kandidat", "eneste-plads", "laaste-kandidater", "noegent-par", "skjult-par", "noegen-trippel", "skjult-trippel", "kaede-et-tal", "kaede-to-muligheder", "kaede", "hvis-saa-et-tal", "hvis-saa-kort", "begge-veje", "hvis-saa-dyb", null, null, null, null, null, null];
-const TECH_NAMES_UI = [
-  tr("naked single"),
-  tr("hidden single"),
-  tr("locked candidates"),
-  tr("naked pair"),
-  tr("hidden pair"),
-  tr("naked triple"),
-  tr("hidden triple"),
-  tr("single-number chains (e.g. X-wing)"),
-  tr("chains of two-option cells (e.g. XY-wing)"),
-  tr("mixed chains"),
-  tr("single-number what-if"),
-  tr("what-if with singles"),
-  tr("both ways"),
-  tr("what-if with techniques"),
-  "",
-  "", // 15: the mixed triple (Suguru only)
-  "", // 16: the short single-number chain (Suguru only)
-  "", // 17: the nook (Suguru only)
-  "", // 18, 19: XY-Wing and W-Wing (Suguru only so far)
-  "",
-];
 // The board sizes: the classic 9×9 and the small ones (27 Nov. 2026), 6×6 with 2×3 boxes and 4×4 with 2×2 boxes
 const SUDOKU_SIZES = [4, 6, 9];
 const SIZES = [
   { r: 4, c: 4, t: tr("Micro") },
   { r: 6, c: 6, t: tr("Mini") },
   { r: 9, c: 9, t: tr("Classic") },
-];
-const LEVEL_INFO = [
-  null,
-  tr("Only naked and hidden singles."),
-  tr("A number is locked to one line in a box, or to one box in a line."),
-  tr("Pairs: two cells share the same two numbers."),
-  "", // level 4, the mixed pair: not in Sudoku
-  tr("Triples of cells and numbers."),
-  tr("Follow one number: X-wing and similar chains."),
-  tr("Chains of cells with two options, e.g. XY-wing."),
-  tr("Chains that mix both kinds of link."),
-  tr("Assume a number and follow only that number."),
-  tr("Assume, and find a contradiction with simple moves."),
-  tr("Try both options: what they share is true."),
-  tr("Long assumptions with the hard techniques."),
-];
-const LEVEL_TECH = [
-  "",
-  tr("singles"),
-  tr("locked candidates"),
-  tr("pairs"),
-  "", // level 4: not in Sudoku
-  tr("triples"),
-  tr("single-number chain"),
-  tr("bivalue chain"),
-  tr("mixed chain"),
-  tr("single-number what-if"),
-  tr("what-if with singles"),
-  tr("both ways"),
-  tr("what-if with techniques"),
-  tr("guessing"),
-];
-// What to look for when you overlooked a technique. Ordered by the level that was the easiest at that moment.
-const TECH_TIP = [
-  "",
-  tr("Scan box by box and row by row: is only one number missing, or can a number only go in one place?"),
-  tr("If a number in a box can only go in one row or column, it cannot go anywhere else in that row or column. The same holds the other way round."),
-  tr("Find two cells in the same row, column or box with the same two options: those two numbers can be crossed out everywhere else there."),
-  "",
-  tr("Three cells in the same row, column or box that have only three options between them lock those three numbers, just like a pair."),
-  tr("If a number can only go in two places in each of two rows, and the places are in the same columns (X-wing), the number cannot go anywhere else in those columns."),
-  tr("Follow a chain of cells with only two options (e.g. XY-wing): the ends can remove options from cells that see both of them."),
-  tr("Mix the two kinds of chain: switch between 'the number can only go in two places' and 'the cell has only two options'."),
-  tr("Try a number in your head: if it leads to a contradiction, it is wrong."),
-  tr("Try a number in your head: if it leads to a contradiction, it is wrong."),
-  tr("Try both options in a cell: whatever happens in both cases is certain."),
-  tr("Try a number in your head and follow it further: if it leads to a contradiction, it is wrong."),
 ];
 
 // ---------- Texts and rules the shared code looks up here
@@ -128,7 +30,6 @@ const GAME = {
   // Sudoku grades assume written candidates from pairs up (see tools/grade/sudoku.json), so the grade with pencil is shown
   settings: { pencil: "med" },
   // the technique level the generator starts with per difficulty band (with pencil: pairs ~4-5, X-chains ~5-6, XY ~6, mixed ~8)
-  gradeStart: [0, 1, 2, 3, 3, 6, 7, 8, 9, 10],
   dailyMaxRegion: 9,
   trialSize: [9, 9], // the timed trial stays on 9×9
   // 4×4 (2×2 boxes) only ever needs singles, so its grade stays low: a board for speed

@@ -322,9 +322,10 @@ const PG = {
 // checked with the basic options (the numbers already placed), the same as the pencil marks show.
 const QUICK_SECONDS = 60,
   QUICK_COST = 5; // seconds a wrong answer costs
-// Par is a time per claim (PAR.quick). Right answers at par for your level in one run: more moves the level up, fewer down.
+// Par is a time per claim (PAR.quick): the right answers in one run at the normal pace for these boards (drill.js: the
+// result is your time per right answer against it)
 const quickPer = (c) => PAR.quick.per * parSize(c);
-const quickExpected = (c) => Math.max(1, Math.round(QUICK_SECONDS / (quickPer(c) * Math.pow(LV_STEP, boardLv(c.lv) - (D && D.L === "quick" ? D.lv0 : drillOf("quick").lv)))));
+const quickExpected = (c) => Math.max(1, Math.round(QUICK_SECONDS / quickPer(c)));
 function quickPos(b) {
   const tu = createTutor(E.makeGeometry(b.rows, b.cols), b.region);
   const size = {};
@@ -468,7 +469,6 @@ PG.quick = {
   name: () => tr("Quick call"),
   blurb: () => tr("True or false, as many as you can in 60 seconds."),
   round: 1,
-  stepScale: 2,
   noHelp: true,
   init(c) {
     c.claims = [];
@@ -583,7 +583,7 @@ PG.quick = {
     const right = c.ans.filter((a) => a.right).length;
     return (
       `<div><b>${right}</b><span>${tr("right in {s} seconds", { s: QUICK_SECONDS })}</span>` +
-      `<span class="dexp">${tr("Par at your level: about {n}.", { n: quickExpected(c) })}</span></div>` +
+      `<span class="dexp">${tr("Normal on these boards: about {n}.", { n: quickExpected(c) })}</span></div>` +
       `<div class="dqdots big" role="img" aria-label="${esc(tr("{k} right and {w} wrong.", { k: right, w: c.ans.length - right }))}">${c.ans.map((a) => `<i class="${a.right ? "on" : "miss"}"></i>`).join("")}</div>`
     );
   },
@@ -612,7 +612,7 @@ function gameLevelText(k, lv) {
   parts.push(sp.pencil ? tr("with pencil marks") : tr("without pencil marks"));
   if (k === "cascade") parts.push(tr("{n} numbers in a row", { n: sp.n }));
   if (k === "changed") parts.push(tr("{a} to {b} new easy numbers", { a: sp.fresh[0], b: sp.fresh[1] }));
-  if (k === "sweep") parts.push(list2(sp.techs.map((L) => LEVEL_TECH[L])));
+  if (k === "sweep") parts.push(list2(sp.techs.map((L) => TT.lower(L))));
   if (k === "count") parts.push(tr("{a} to {b} easy numbers", { a: sp.count[0], b: sp.count[1] }));
   if (k === "quick")
     parts.push(list2(sp.types.map((t) => ({ 1: tr("easy numbers"), 2: tr("pairs"), 3: tr("only places") })[t])));
@@ -620,15 +620,15 @@ function gameLevelText(k, lv) {
   parts.push(mid < 0.45 ? tr("late in the puzzle") : mid < 0.62 ? tr("mid-puzzle") : tr("early in the puzzle"));
   return parts.join(", ");
 }
-// All games with their level; each row starts a round
+// All games with your step on each; each row starts a round
 function gameListHtml(cur, blurbs) {
   return PRACTICE_GAMES.map((k) => {
     const s = drillOf(k),
       started = s.log && s.log.length;
     return (
       `<button type="button" class="drow${k === cur ? " cur" : ""}" data-drill="${k}"><span class="dname">${esc(PG[k].name())}</span>` +
-      drillBars(started ? s.lv : 0) +
-      `<span class="dlv">${started ? tr("level {n}", { n: lvTxt(s.lv) }) : tr("new")}</span>` +
+      drillBars(started ? ladOf(s.r) : 0) +
+      `<span class="dlv">${started ? tr("step {n}", { n: ladTxt(s.r) }) : tr("new")}</span>` +
       (blurbs ? `<small class="dblurb">${esc(PG[k].blurb())}</small>` : "") +
       `</button>`
     );
