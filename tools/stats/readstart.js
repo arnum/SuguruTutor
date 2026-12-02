@@ -4,10 +4,7 @@
 //   node tools/stats/readstart.js GAME STATREF.js EXPORT.json [...]   → JSON {focus, time, sd} (log, at grade 4)
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 const [game, refPath, ...paths] = process.argv.slice(2);
-const files = [game + "/js/app", "shared/js/lang/da", "shared/js/i18n", game + "/js/game", game + "/js/gradew", "shared/js/route"];
-const src = 'var localStorage={getItem(){return null}};var navigator={language:"en"};' + files.map((f) => fs.readFileSync(WEB + f + ".js", "utf8")).join("\n") +
-  "\n" + fs.readFileSync(refPath, "utf8") + "\n" + fs.readFileSync(WEB + "shared/js/statmodel.js", "utf8");
-const M = new Function(src + "\nreturn {smFacts, smMedian, STAT_REF};")();
+const M = require("../lib/load").load(game, "return {smFacts, smMedian, STAT_REF};", { replace: { [game + "/js/statref.js"]: refPath } });
 const list = require("./exports").loadExports(paths);
 const gg = M.STAT_REF.gradeGame || 0, F = [], T = [];
 for (const g of list) {

@@ -4,8 +4,9 @@
 
 Reports texts in the code that are missing from a language file, translations that are no longer used,
 and translations whose placeholders ({name}) do not match the English text.
-The texts are found as tr("...") in web/shared/js, web/suguru/js (Suguru) and web/sudoku/js (Sudoku), and as fixed text in the
-two apps' index.html. Both apps share one file per language.
+The texts are found as tr("...") in web/shared/js, web/suguru/js (Suguru) and web/sudoku/js (Sudoku), as fixed text in the
+two apps' index.html, and as the technique table's texts (tools/grade/techniques.json: names, lines, tips, labels and
+descriptions, which TT translates). Both apps share one file per language.
 """
 import json, os, re, sys
 from html.parser import HTMLParser
@@ -40,6 +41,7 @@ class Static(HTMLParser):
 CODE = [os.path.join(ROOT, "shared", "js"), os.path.join(ROOT, "suguru", "js"), os.path.join(ROOT, "sudoku", "js")]
 PAGES = [os.path.join(ROOT, "suguru", "index.html"), os.path.join(ROOT, "sudoku", "index.html")]
 LANGDIR = os.path.join(ROOT, "shared", "js", "lang")
+TECHS = os.path.join(ROOT, "..", "tools", "grade", "techniques.json")
 
 
 def used_keys():
@@ -55,6 +57,10 @@ def used_keys():
     for page in PAGES:
         if os.path.exists(page):
             p.feed(open(page, encoding="utf-8").read())
+    t = json.load(open(TECHS, encoding="utf-8"))
+    for game in t["texts"].values():
+        for e in list(game["units"].values()) + list(game["methods"].values()) + [game["guess"]]:
+            keys |= {v for k, v in e.items() if k in ("name", "info", "tip", "label", "desc") and v}
     return keys | p.out
 
 

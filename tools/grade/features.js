@@ -29,12 +29,11 @@ const weightsPath = wi >= 0 ? args[wi + 1] : path.join(__dirname, GAMEID === "su
 // The weights as the app's GW object, derived by gen.py (the same derivation of the pencil rows as in the app)
 const GWsrc = require("child_process").execFileSync("python3", [path.join(__dirname, "gen.py"), "--print-js", "--weights", weightsPath], { encoding: "utf8" });
 
-// the same files and order as the game's worker; the weights from the weight file instead of js/gradew.js
-const F = (d, f) => fs.readFileSync(path.join(d, f + ".js"), "utf8");
-let src = [F(OWN, "app"), F(SHARED, "lang/da"), F(SHARED, "i18n"), F(OWN, "game"), F(OWN, "engine"), F(SHARED, "tutor"), GWsrc, F(SHARED, "grade"), F(OWN, "code")].join("\n");
-const M = new Function(
-  'var localStorage={getItem(){return null}};var navigator={language:"da"};' + src + "\nreturn {E:engineFactory(),createTutor,solveProfile,gradeFromSteps,stepEffort,decodePuzzle,PEN_TERMS,GW};",
-)();
+// the game's pure layers (tools/lib/load.js); the weights from the weight file instead of js/gradew.js
+const M = require("../lib/load").load(GAMEID, "return {E:engineFactory(),createTutor,solveProfile,gradeFromSteps,stepEffort,decodePuzzle,PEN_TERMS,GW};", {
+  lang: "da",
+  source: { [GAMEID + "/js/gradew.js"]: GWsrc },
+});
 
 const exp = JSON.parse(fs.readFileSync(args[0], "utf8"));
 const games = (exp.history || exp.games || exp).filter((g) => g && g.code);

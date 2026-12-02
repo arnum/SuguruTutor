@@ -117,7 +117,7 @@ gave an easier route. Sudoku keeps one chain (there the three-link forms are sky
 **The nook (28 Nov. 2026):** a cell x that touches every cell of a region but one, y, while x's own region is no
 bigger, has the same number as y: x's number is one that region holds, and every other place there touches x. Each
 keeps only the options the other has. Method 17 in neighbour elimination's unit (code 2), Suguru only; the pairs
-follow from the shapes, so both raters and both tutors list them once per board. Counted before it was added: with only
+follow from the shapes, so both tutors (and Java's rater) list them once per board. Counted before it was added: with only
 the singles it gives a number at 286 of 930 basic steps in one player's 243 puzzles, and it made a chain or a what-if
 unnecessary at 45 of 226 hard steps in the test puzzles (9 of 113 in the player's). Its recognition is neighbour
 elimination's (0.6): the fit on the 128 games without pencil was 0.469 at 0.6 and 0.475 at 2.2, so the times cannot
@@ -130,24 +130,33 @@ table (`METHOD_PATTERN`) instead of a list of technique numbers.
 only; Sudoku keeps them inside its chains for now). XY-Wing (18, unit 7) is the two-option chain with three strong links,
 three cells; the two-option chain (8) then starts at four in Suguru (with two it is a pair, found earlier). W-Wing (19,
 unit 8) is the mixed chain of one shape: x=y in a cell with options x and y, y between its two places in a region, y=x
-in a second cell with the same options (`isWing` in tutor.js, `isW` in both raters, which now keep the chain's path).
+in a second cell with the same options (`isWing` in tutor.js, `isW` in Java's rater, which keeps the chain's path).
 The mixed chain (9) leaves that shape out in the tutor, so a step is not listed twice. Weights 21 and 23, between the
 chains' (20, 22, 24); recognition as their chains. In 253 test puzzles the solver uses XY-Wing 14 times and W-Wing once;
 4 grades moved down by 0.2–0.3. Before they were added the counts were: XY-Wing gave a number where the short chain did
 not at 4 of 113 hard steps in one player's games (14 of 226 in the test puzzles), W-Wing at 5 (11).
 
-## The technique table (27 Nov. 2026)
+## The technique table (27 Nov. 2026; everything about a technique since 28 Nov.)
 
-`tools/grade/techniques.json` is the only place that knows the techniques' order. It has two lists:
+`tools/grade/techniques.json` is the only place that knows the techniques: their order, their facts and their texts.
+It has three parts:
 
 - **Units**, what a player learns and what the app shows as a level: a `code` that never changes (the level numbers of
   26 Nov. 2026, frozen), an `id`, a `family` (basic, chain, whatif), a `rung` on the time curve, the flags `drill`,
   `learn` and `rare`, `games` if only some games have it, and its `methods`. Their order in the list is the order from
-  easy to hard. Code 13 (`guess`) means "cannot be done without guessing" and ranks after every unit.
+  easy to hard. Code 13 (`guess`) means "cannot be done without guessing" and ranks after every unit. Per game, `band`:
+  the grade band where the unit is typical (the generator starts a band's search from the first unit that reaches it,
+  `TT.start`; the campaign and training look for its boards there, `TT.band`). `variant`: a form of the unit before it
+  (the mixed pair and triple), which a band's search does not start from. `par`: a drill board's par, `look` + `per`
+  find, in seconds on a 6×6 board (`TT.par`; the games' par stays in drill.js).
 - **Methods**, what the solver finds (the technique numbers 0-19, only ever appended to): the engine's `weight` and the
   flags `pattern` (a shape in the board: visibility counts), `inner` (allowed inside a what-if with techniques), `chain`,
   `byLength` (priced by length), `within` (for a what-if: the unit it may use inside) and `noDrill` (left out of its
   unit's drill).
+- **Texts** per game (`texts.suguru`, `texts.sudoku`): each unit's `name`, `info` (one line) and `tip`, each method's
+  `label`, `desc` and `guide` (the anchor in the guide), and the name of guessing. English; the Danish is in
+  `web/shared/js/lang/da.js` with every other text, and `tools/check_lang.py` reads the table's texts as used. The app
+  asks `TT.name`, `TT.lower` (the name inside a sentence), `TT.info`, `TT.tip`, `TT.label`, `TT.desc` and `TT.guide`.
 
 `gen.py` writes the table and `techs.js` (the questions, `TT`) into both `gradew.js` files, and the same data as
 constants into `SuguruGrade.java` (with `rank`, `harder`, `max` and the rest written by hand next to them). The rule:
@@ -157,14 +166,22 @@ number shown to the player (the unit's place in that game's order, so Sudoku, wh
 Stored data (games, drills, campaign, training) keeps the codes, so a new unit needs no migration.
 
 **Adding a technique:**
-- *A variant of one the player already knows:* a new method (the next number) in that unit's `methods`, a finder in both
-  tutors and both raters (`FIND`/`FINDERS` in JS, `find` in Java), its row in `weights.json`, and its label.
-- *A new unit:* the next free code (15 and up), placed in the list where it belongs, plus its texts: `LEVEL_TECH`,
-  `LEVEL_INFO`, `TECH_TIP` and the guide in each game. Tested on a copy: splitting the hidden pair into its own unit
-  after the pairs needed no code change; JS and Java gave the same grades on all 249 test puzzles, one 4×4 puzzle got
-  another grade, and the generator made puzzles for the new unit.
-- **Still by hand:** the texts per game (labels, descriptions, tips, guide anchors), and the two solvers in each
-  language (the generator's rater and the tutor), which do not always agree.
+- *A variant of one the player already knows:* a new method (the next number) in that unit's `methods` with its texts,
+  a finder in the tutor (`FIND` in tutor.js; in Java `find` in the tutor and the rater), and its row in `weights.json`.
+- *A new unit:* the next free code (15 and up), placed in the list where it belongs, with its band and texts per game
+  (and a par if it has a drill); `gen.py` refuses a unit without them. Then the Danish (`check_lang.py` lists what is
+  missing) and the guide. Tested on a copy (27 Nov.): splitting the hidden pair into its own unit after the pairs
+  needed no code change; JS and Java gave the same grades on all 249 test puzzles, one 4×4 puzzle got another grade,
+  and the generator made puzzles for the new unit.
+- **One solver in JS:** the tutor finds the steps for the hints, the route and the grade, and its ladder (`rate`)
+  tells the generator whether a board can be solved up to a target. A puzzle's technique is the hardest on its
+  cheapest route (`grade.tech`, `techOf` in grade.js), so the label, the stored game and "require a technique" agree
+  with the hints. Suguru's own rater (about 500 lines) went on 28 Nov.: the same puzzles for 96 of 102 test requests
+  (it and the tutor disagreed on a few boards, e.g. whether singles alone solve one), at about the same speed up to
+  band 8 and about 15 % slower at band 9. Java still generates with its rater; its grades match the app's on 253
+  puzzles.
+- `python3 tools/check.py` keeps it so: no code puts a technique code in order as a number (a line that must, an old
+  numbering, says why with `numeric:`), the table complete, and the rest of the foundations (see the script).
 
 ## How to calibrate
 

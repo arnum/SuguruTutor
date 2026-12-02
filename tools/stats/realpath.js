@@ -4,9 +4,7 @@
 // app's own route analysis (analyzeRoute) into the stored format, and only then into statmodel.js.
 //   node tools/stats/realpath.js
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
-const files = ["suguru/js/app", "shared/js/lang/da", "shared/js/i18n", "suguru/js/game", "suguru/js/engine", "shared/js/tutor", "suguru/js/gradew", "shared/js/grade", "suguru/js/code", "shared/js/route", "suguru/js/statref", "shared/js/statmodel", "suguru/js/statprof"];
-const src = 'var localStorage={getItem(){return null}};var navigator={language:"en"};' + files.map((f) => fs.readFileSync(WEB + f + ".js", "utf8")).join("\n");
-const A = new Function(src + "\nreturn {E:engineFactory(),generateGraded,createTutor,analyzeRoute,TT,SM,STAT_REF,smRef,smSkill,statRecNew,statAddGame};")();
+const A = require("../lib/load").load("suguru", "return {E:engineFactory(),generateGraded,createTutor,analyzeRoute,TT,SM,STAT_REF,smRef,smSkill,statRecNew,statAddGame};");
 const TT = A.TT;
 
 // mulberry32 with a scrambled seed: neighbouring seeds (one per game) must not give similar draws (a plain LCG does)

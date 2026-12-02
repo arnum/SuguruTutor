@@ -138,7 +138,7 @@ section.practice p { margin: 8px 0 0; color: var(--mute); font-size: 13.5px; }
 
 <script>
 const EXAMPLES = __DATA__;
-const LEVELS = ["", "Easy", "Medium", "Hard", "Pair: mixed", "Very hard", "Chain: one number", "Chain: two options", "Chain: mixed", "What-if: one number", "What-if: singles", "Both ways", "What-if: techniques"];
+const NAMES = __NAMES__; // each technique unit's name by its code, in the page's language (the technique table)
 const ORDER = __ORDER__; // the technique units in the table's order (tools/grade/techniques.json) for this game
 const num = (L) => ORDER.indexOf(L) + 1; // the place shown, from easy to hard
 const NS = "http://www.w3.org/2000/svg";
@@ -253,7 +253,7 @@ function build(saved) {
     a.id = ex.id;
     a.innerHTML = `
       ${i ? "<hr>" : ""}
-      <div class="kicker"><span class="dots" aria-hidden="true">${dots}</span>Level ${num(ex.level)} · ${LEVELS[ex.level]}${ex.real ? '<span class="real">From a real puzzle</span>' : ""}</div>
+      <div class="kicker"><span class="dots" aria-hidden="true">${dots}</span>Level ${num(ex.level)} · ${NAMES[ex.level]}${ex.real ? '<span class="real">From a real puzzle</span>' : ""}</div>
       <h2>${ex.name}</h2>
       <p class="rule">${ex.rule}</p>
       <figure>

@@ -67,6 +67,28 @@ const TT = (() => {
     order: (a, b) => rank(a) - rank(b),
     first: (family) => TECHS.units.find((u) => u.family === family).code,
     last: () => TECHS.units[TECHS.units.length - 1].code,
+    // ---- the table's facts and this game's texts (28 Nov. 2026): no list elsewhere is kept by code
+    // a unit's name ("Pairs"; GUESS: "Guessing"), and the same inside a sentence ("pairs")
+    name: (c) => (byCode[c] ? tr(byCode[c].name) : c === TECHS.guess ? tr(TECHS.guessText.name) : ""),
+    lower: (c) => {
+      const n = T.name(c);
+      return n ? inText(n) : "";
+    },
+    info: (c) => (byCode[c] && byCode[c].info ? tr(byCode[c].info) : ""), // one line on what it is
+    tip: (c) => (byCode[c] && byCode[c].tip ? tr(byCode[c].tip) : ""), // what to look for when you overlooked it
+    // the grade band where puzzles that need it are typical (boards for it are made there); GUESS and the rest: 9
+    band: (c) => (byCode[c] && byCode[c].band ? byCode[c].band : 9),
+    // the unit a band's generation starts from: the first of this game's units (in order) whose band is that band or
+    // above, variants left out
+    start: (k) => {
+      const l = T.list().filter((c) => !byCode[c].variant);
+      return l.find((c) => byCode[c].band >= k) || l[l.length - 1];
+    },
+    par: (c) => (byCode[c] ? byCode[c].par : null), // a drill board's par, { look, per } in seconds on 6×6
+    // a method's texts: its label ("Naked pair"), description and guide page
+    label: (m) => (TECHS.methods[m] && TECHS.methods[m].label ? tr(TECHS.methods[m].label) : ""),
+    desc: (m) => (TECHS.methods[m] && TECHS.methods[m].desc ? tr(TECHS.methods[m].desc) : ""),
+    guide: (m) => (TECHS.methods[m] && TECHS.methods[m].guide) || null,
   };
   return T;
 })();

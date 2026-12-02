@@ -9,6 +9,8 @@ what-ifs; 0 when the export has none), index in the game (0 = first move, the op
 from full moves.
 """
 import json
+import os
+import subprocess
 from datetime import datetime
 
 
@@ -26,38 +28,15 @@ def _level(m):
     return 0
 
 
-def up_level(L):
-    return L + 1 if isinstance(L, int) and not isinstance(L, bool) and L >= 4 else L
-
-
-def levels_game(g):
-    """An export from before the levels were renumbered (26 Nov 2026: the mixed pair came in as level 4, so the old
-    levels 4-12 are now 5-13): moved along as the app does on import (main.js levelsGame, exports.js)."""
-    for m in g.get('moves') or []:
-        for k in ('direct', 'avail', 'ahead'):
-            if k in m:
-                m[k] = up_level(m[k])
-    r = g.get('route') or {}
-    for x in r.get('ctx') or []:
-        x[0] = up_level(x[0])
-    return g
-
-
 def load(paths):
-    """The exports merged as the app imports them: old level numbers moved along; per game the version that kept the
-    most (moves, else the per-move summary), the newest export on a tie."""
-    docs = sorted((json.load(open(p)) for p in paths), key=lambda d: d.get('exported') or '')
-    best = {}
-    for d in docs:
-        old = (d.get('levelsV') or 1) < 2
-        for g in d.get('history', []):
-            if old:
-                g = levels_game(g)
-            rank = 2 if g.get('moves') else 1 if (g.get('route') or {}).get('ctx') else 0
-            if rank and rank >= best.get(g['id'], (0, None))[0]:
-                best[g['id']] = (rank, g)
+    """The exports merged as the app imports them, by exports.js (the app's own steps for older exports; per game the
+    version that kept the most, the newest export on a tie)."""
+    out = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(require(process.argv[1]).loadExports(process.argv.slice(2))))",
+                          os.path.join(os.path.dirname(os.path.abspath(__file__)), "exports.js")] + list(paths),
+                         check=True, capture_output=True, text=True).stdout
     rows, games = [], []
-    for rank, g in sorted(best.values(), key=lambda x: x[1]['end']):
+    for g in json.loads(out):
+        rank = 2 if g.get('moves') else 1
         t = datetime.fromisoformat(g['end'].replace('Z', '+00:00')).timestamp()
         cells = g['rows'] * g['cols']
         given = cells - (g.get('empty') or 0)

@@ -3,9 +3,7 @@
 // grade or the board size, in Focus or in Performance − Skill.   node tools/stats/conditions.js EXPORT.json [...]
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 function load(game) {
-  const files = [game + "/js/app", "shared/js/lang/da", "shared/js/i18n", game + "/js/game", game + "/js/gradew", "shared/js/route", game + "/js/statref", "shared/js/statmodel", game + "/js/statprof"];
-  const src = 'var localStorage={getItem(){return null}};var navigator={language:"en"};' + files.map((f) => fs.readFileSync(WEB + f + ".js", "utf8")).join("\n");
-  return new Function(src + "\nreturn {TT, SM, statRebuild};")();
+  return require("../lib/load").load(game, "return {TT, SM, statRebuild};");
 }
 const games = (paths) => require("./exports").loadExports(paths);
 const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN; };

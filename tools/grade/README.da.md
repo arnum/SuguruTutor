@@ -98,34 +98,82 @@ der ser begge felter i et par, altid ét hus med begge. Niveauerne fra tripler o
 hvis-så 9-12, 13 = kan ikke lade sig gøre); tidskurven bruger et trin per niveau (`calL` i `calib.js`: det blandede par
 3,5, resten som før), så de forventede tider for de andre teknikker er uændrede.
 
-## Teknik-tabellen (27. nov. 2026)
+**Den blandede triple (28. nov. 2026):** triplen delt på samme måde. Et mål, der ser de tre felter på forskellige måder
+(nogle gennem sin region, resten ved at røre dem), hører til den blandede triple (teknik 15, enhed 14, trin 4,5 mellem
+triplerne og kæderne). Genkendelse 3,4, mellem triplen (3,0) og kædernes længere former. Løseren bruger den 6 gange i
+253 testopgaver; før talte de trin som almindelige tripler. Kun Suguru, af samme grund som det blandede par. Dens
+referencetid er det nærmeste tilpassede niveau under plus hældningen gange log af trinforholdet (`fit_reference.py`),
+indtil nok spil har den.
 
-`tools/grade/techniques.json` er det eneste sted, der kender teknikkernes rækkefølge. Den har to lister:
+**Den korte kæde for ét tal (28. nov. 2026):** kæden med tre led (to regioner, hvor et tal har to pladser, med én
+berøring imellem) er sin egen metode (16) i enheden for kæder med ét tal (kode 6), ikke en enhed for sig. Den var 75 af
+de 92 trin med kæder for ét tal i én spillers spil, så kædens tal var mest dens tal. Løseren prøver den før længere
+kæder (teknik 7 starter ved fire led i Suguru), vægt 19 mod 20, prissat efter længde som kæden. Grader: én af 253
+testopgaver rykkede fra 7,3 til 7,2, fordi den korteste kæde fundet først gav en lettere vej. Sudoku beholder én kæde
+(dér er formerne med tre led skyskrabere og drager).
+
+**Krogen (28. nov. 2026):** et felt x, der rører alle felter i en region på nær ét, y, mens x's egen region ikke er
+større, har samme tal som y: x's tal er et, regionen har, og alle andre pladser dér rører x. Hver beholder kun de
+muligheder, den anden har. Metode 17 i nabo-eliminationens enhed (kode 2), kun Suguru; parrene følger af formerne, så
+begge tutorer (og Javas bedømmer) lister dem én gang per plade. Talt før den kom med: med kun singler giver den et tal
+ved 286 af 930 grundlæggende trin i én spillers 243 opgaver, og den gjorde en kæde eller et hvis-så unødvendigt ved 45
+af 226 svære trin i testopgaverne (9 af 113 i spillerens). Dens genkendelse er nabo-eliminationens (0,6): fittet på de
+128 spil uden blyant var 0,469 ved 0,6 og 0,475 ved 2,2, så tiderne kan ikke skelne, og den er lige så hurtig at få øje
+på. Grader: 86 af 252 testopgaver ændrede sig, 71 ned (35 med en hel grad eller mere), 15 op med højst 0,4; middel faldt
+fra 5,83 til 5,46. `fit` gik til 14. Den er udeladt af nabo-eliminationens træning (metodeflaget `noDrill`), som spørger
+efter ét tals pladser. Javas sværhedsgrad tager nu mønsterflaget fra tabellen (`METHOD_PATTERN`) i stedet for en liste
+af teknik-numre.
+
+**XY-Wing og W-Wing (28. nov. 2026):** navngivet som den korte kæde, som metoder i deres kæders enheder (kun Suguru;
+Sudoku beholder dem inde i sine kæder indtil videre). XY-Wing (18, enhed 7) er kæden med to muligheder med tre stærke
+led, tre felter; kæden med to muligheder (8) starter så ved fire i Suguru (med to er det et par, fundet tidligere).
+W-Wing (19, enhed 8) er den blandede kæde i én form: x=y i et felt med mulighederne x og y, y mellem sine to pladser i en
+region, y=x i et andet felt med de samme muligheder (`isWing` i tutor.js, `isW` i Javas bedømmer, som beholder kædens
+vej). Den blandede kæde (9) udelader den form i tutoren, så et trin ikke listes to gange. Vægt 21 og 23, mellem
+kædernes (20, 22, 24); genkendelse som deres kæder. I 253 testopgaver bruger løseren XY-Wing 14 gange og W-Wing én gang;
+4 grader rykkede 0,2–0,3 ned. Før de kom med var tallene: XY-Wing gav et tal, hvor den korte kæde ikke gjorde, ved 4 af
+113 svære trin i én spillers spil (14 af 226 i testopgaverne), W-Wing ved 5 (11).
+
+## Teknik-tabellen (27. nov. 2026; alt om en teknik siden 28. nov.)
+
+`tools/grade/techniques.json` er det eneste sted, der kender teknikkerne: deres rækkefølge, deres fakta og deres tekster.
+Den har tre dele:
 
 - **Enheder**, det en spiller lærer, og det appen viser som et niveau: en `code`, der aldrig ændres (niveaunumrene fra
   26. nov. 2026, frosset), et `id`, en `family` (basic, chain, whatif), et `rung` på tidskurven, flagene `drill`,
   `learn` og `rare`, `games` hvis kun nogle spil har den, og dens `methods`. Rækkefølgen i listen er rækkefølgen fra let
-  til svær. Kode 13 (`guess`) betyder "kan ikke lade sig gøre uden at gætte" og kommer efter alle enheder.
-- **Metoder**, det løseren finder (teknik-numrene 0-14, der kun bliver tilføjet til): motorens `weight` og flagene
-  `pattern` (et mønster på brættet: synligheden tæller), `inner` (må bruges inde i et hvis-så med teknikker), `chain`,
-  `byLength` (prissat efter længde) og `within` (for et hvis-så: den enhed, det må bruge indeni).
+  til svær. Kode 13 (`guess`) betyder "kan ikke lade sig gøre uden at gætte" og kommer efter alle enheder. Per spil
+  `band`: det gradbånd, hvor enheden er typisk (generatoren starter et bånds søgning fra den første enhed, der når det,
+  `TT.start`; kampagnen og øvelserne leder efter dens plader dér, `TT.band`). `variant`: en form af enheden før den
+  (det blandede par og den blandede triple), som et bånds søgning ikke starter fra. `par`: en træningsplades par, `look`
+  + `per` fund, i sekunder på en 6×6-plade (`TT.par`; træningsspillenes par står stadig i drill.js).
+- **Metoder**, det løseren finder (teknik-numrene, der kun bliver tilføjet til): motorens `weight` og flagene `pattern`
+  (et mønster på brættet: synligheden tæller), `inner` (må bruges inde i et hvis-så med teknikker), `chain`, `byLength`
+  (prissat efter længde), `within` (for et hvis-så: den enhed, det må bruge indeni) og `noDrill` (udeladt af enhedens
+  træning).
+- **Tekster** per spil (`texts.suguru`, `texts.sudoku`): hver enheds `name`, `info` (én linje) og `tip`, hver metodes
+  `label`, `desc` og `guide` (ankeret i guiden), og navnet på at gætte. På engelsk; det danske står i
+  `web/shared/js/lang/da.js` med alle andre tekster, og `tools/check_lang.py` læser tabellens tekster som brugte. Appen
+  spørger `TT.name`, `TT.lower` (navnet inde i en sætning), `TT.info`, `TT.tip`, `TT.label`, `TT.desc` og `TT.guide`.
 
 `gen.py` skriver tabellen og `techs.js` (spørgsmålene, `TT`) ind i begge `gradew.js`, og de samme data som konstanter
 ind i `SuguruGrade.java` (med `rank`, `harder`, `max` og resten skrevet i hånden ved siden af). Reglen: **en kode er et
 navn, ikke en plads.** Ingen kode sammenligner koder som tal; den spørger tabellen: `TT.rank`, `TT.harder`, `TT.beyond`
 (sværere end de enkle tal), `TT.max`, `TT.list("drill")`, `TT.family`, `TT.rung`, og `TT.num` for det tal, spilleren
-ser (enhedens plads i spillets rækkefølge, så Sudoku, der ikke har det blandede par, viser tripler som 4). Gemte data
-(spil, øvelser, kampagne, træning) beholder koderne, så en ny enhed kræver ingen flytning af data.
+ser (enhedens plads i spillets rækkefølge). Gemte data (spil, øvelser, kampagne, træning) beholder koderne, så en ny
+enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan.
 
 **Tilføj en teknik:**
-- *En variant af en, spilleren allerede kender:* en ny metode (det næste nummer) i den enheds `methods`, en finder i
-  begge tutorer og begge bedømmere (`FIND`/`FINDERS` i JS, `find` i Java), dens række i `weights.json` og dens navn.
-- *En ny enhed:* den næste ledige kode (14 og op), sat ind i listen, hvor den hører til, plus dens tekster:
-  `LEVEL_TECH`, `LEVEL_INFO`, `TECH_TIP` og guiden i hvert spil. Afprøvet på en kopi: at gøre det skjulte par til sin egen
-  enhed efter parrene krævede ingen kodeændring; JS og Java gav de samme sværhedsgrader på alle 249 testopgaver, én 4×4-
-  opgave fik en anden sværhedsgrad, og generatoren lavede opgaver til den nye enhed.
-- **Stadig i hånden:** teksterne per spil (navne, beskrivelser, tips, guidens ankre), og de to løsere i hvert sprog
-  (generatorens bedømmer og tutoren), som ikke altid er enige.
+- *En variant af en, spilleren allerede kender:* en ny metode (det næste nummer) i den enheds `methods` med dens
+  tekster, en finder i tutoren (`FIND` i tutor.js; i Java `find` i tutoren og bedømmeren) og dens række i
+  `weights.json`.
+- *En ny enhed:* den næste ledige kode (15 og op), sat ind i listen, hvor den hører til, med sit bånd og sine tekster
+  per spil (og et par, hvis den har træning); `gen.py` afviser en enhed uden dem. Derefter det danske
+  (`check_lang.py` viser, hvad der mangler) og guiden.
+- **Én løser i JS:** tutoren finder skridtene til hints, ruten og graden, og dens stige (`rate`) fortæller generatoren,
+  om en plade kan løses op til et mål. En opgaves teknik er den sværeste på dens billigste vej (`grade.tech`, `techOf`
+  i grade.js), så navnet, det gemte spil og "kræv en teknik" er enige med hints. Sugurus egen bedømmer (omkring 500
+  linjer) forsvandt 28. nov. Java genererer stadig med sin bedømmer; dens grader passer med appens på 253 opgaver.
 
 ## Sådan kalibreres
 
@@ -146,3 +194,23 @@ Et nyt træk kræver kode: beregn det i `build` i begge tutorer (eller i `solveP
 placeringer), tilføj et led i `stepEffort` i begge filer, en række i `weights.json` og `gen.py` (`PEN` eller
 `SCALARS`), og en forklaring i `penReason` (`web/shared/js/play.js`). Sæt vægten til 0 først og tjek, at ingen grad ændrer
 sig; så er trækket rent tilføjet.
+
+## Tjekket mod HoDoKu (Sudoku, 27. nov. 2026)
+
+108 Sudoku-opgaver fra appens generator, 12 per gradbånd, blev bedømt af HoDoKu 2.2.0 (`/bs`, dens niveau og score).
+Scripts ligger i `hodoku/` (`gen.js` laver opgaverne, `compare.py` kører HoDoKu og sammenligner; jar-filen er ikke i
+repoet). Ingen af dem er sandheden: det viser, hvor de er enige, ikke hvem der har ret.
+
+- **Rækkefølgen er enig i det store:** Spearman 0,92 mellem appens grad og HoDoKus score. Bånd 1 er HoDoKus Easy, bånd
+  2–4 dens Medium, bånd 5 mest Hard, bånd 6–7 Hard til Extreme, bånd 8–9 Extreme.
+- **Inden for et bånd er de ikke enige:** Spearman mellem −0,54 og 0,55 per bånd (omkring 12 opgaver hver, så mest
+  støj). Enigheden kommer fra teknik-stigen; den fine rækkefølge inden for et bånd er, hvor appens vægte (tilpasset én
+  spillers tider) og HoDoKus faste trinscorer er forskellige, og kun tider kan sige, hvad der er bedst.
+- **Teknikkerne passer sammen:** appens niveau 1–5 bruger de samme teknikker som HoDoKu (singler, låste kandidater,
+  nøgne par, nøgne tripler). Hvor appen kræver en kæde for ét tal, bruger HoDoKu mest Skyscraper, X-Wing eller 2-String
+  Kite; en kæde med to muligheder er mest W-Wing eller XY-Wing; hvor appen kræver et hvis-så, bruger HoDoKu lange kæder
+  (AIC, nice loops, XY-chains) og nogle gange en fisk: én opgave, appen grader til 8,2 (hvis-så for ét tal), løser
+  HoDoKu med en Swordfish og kalder Hard (600).
+- **Så appens stige er grovere:** HoDoKus navngivne mønstre (fisk, wings, de korte kæder for ét tal, entydighed) falder
+  inden i appens kæder og hvis-så. Det betyder noget for undervisningen (spillere kender navnene) og for graden af
+  opgaver, en fisk løser.

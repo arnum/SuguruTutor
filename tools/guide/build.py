@@ -5,7 +5,7 @@
 The examples in data.json were made and checked by the tools in the original development; here only the texts are translated.
 A new language: copy da.json to e.g. de.json, translate the values, and add the language to LANGS below.
 """
-import json, os, sys
+import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "..", "..", "web", "suguru")
 LANGS = {"en": None, "da": "da.json"}
@@ -18,6 +18,13 @@ data = json.load(open(os.path.join(HERE, "data.json"), encoding="utf-8"))
 # the technique units in the table's order, for Suguru (the place shown per example)
 TECHS = json.load(open(os.path.join(HERE, "..", "grade", "techniques.json"), encoding="utf-8"))
 ORDER = [u["code"] for u in TECHS["units"] if "suguru" in u.get("games", ["suguru"])]
+# each unit's name by code, from the table, in English and through the app's own Danish (web/shared/js/lang/da.js)
+DA = {}
+for line in open(os.path.join(HERE, "..", "..", "web", "shared", "js", "lang", "da.js"), encoding="utf-8"):
+    m = re.match(r'^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*"),?\s*$', line)
+    if m:
+        DA[json.loads(m.group(1))] = json.loads(m.group(2))
+NAMES_EN = {u["code"]: TECHS["texts"]["suguru"]["units"][u["id"]]["name"] for u in TECHS["units"] if u["id"] in TECHS["texts"]["suguru"]["units"]}
 
 for lang, fname in LANGS.items():
     t = template
@@ -37,6 +44,7 @@ for lang, fname in LANGS.items():
         t = t.replace('<html lang="en">', f'<html lang="{lang}">')
     t = t.replace("__DATA__", json.dumps(d, ensure_ascii=False, separators=(",", ":")))
     t = t.replace("__ORDER__", json.dumps(ORDER))
+    t = t.replace("__NAMES__", json.dumps({c: (n if lang == "en" else DA.get(n, n)) for c, n in NAMES_EN.items()}, ensure_ascii=False))
     t = t.replace("<style>", HEAD + "<style>", 1)
     t = t.replace("</title>", '</title>\n<link rel="icon" href="icons/icon-192.png" type="image/png">', 1)
     out = os.path.join(WEB, "guide.html" if lang == "en" else f"guide-{lang}.html")

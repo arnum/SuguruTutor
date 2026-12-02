@@ -16,11 +16,7 @@ const ROOT = path.resolve(__dirname, "..", ".."),
   WEB = path.join(ROOT, "web");
 
 function load(lang) {
-  const files = ["sudoku/js/app", "shared/js/lang/da", "shared/js/i18n", "sudoku/js/game", "sudoku/js/engine", "shared/js/tutor", "sudoku/js/gradew", "shared/js/grade", "sudoku/js/code"];
-  const src =
-    `var localStorage={getItem(){return null},setItem(){},removeItem(){}};var navigator={language:"${lang}"};` +
-    files.map((f) => fs.readFileSync(path.join(WEB, f + ".js"), "utf8")).join("\n");
-  return new Function(src + "\nreturn {E:engineFactory(),createTutor,TECH_LABELS,GUIDE_IDS:typeof GUIDE_IDS!=='undefined'?GUIDE_IDS:[],encodePuzzle};")();
+  return require("../lib/load").load("sudoku", "return {E:engineFactory(),createTutor,TT,encodePuzzle};", { lang });
 }
 
 // "Look for" per technique (only the guide uses them)
@@ -157,12 +153,11 @@ function examples(M, lang) {
       f.text = (v.title ? v.title + ". " : "") + v.text + chain;
       frames.push(f);
     }
-    const ENG = M.E.TECH[t];
     out.push({
       id: IDS[t],
       level: LEVEL_OF[t],
-      name: M.TECH_LABELS[t],
-      rule: ENG.desc,
+      name: M.TT.label(t),
+      rule: M.TT.desc(t),
       look: LOOK[lang][t],
       R: 9,
       C: 9,
@@ -188,7 +183,7 @@ const COUNT_EN = n === 14 ? "The fourteen techniques" : `${n} of the fourteen te
   COUNT_DA = n === 14 ? "De fjorten teknikker" : `De ${n} af de fjorten teknikker`;
 // techniques without an example are named honestly in the introduction
 const listOf = (M, ts, and) => {
-  const a = ts.map((t) => M.TECH_LABELS[t].toLowerCase());
+  const a = ts.map((t) => M.TT.label(t).toLowerCase());
   return a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " " + and + " " + a[a.length - 1];
 };
 const missEn = (M) =>
@@ -252,6 +247,7 @@ function page(lang, data, M) {
   }
   t = t.replace("__DATA__", JSON.stringify(data));
   t = t.replace("__ORDER__", JSON.stringify(ORDER).split(",").join(", "));
+  t = t.replace("__NAMES__", JSON.stringify(Object.fromEntries(ORDER.map((c) => [c, M.TT.name(c)]))));
   const realTag = `'<span class="real">${lang === "da" ? "Fra en rigtig opgave" : "From a real puzzle"}</span>'`;
   if (!t.includes(realTag)) throw new Error("the tag is not in the template");
   t = t.split(realTag).join(

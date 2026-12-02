@@ -74,14 +74,34 @@ def load_techs():
     for m in t["methods"]:
         if "within" in m:
             assert m["within"] in codes
+    for game in GAMES:
+        tx = t["texts"][game]
+        for u in t["units"]:
+            if game in u.get("games", list(GAMES)):
+                assert u["id"] in tx["units"] and tx["units"][u["id"]].get("name"), f"{game}: unit {u['id']} needs a name"
+                assert game in u.get("band", {}), f"{game}: unit {u['id']} needs a band"
+                if u.get("drill"):
+                    assert "par" in u, f"unit {u['id']} has a drill and needs a par"
     return t
 
 
-def techs_js(t):
-    """the table as compact JS data (the _about and _fields notes left out), followed by the questions (techs.js)"""
-    units = [{k: v for k, v in u.items()} for u in t["units"]]
-    methods = [{k: v for k, v in m.items() if k != "m"} for m in t["methods"]]
-    data = json.dumps({"guess": t["guess"], "units": units, "methods": methods}, ensure_ascii=False, separators=(", ", ": "))
+def game_of(src):
+    return next((g for g, (s, _, _) in GAMES.items() if os.path.abspath(s) == os.path.abspath(src)), "suguru")
+
+
+def techs_js(t, game):
+    """the table as compact JS data for one game (the _about and _fields notes left out): each unit with its band and the
+    game's texts (name, info, tip), each method with its texts (label, desc, guide); followed by the questions (techs.js)"""
+    tx = t["texts"][game]
+    units = []
+    for u in t["units"]:
+        o = {k: v for k, v in u.items() if k != "band"}
+        if game in u.get("band", {}):
+            o["band"] = u["band"][game]
+        o.update(tx["units"].get(u["id"], {}))
+        units.append(o)
+    methods = [dict({k: v for k, v in m.items() if k != "m"}, **tx["methods"].get(m["id"], {})) for m in t["methods"]]
+    data = json.dumps({"guess": t["guess"], "guessText": tx["guess"], "units": units, "methods": methods}, ensure_ascii=False, separators=(", ", ": "))
     return ["// The technique table, from tools/grade/techniques.json:", "const TECHS = " + data + ";"] + open(TECHS_JS, encoding="utf-8").read().rstrip("\n").split("\n")
 
 
@@ -102,7 +122,7 @@ def js_block(w, src=SRC):
     L.append(f"    multiCap: {num(w['pencil']['multiCap'])},")
     L.append("  },")
     L.append("};")
-    L += techs_js(load_techs())
+    L += techs_js(load_techs(), game_of(src))
     L.append("// </gen:weights>")
     return "\n".join(L)
 

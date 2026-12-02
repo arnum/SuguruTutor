@@ -4,10 +4,7 @@
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 const PROF = process.env.PROF || WEB + "suguru/js/statprof.js";
 function load() {
-  const files = ["suguru/js/app", "shared/js/lang/da", "shared/js/i18n", "suguru/js/game", "suguru/js/gradew", "shared/js/route", "suguru/js/statref", "shared/js/statmodel"];
-  let src = 'var localStorage={getItem(){return null}};var navigator={language:"en"};' + files.map((f) => fs.readFileSync(WEB + f + ".js", "utf8")).join("\n");
-  src += "\n" + fs.readFileSync(PROF, "utf8");
-  return new Function(src + "\nreturn {TT, SM, smFacts, smFocus, smSkill, statRecNew, statAddGame, statRebuild, smSpotting, smSpeedParts};")();
+  return require("../lib/load").load("suguru", "return {TT, SM, smFacts, smFocus, smSkill, statRecNew, statAddGame, statRebuild, smSpotting, smSpeedParts};", { replace: { "suguru/js/statprof.js": PROF } });
 }
 const M = load();
 const list = require("./exports").loadExports(process.argv.slice(2));

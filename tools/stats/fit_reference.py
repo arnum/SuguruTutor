@@ -1,6 +1,9 @@
 """Fit the frozen reference time per move on exports (Suguru), and write it for the app.
 
-    python3 -I fit_reference.py OUT.js EXPORT.json [EXPORT.json ...]
+    python3 -I fit_reference.py OUT.js EXPORT.json [EXPORT.json ...] [--sudoku SUDOKU.js]
+
+--sudoku also writes Sudoku's reference: a copy of this one until Sudoku has exports of its own (web/sudoku/js/
+statref.js), without the units Sudoku lacks or that mean another technique there (the technique table's names).
 
 The model, on the log of a move's time (seconds):
     log t = a[level] + places step (2, or 3 or more; separately for the basics and the hard steps)
@@ -73,7 +76,13 @@ def per_grade(paths, size=36):
     return round(math.exp(b), 3), [round(math.exp(b - 1.645 * se), 3), round(math.exp(b + 1.645 * se), 3)], len(G)
 
 def main():
-    out, paths = sys.argv[1], sys.argv[2:]
+    args = sys.argv[1:]
+    sudoku = None
+    if '--sudoku' in args:
+        i = args.index('--sudoku')
+        sudoku = args[i + 1]
+        del args[i:i + 2]
+    out, paths = args[0], args[1:]
     rows, games = load(paths)
     levels, beta, n, mad, dropped, total = fit(rows)
     k = len(levels)
@@ -140,6 +149,18 @@ def main():
     ref['readStart'] = dict(focus=rs['focus'], time=rs['time'], sd=rs['sd'])
     ref['fitted']['readStart'] = dict(games=rs['games'])
     write()
+    if sudoku:
+        # the units Sudoku has with the same technique as in Suguru (by the table's English names)
+        names = {g: {int(u['code']): tt['texts'][g]['units'].get(u['id'], {}).get('name') for u in tt['units']} for g in ('suguru', 'sudoku')}
+        same = {c for c, nm in names['sudoku'].items() if nm and nm == names['suguru'].get(c)}
+        cp = json.loads(json.dumps(ref))
+        cp['lv'] = {L: v for L, v in cp['lv'].items() if int(L) in same}
+        del cp['fitted']
+        cp['unfitted'] = "no Sudoku exports yet: the Suguru reference is used until they exist, and Skill and Performance are not shown"
+        open(sudoku, 'w').write(
+            "// The frozen reference time per move for Sudoku. NOT FITTED YET: a copy of Suguru's (tools/stats/fit_reference.py)\n"
+            "// until Sudoku exports exist; Focus only (Skill and Performance need a fitted reference). See tools/stats/README.md.\n"
+            "const STAT_REF = " + json.dumps(cp, indent=1) + ";\n")
     print(json.dumps(ref, indent=1))
 
 if __name__ == '__main__':

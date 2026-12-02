@@ -34,25 +34,33 @@ export).
   find of N (you got past it yourself) whose time is U's.
 - Older games: hints only as techniques (`hintTechs`, methods → units): a miss each, with no time, and that game's finds
   of those techniques left out. The per-move summary (`route.ctx`) knows only U: speed and Focus, no needs.
+- **Each move is judged once** (2 Dec. 2026, `judgeMoves` in route.js, constants `MJ`), when the route analysis is made,
+  and everything reads the marks: **away** (an easy number, at least `MJ.AWAY` 6 × your normal time for it and
+  `MJ.AWAY_S` 60 s: you were not there) leaves Skill's per-technique data, Focus and the lessons, but stays in the time
+  and Performance; **stuck** (at least 2.5 × your normal and 30 s; without a normal 3 × the game's median and 45 s) feeds
+  the lessons, the lapses (`isLapse`: stuck on an easy number while 3 or more were there) and Relax mode; **quick** (a
+  hard step in under 0.6 × your normal) feeds the after-game note. Changing `MJ` bumps `MJ.V`, and the route version
+  (`routeVer()`) makes the app analyse the games again.
 
-## The reference time of a move (`STAT_REF`, `fit_reference.py`, Suguru, 243 games, refitted 28 Nov 2026 with the levels corrected)
+## The reference time of a move (`STAT_REF`, `fit_reference.py`, Suguru, 243 games, refitted 28 Nov 2026 on the games analysed again)
 On the log of seconds: `lv[level]` + places (2; 3 or more; and `pMoreBasic` × log(places ÷ 3) for the basics: with many
 moves available each is found sooner) + `fill`, `fill2` (basics: slowest about half way) + size × log(cells ÷ 36) +
 `len` × log(1 + length) (chains, what-ifs) + `gradeBasic` / `gradeHard` × (grade − 4). The first move of each game is
 left out; after a first fit, moves more than 8 times their prediction (interruptions) are left out and the fit repeated.
 Levels with fewer than 12 moves: the nearest fitted level below plus a line in log(rung)'s slope (rungs from the
 technique table). The reference is the fitted typical time × `expert` 0.5.
-`spread` 0.73 is the robust spread of one move (log); `spreadHard` 1.29 that of a hard step alone (a find takes 3 to 5
-times longer or shorter by itself), for the uncertainty of Skill's speed and the expected time's draws. `hardMid` 0.29:
+`spread` 0.73 is the robust spread of one move (log); `spreadHard` 1.28 that of a hard step alone (a find takes 3 to 5
+times longer or shorter by itself), for the uncertainty of Skill's speed and the expected time's draws. `hardMid` 0.23:
 the fitted player's hard steps against the fit, interruptions included, read as Skill reads finds (the middle-half
 mean of the logs). `readStart` (`readstart.js`, run by the fit with the new reference): the fitted player's typical
 game reading, read by `statmodel.js` itself (median over the exports' games at grade 4; `focus` with the wrong-number
 seconds, `time` without, `sd` its robust spread between games), where a player's normal starts.
-- **`gradeGame`** 0.067: at the game level, a game's basics take longer per grade beyond the moves (longer searches
+- **`gradeGame`** 0.14 (0.07 before the analyses were redone): at the game level, a game's basics take longer per grade beyond the moves (longer searches
   before an easy move in a harder puzzle). Focus's normal is moved to the game's grade by it (C5).
-- **`perGrade`** 1.86 (83 games): how much longer the hard steps take per grade at 6×6. One grade of
+- **`perGrade`** 1.82 (80 games): how much longer the hard steps take per grade at 6×6. One grade of
   speed (a convention, measured; whole games grow less, ×1.32, because the basics barely do).
-Sudoku has no exports yet: its `statref.js` is a copy of Suguru's, so Sudoku shows Focus only.
+Sudoku has no exports yet: its `statref.js` is a copy of Suguru's (`fit_reference.py --sudoku`, without the units Sudoku
+lacks or that mean another technique there), so Sudoku shows Focus only.
 
 ## Focus
 - **The reading**: log(time on this game's easy moves ÷ their reference). Easy moves: a basic the board needed and you
@@ -80,8 +88,8 @@ Sudoku has no exports yet: its `statref.js` is a copy of Suguru's, so Sudoku sho
 - **Mastery** = spotting × completion; the basics: their fluency, 1 while your normal pace (the median, over your last
   40 games, of each game's median basic ÷ reference) is at most `FLUENT` = 3, falling in a line to 0 at 10 × 3.
 - **The repertoire** = 1 + the area under the clean-solve curve: for each puzzle in the frozen grade profile
-  (`STAT_PROFILE`, `tools/grade/profiles.js`: 330 Suguru at 6×6, 200 Sudoku at 9×9) the product of the mastery of the
-  techniques its cheapest route used, each once; averaged per 0.25 grade; made to only fall; from grade 1 to the top.
+  (`STAT_PROFILE`, `tools/grade/profiles.js`, which writes the app's `statprof.js`: generated puzzles at 6×6 for
+  Suguru and 9×9 for Sudoku) the product of the mastery of the techniques its cheapest route used, each once; averaged per 0.25 grade; made to only fall; from grade 1 to the top.
 - **Speed**: per hard technique, the middle-half mean of the logs of its last `WIN_FIND` = 80 finds (`smMid`: the
   quickest and slowest quarter left out; ÷ reference; cued finds × `CUE`: drill 1.6, campaign and training 1.3), pulled
   towards your speed on all hard techniques together (`K_TECH` = 5), which is pulled towards the typical player
@@ -108,18 +116,24 @@ Sudoku has no exports yet: its `statref.js` is a copy of Suguru's, so Sudoku sho
   plus your median find time), otherwise your typical time (spread `spreadHard`) and spotting for it (a miss:
   `MISS_STRUGGLE` = 2 × the typical time plus the median find time).
 - **Performance** = Skill + log(expected ÷ your time) ÷ log `perGrade`, where a hinted step adds your median find time
-  for it. Band: the 10 % and 90 % draws. Not shown below 5×5 (`MIN_CELLS` = 25: a 4×4 has too few moves) or for Sudoku
+  for it. Band: the 10 % and 90 % draws.
+- **The place** (2 Dec. 2026): the share of the 301 draws slower than your time, stored in the seal with the band
+  (`expLo`, `expHi`, `place`). Screens say "Faster than 70 % of your normal", never a share of the expected time: a
+  ratio is unfair on short boards, where the hand speed is a large part of the time, while the draws carry that. Not shown below 5×5 (`MIN_CELLS` = 25: a 4×4 has too few moves) or for Sudoku
   until it is fitted.
 - The seal, Focus's normal and the expected time all use the record from before the game; the game is added after.
   The numbers come out unrounded; the screens round them.
 
 ## Reading exports (`exports.js`, `moves.py`)
-As the app imports them: an export made before the levels were renumbered (26 Nov 2026, `levelsV` < 2: the mixed
-pair came in as level 4, so the old levels 4–12 are now 5–13) has its games moved along first (`levelsGame` in
-`main.js`); then per game the version that kept the most (its moves, else its per-move summary), the newest export on
-a tie. Until 28 Nov the tools skipped the renumbering, so six of the seven exports read triples as mixed pairs, chains
-as triples and so on up: the per-technique references were wrong (the basics, pairs, `perGrade` and the game-level
-numbers were not affected). Refitted since.
+As the app imports them: each export goes through the data version's steps (`dataUpgrade` in `web/shared/js/data.js`,
+the same code the app runs: an export from before 26 Nov 2026 has its levels renumbered, the mixed pair having come in
+as level 4); then per game the version that kept the most (its moves, else its per-move summary), the newest export on
+a tie. Then, as the app does when the grading changes, each game that kept its moves is analysed again with today's
+solver (without typical times, which only the app knows): a move counts the technique the solver finds now, not the
+one it found when the game was played. The analyses are cached in `tools/stats/.cache/` per weights' version, so only
+the first run after a change takes long. Until 28 Nov the tools skipped the renumbering, so six of the seven exports
+read triples as mixed pairs, chains as triples and so on up; and they kept the old analyses (after the nook, XY-Wing
+and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
 
 ## In the app (`statui.js`)
 - **The record:** built from the games, oldest first, and stored in the personal key `statrec` (a guest has their own)
@@ -128,14 +142,18 @@ numbers were not affected). Refitted since.
   your games" meanwhile). Each game's seal is stored in the game (`g.seal`), so it survives the archive, which drops the
   moves; on a rebuild, a game whose moves are gone keeps its older seal if the new one would say less.
 - **After a game:** the route analysis feeds the game to the record (`statOnGame`); the seal then takes the 解 stamp's
-  place and the time gets its bar against the seal's expected time (the after-game praise uses the same number). A tap
+  place and the time gets its bar: a tick at the expected time, your normal range (the 10 % and 90 % draws) as a band,
+  and the place underneath (the after-game praise uses the same numbers; `expectedAfter`). A tap
   on the seal shows the names and the bands. Focus below its band twice in a row in a session adds one line: time for
   a break (the old concentration line's advice).
 - **No explanations on screen:** the numbers, bands and charts are meant to be read without text; what they mean and
   how they are made is here.
 - **Before a game:** the expected time from the puzzle's own route (its step codes) with the same model, scaled by the
   median of your time ÷ that estimate over your latest 30 games, because the solver's route sometimes takes a harder
-  step than players need (unscaled it ran about 12 % above the after-game expected time).
+  step than players need (unscaled it ran about 12 % above the after-game expected time). `expectedBefore` gives the
+  median, the band and the place; training reads it. Without the model (Sudoku, 4×4, a new player) both before and
+  after use the old fixed curve (`curveExpected`: the sum of the techniques' mean times × 0.82, log spread 0.35), so
+  every screen has one expected time with one meaning.
 - **The statistics:** Overview (the three indices, the Skill chart of the latest 30 games, activity); Skill (the chart of
   the latest 60, Skill's two parts, "Practise next": the technique whose mastery or speed would add most to Skill, the
   technique ladder with spotting and speed and their bands, practice, hints, time per technique); Focus (the latest 40
@@ -145,30 +163,40 @@ numbers were not affected). Refitted since.
   week with the median Performance and Focus, difficulty over time, times by grade and board size, the route); Debug
   (the reference, Performance − Skill by grade and by size, expected against actual time, Focus by grade and how often
   its band holds 100, Skill's two parts over time, the model's numbers, and the rating check).
-- **Learn mode** practises "Practise next".
+- **One recommendation** (`whatToPractise`): the basics while your fluency on them is under 0.9, otherwise "Practise
+  next", otherwise (no model yet) the campaign's next step. The home row, the solved page, the statistics, the practice
+  chooser and Learn mode all ask it.
+- **The modes** keep a distance from your Skill (`newgame.js` `MODE`), each moved by its own aim: Relax by stalls and
+  help (flow; the clock does not count), Challenge by solving without help at your normal pace or faster (never under
+  your Skill), Learn by the technique's moments in the game. Without Skill: your usual grade on the size.
 - **Focus only** on 4×4 and in Sudoku (its reference isn't fitted yet).
 - **Not fed yet:** drills, campaign, training and trial boards (their cue factors are guesses until the practice log
-  measures them). Their result pages keep the concentration line and the old estimate, and the campaign's score and
-  Challenge's adaptation still use the old estimate (`myCal`).
+  measures them). The campaign and training judge their boards by the place against `expectedBefore`; the timed trial
+  keeps the fixed curve as its limit (the same for everybody, or its level would mean nothing), with its level on the
+  grade scale. The drills and practice games have their own rating (drill.js): a Glicko rating on each board ladder,
+  each board judged against the normal time for its step.
 
-## Where it stands (28 Nov 2026, after the final review, with the exports' levels corrected)
-- Exports (seven files, 243 games after merging): C1 Performance − Skill median −0.05 (after the first 40 games; +0.16
-  in the first 40, where Skill still starts low by design); C5 Performance − Skill per grade −0.06 (SE 0.05), Focus per
-  grade −4 % (SE 3 %). By size Performance − Skill 5×5 −0.05, 6×6 +0.02, 7×7 −0.30: 22 of the 32 7×7 games are one
-  evening (14 Nov), read against a borrowed normal (fewer than 5 7×7 readings then), so this can't yet be told from
-  that evening. Your Skill 6.3 (90 % 5.2 to 7.1): repertoire 6.4, speed −0.2 (`replay.js`). Focus's band holds 100 in
-  65 % of your games (median band ×2.1 wide); the rest are interruptions, which Focus is meant to show.
-- The review's checks on the exports: seals identical whether or not the stored moves were marked (0 of 243 differ);
+## Where it stands (28 Nov 2026, the games analysed again with today's solver, the reference refitted)
+- Exports (seven files, 243 games after merging): C1 Performance − Skill median −0.06 (after the first 40 games; −0.11
+  in the first 40); C5 Performance − Skill per grade −0.01 (SE 0.06), Focus per grade −3 % (SE 3 %); with the old
+  reference on the new analyses they were −0.12 and −11 %, which the refit took out. By size Performance − Skill 5×5
+  +0.10, 6×6 −0.04, 7×7 −0.26: 22 of the 32 7×7 games are one evening (14 Nov), read against a borrowed normal (fewer
+  than 5 7×7 readings then), so this can't yet be told from that evening. Your Skill 6.2 (90 % 5.3 to 7.1): repertoire
+  6.4, speed −0.3 (`replay.js`).
+- The review's checks on the exports (before the games were analysed again): seals identical whether or not the stored moves were marked (0 of 243 differ);
   a new player's first session (your games replayed as one) reads Focus median 97; your games in 12 shuffled orders
   end at Skill 6.28 ± 0.07 (your real order 6.26), change by a median 0.09 over 50 games (90 %: 0.28).
-- `sim.js` (about 25 minutes): 29/29 (28 Nov., after the nook and the wings). Its players' hard techniques and their
+- `sim.js` (about 25 minutes): 29/29 (28 Nov., again after the refit). Its players' hard techniques and their
   spotting by family come from the technique table: before, a list written before the mixed triple left it out, so a
   player who spots everything never found one (the repertoire check caught it). The board-size check is on the mean of
   three seeds, as one seed wanders ±0.2 grade. Measured, not limits: a TV habit in a third of the games costs Skill
   0.18 grade; a busy room 0.19, steady over time; a player who doesn't change wanders by 0.13 grade (sd of 100-game
   means); hard steps growing more steeply with the board than the reference (+0.3 in the exponent) put 5×5 between 0.06
   and 0.27 grade above 7×7 (one seed each run, so within that wander).
-- `realpath.js` (about 15 minutes; `POOL_CACHE` keeps the 252 generated puzzles): 16/16.
+- `realpath.js` (about 15 minutes; `POOL_CACHE` keeps the 252 generated puzzles): 15/16 since the refit. In a busy room
+  (interruptions in 40 % of the games) 10 % faster hard steps show 0.70 of the quiet room's gain, below the 0.8 wanted;
+  on the same puzzles the old reference gave 0.81 (0.80 with the old profile). The refit's smaller `hardMid` (0.23
+  against 0.29) is the likely cause; see Tuning in TODO.md.
 - In the app (headless Chrome, your merged history): the first reading of 243 games takes 5 to 9 s (after a build that
   changes the grading, 11 s: 4 s to regrade them first, as the statistics wait for that); a solved game gets
   its seal and is kept in the stored record, which a reload reads back without rebuilding.
