@@ -7,6 +7,8 @@ Static:
   - the translations: every text has its Danish, none is left over (tools/check_lang.py)
   - the generated files match their sources: weights and the technique table (tools/grade/gen.py --check), the apps' file
     lists (tools/files.py --check)
+  - the look: the colours, icons and key words are the ones in tools/look/look.json, each with one meaning
+    (tools/look/gen.py --check)
   - no technique code is put in order as a number (a code is a name; the order is the table's: TT.harder, TT.rank, ...)
   - every stored key is in the data registry (DATA_KEYS in web/shared/js/data.js), and storage is only reached through it
   - the pure core (the layers the worker loads: web/files.json) does not touch the page, the storage or the app's state
@@ -63,6 +65,8 @@ def check_generated():
     report(code == 0, "weights and technique table generated from their sources", out[-400:])
     code, out = run(sys.executable, "tools/files.py", "--check")
     report(code == 0, "file lists generated from web/files.json", out[-400:])
+    code, out = run(sys.executable, "tools/look/gen.py", "--check")
+    report(code == 0, "colours, icons and words as in tools/look/look.json", out[-1500:])
 
 
 # Expressions that hold a technique code. Their order is the table's, so they are compared with TT (harder, max, rank, ...),
@@ -218,9 +222,11 @@ def one_app(b, url, game):
     for mode in ("manual", "relax", "challenge", "learn"):
         board(mode, f"() => {{ go('new'); ui.mode = '{mode}'; renderNew(); document.getElementById('startBtn').click(); }}")
     board("daily puzzle", "() => startDaily()")
-    board("timed trial", "() => trialStart('soft')")
+    board("timed trial", "() => { go('new'); ui.mode = 'trial'; renderNew(); document.getElementById('startBtn').click(); }")
     board("training", "() => trainStart(TT.code('pairs'))")
     board("campaign", "() => { go('camp'); campStart(); }")
+    A.evaluate("() => go('practice')")
+    report(wait(A, "view === 'practice' && document.querySelectorAll('#practiceBody [data-drill]').length > 0", 10), f"{game}: the practice screen opens")
     board("drill", "() => startDrill(TT.code('singles'))", "view === 'drill' && !!D && !!D.cur && !D.cur.failed && !!(D.cur.b || D.cur.board)", play=False)
 
     # the statistics: every tab opens
@@ -241,8 +247,10 @@ def one_app(b, url, game):
     wait(A, "typeof GUEST !== 'undefined' && GUEST && typeof go === 'function'", 15)
     ok = A.evaluate("GUEST && games.length === 0")
     board("guest game", "() => { go('new'); ui.mode = 'manual'; renderNew(); document.getElementById('startBtn').click(); }")
-    A.evaluate("() => { endGuest(); document.getElementById('cOk').click(); }")  # the band's own way out
-    wait(A, "typeof GUEST !== 'undefined' && !GUEST && typeof statRec === 'function' && !!statRec()", 30)
+    # the band's own way out; it reloads the page, so the click comes after this call returns, and the wait is for the
+    # new page (window.oldPage is gone)
+    A.evaluate("() => { window.oldPage = true; endGuest(); setTimeout(() => document.getElementById('cOk').click(), 0); }")
+    wait(A, "!window.oldPage && typeof GUEST !== 'undefined' && !GUEST && typeof statRec === 'function' && !!statRec()", 30)
     back = A.evaluate("JSON.stringify([games.map((g) => g.id), store.get('statrec', null)])")
     report(ok and back == mine, f"{game}: a guest's game leaves your games and record unchanged")
     report(A.evaluate("Object.keys(localStorage).filter((k) => k.includes('.guest.')).length") == 0, f"{game}: no guest data left")

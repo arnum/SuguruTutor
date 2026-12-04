@@ -51,7 +51,7 @@ public final class SuguruGrade {
      */
     // <gen:weights> Written by tools/grade/gen.py from tools/grade/weights.json. Edit there, not here.
     // Pencil terms: [0] with pencil, [1] without pencil, [2] as you used to play; each a list per technique (derived from base, diff and anchor).
-    static final int FIT = 14;
+    static final int FIT = 15;
     static final double[] RECOG = {0, 0, 0.6, 2.2, 2.9, 3, 3.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 3.1, 2.6, 3.4, 1.9, 0.6, 2.2, 2.5};
     static final double[] LINK = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     static final double[] SPOT = {0.5, 0.5, 0.3, 0.15, 0};

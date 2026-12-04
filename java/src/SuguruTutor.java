@@ -447,9 +447,12 @@ public final class SuguruTutor {
         nodes.add(new HashSet<>());
         int chainLen = 0;
         putN(has, placedBy, removedBy, c0, 0);
-        boolean broken = false, changed = true;
-        while (changed && !broken) {
-            changed = false;
+        // places first; only when no region has one place left, a region whose places all touch a cell outside takes the
+        // number from it (3 Dec. 2026, as tutor.js)
+        boolean broken = false, changed = true, elims = false;
+        while ((changed || elims) && !broken) {
+            boolean elimPass = !changed && elims;
+            changed = false; elims = false;
             for (int r = 0; r < nr && !broken; r++) {
                 int[] cells = RC[r];
                 if (cells.length < x) continue;
@@ -458,9 +461,29 @@ public final class SuguruTutor {
                 if (skip) continue;
                 List<Integer> spots = new ArrayList<>();
                 for (int c : cells) if (has[c]) spots.add(c);
-                if (spots.size() > 1) continue;
                 Set<Integer> deps = new HashSet<>();
                 for (int c : cells) if (s.val[c] == 0 && (s.cand[c] & (1 << x)) != 0 && removedBy.containsKey(c)) deps.add(removedBy.get(c));
+                if (spots.size() > 1) {
+                    List<Integer> lose = new ArrayList<>();
+                    for (int q : peers[spots.get(0)]) {
+                        if (!has[q]) continue;
+                        boolean inR = false;
+                        for (int c : cells) if (c == q) inR = true;
+                        if (inR) continue;
+                        boolean all = true;
+                        for (int sp : spots) if (!peer(q, sp)) { all = false; break; }
+                        if (all) lose.add(q);
+                    }
+                    if (lose.isEmpty()) continue;
+                    if (!elimPass) { elims = true; continue; }
+                    int id = nodes.size();
+                    nodes.add(deps);
+                    chainLen++;
+                    for (int q : lose) { has[q] = false; removedBy.put(q, id); }
+                    changed = true;
+                    break;
+                }
+                if (elimPass) continue;
                 if (spots.isEmpty()) { broken = true; nodes.add(deps); break; }
                 int id = nodes.size();
                 nodes.add(deps);

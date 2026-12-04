@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 const PROF = process.env.PROF || WEB + "suguru/js/statprof.js";
 function load() {
-  return require("../lib/load").load("suguru", "return {TT, SM, STAT_PROFILE, smRef, smSkill, smFacts, statRecNew, statAddGame};", { replace: { "suguru/js/statprof.js": PROF } });
+  return require("../lib/load").load("suguru", "return {TT, SM, STAT_PROFILE, smRef, smSkill, smFacts, statRecNew, statAddGame, smSpreadOf};", { replace: { "suguru/js/statprof.js": PROF } });
 }
 const M = load(), TT = M.TT, P = M.STAT_PROFILE.puzzles;
 
@@ -301,7 +301,25 @@ for (const [nm, sh, sp] of [["steady", 0.6, 0.9], ["erratic", 1.2, 0.9], ["spott
   const sh = M.statAddGame(R1, gHint), sf = M.statAddGame(R2, gFind);
   check("hint after a 2-minute struggle vs finding it then: Performance", `${sh.perf} vs ${sf.perf}`, sh.perf <= sf.perf, "hint <= find");
 }
+// 12. steadiness per technique (SM.STEADY): after n finds of its own, an ordinary player (finds shaped as the exports'
+// at sigmaHard 1.1) is called steady or hit-or-miss at most 1 in 10 times each way, and "getting steadier" when nothing
+// changed at most 1 in 10 times; a steady (0.6) and an erratic (1.7) player are named so more often than not
 {
+  const S = M.SM.STEADY, r = rng(77), K = 3000, draws = (sig, n) => Array.from({ length: n }, () => hardDraw(r, sig));
+  let st = 0, hm = 0, s6 = 0, s17 = 0, nar = 0;
+  for (let k = 0; k < K; k++) {
+    const a = M.smSpreadOf(draws(1.1, S.n));
+    if (a <= S.lo) st++;
+    if (a >= S.hi) hm++;
+    if (M.smSpreadOf(draws(0.6, S.n)) <= S.lo) s6++;
+    if (M.smSpreadOf(draws(1.7, S.n)) >= S.hi) s17++;
+    if (M.smSpreadOf(draws(1.1, S.n)) <= S.lo && M.smSpreadOf(draws(1.1, S.n)) >= S.mid) nar++;
+  }
+  check(`steadiness: an ordinary player called steady after ${S.n} finds`, st / K, st / K <= 0.1, "<= 0.1");
+  check(`steadiness: an ordinary player called hit-or-miss after ${S.n} finds`, hm / K, hm / K <= 0.1, "<= 0.1");
+  check("steadiness: a steady player (0.6) called steady", s6 / K, s6 / K >= 0.6, ">= 0.6");
+  check("steadiness: an erratic player (1.7) called hit-or-miss", s17 / K, s17 / K >= 0.5, ">= 0.5");
+  check("steadiness: getting steadier, when nothing changed", nar / K, nar / K <= 0.1, "<= 0.1");
 }
 
 for (const r of results) console.log(r[0], "|", r[1], "|", r[2], "|", r[3]);

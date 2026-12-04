@@ -193,9 +193,9 @@ const missEn = (M) =>
 const MISS_DA = MISSING_T.length
   ? ` Der mangler endnu et eksempel på ${listOf(DA, MISSING_T, "og")}: den er så sjælden i Sudoku, at hverken generatoren eller kendte svære opgaver har vist den. Spillets hints forklarer den, hvis den dukker op.`
   : "";
-const LEDE = "The fifteen techniques the game's difficulty rating uses, from the easiest to the hardest. Tap the drawing or Next to go one step forward.";
+const LEDE = "The techniques the game's difficulty rating uses, from the easiest to the hardest. Tap the drawing or Next to go one step forward.";
 const ledeEn = (M) => `${COUNT_EN} the game's difficulty rating uses, from the easiest to the hardest. Tap the drawing or Next to go one step forward.${missEn(M)}`;
-const LEDE_DA = `${COUNT_DA}, som spillets sværhedsvurdering bruger, fra de letteste til de sværeste. Tryk på tegningen eller på Næste for at gå et trin frem.${MISS_DA}`;
+const LEDE_DA = `${COUNT_DA}, som spillets sværhedsvurdering bruger, fra de letteste til de sværeste. Tryk på tegningen eller på Næste for at gå et skridt frem.${MISS_DA}`;
 // [Suguru's text in the template, Sudoku's text in English, in Danish]
 const SUDOKU_TEXT = (M) => [
   ['<div class="stamp" aria-hidden="true">数</div>', '<div class="stamp" aria-hidden="true">独</div>', '<div class="stamp" aria-hidden="true">独</div>'],
@@ -223,9 +223,9 @@ const SUDOKU_TEXT = (M) => [
     "Find tal med to pladser i et hus (X-wing og lignende) og felter med to muligheder (XY-wing), og se om de kan kædes sammen. Start med ét tal ad gangen.",
   ],
   [
-    "In the game, a puzzle's difficulty is measured as effort: the heaviest step plus an addition for how many heavy steps there are. The level shown for each technique below is its place from easy to hard, not the difficulty of a puzzle. Examples marked “From a real puzzle” come straight from the generator, and every claim has been checked against the puzzles' solutions.",
-    "In the game, a puzzle's difficulty is measured as effort: the heaviest step plus an addition for how many heavy steps there are. The level shown for each technique below is the technique's place from easy to hard, not the puzzle's difficulty. All examples were found in real puzzles from the game's generator, and the texts are the same as the game's hints show.",
-    "I spillet måles en opgaves sværhed som indsats: det tungeste skridt plus et tillæg for, hvor mange tunge skridt der er. Niveauet ved hver teknik herunder er teknikkens plads fra let til svær, ikke opgavens sværhedsgrad. Alle eksempler er fundet i rigtige opgaver fra spillets generator, og teksterne er de samme, som spillets hints viser.",
+    "In the game, a puzzle's difficulty is measured as effort: the heaviest step plus an addition for how many heavy steps there are. The techniques below come in order from easy to hard; that order is not a puzzle's difficulty. Examples marked “From a real puzzle” come straight from the generator, and every claim has been checked against the puzzles' solutions.",
+    "In the game, a puzzle's difficulty is measured as effort: the heaviest step plus an addition for how many heavy steps there are. The techniques below come in order from easy to hard; that order is not a puzzle's difficulty. All examples were found in real puzzles from the game's generator, and the texts are the same as the game's hints show.",
+    "I spillet måles en opgaves sværhed som indsats: det tungeste skridt plus et tillæg for, hvor mange tunge skridt der er. Teknikkerne herunder kommer i rækkefølge fra let til svær; den rækkefølge er ikke en opgaves sværhed. Alle eksempler er fundet i rigtige opgaver fra spillets generator, og teksterne er de samme, som spillets hints viser.",
   ],
   ...[
     ["const NOTE = { 1: [24, 24], 2: [76, 24], 3: [50, 50], 4: [24, 76], 5: [76, 76] };", "const NOTE = { 1: [22, 24], 2: [50, 24], 3: [78, 24], 4: [22, 52], 5: [50, 52], 6: [78, 52], 7: [22, 80], 8: [50, 80], 9: [78, 80] };"],

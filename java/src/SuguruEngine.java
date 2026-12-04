@@ -577,26 +577,45 @@ public final class SuguruEngine {
         }
 
         // ---- single-number what-if
+        // Places first; only when no region has one place left, a region whose places all touch a cell outside it takes
+        // the number from that cell (3 Dec. 2026, as the app's tutor: still following one number).
         boolean nishioFails(S s, int c0, int x) {
             boolean[] has = new boolean[n], placed = new boolean[n];
             for (int c = 0; c < n; c++) has[c] = s.val[c] == 0 && (s.cand[c] & (1 << x)) != 0;
             put(has, placed, c0);
-            boolean changed = true;
-            while (changed) {
-                changed = false;
-                for (int[] cells : regionCells) {
+            boolean changed = true, elims = false;
+            while (changed || elims) {
+                boolean elimPass = !changed && elims;
+                changed = false; elims = false;
+                for (int ri = 0; ri < regionCells.length; ri++) {
+                    int[] cells = regionCells[ri];
                     if (cells.length < x) continue;
                     boolean skip = false;
                     for (int c : cells) if (s.val[c] == x || placed[c]) skip = true;
                     if (skip) continue;
                     int spot = -1, cnt = 0;
-                    for (int c : cells) if (has[c]) { cnt++; spot = c; }
+                    for (int c : cells) if (has[c]) { cnt++; if (spot < 0) spot = c; }
+                    if (cnt > 1) {
+                        boolean any = false;
+                        for (int q : peers[spot]) {
+                            if (!has[q] || inRegion(cells, q)) continue;
+                            boolean all = true;
+                            for (int c : cells) if (has[c] && !isPeer[q * n + c]) { all = false; break; }
+                            if (!all) continue;
+                            if (!elimPass) { elims = true; any = false; break; }
+                            has[q] = false; any = true;
+                        }
+                        if (any) { changed = true; break; }
+                        continue;
+                    }
+                    if (elimPass) continue;
                     if (cnt == 0) return true;
-                    if (cnt == 1) { put(has, placed, spot); changed = true; }
+                    put(has, placed, spot); changed = true;
                 }
             }
             return false;
         }
+        private static boolean inRegion(int[] cells, int q) { for (int c : cells) if (c == q) return true; return false; }
         private void put(boolean[] has, boolean[] placed, int c) { placed[c] = true; has[c] = false; for (int p : peers[c]) has[p] = false; }
         boolean nishio(S s) {
             for (int size = 2; size <= MAX_VALUE; size++) for (int c = 0; c < n; c++) {
