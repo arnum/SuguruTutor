@@ -236,11 +236,13 @@ function startAtTechnique(SE, p, L) {
   }
   return null;
 }
+// Where within the band a puzzle's grade lies (its decimals). Words of their own (2 Dec. 2026; before, "Mild",
+// "Medium" and "Hard", which are band words): only the grade's bands have difficulty words.
 const NUANCES = [
   { id: "alle", label: tr("All"), lo: 0, hi: 9 },
-  { id: "mild", label: tr("Mild"), lo: 0, hi: 3 },
-  { id: "middel", label: tr("Medium"), lo: 4, hi: 6 },
-  { id: "haard", label: tr("Hard|band"), lo: 7, hi: 9 },
+  { id: "mild", label: tr("Low|nuance"), lo: 0, hi: 3 },
+  { id: "middel", label: tr("Middle|nuance"), lo: 4, hi: 6 },
+  { id: "haard", label: tr("High|nuance"), lo: 7, hi: 9 },
 ];
 // A puzzle's technique: the hardest on its cheapest route (the grade's), as the hints and the grade see it. Only a board
 // without a route (one that needs guessing) falls back on the rater's ladder.

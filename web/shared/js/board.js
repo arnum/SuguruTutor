@@ -40,7 +40,7 @@ function renderGrid() {
     const wrong = !P.givens[i] && entries[i] && checked && entries[i] !== P.solution[i];
     if (values[i] && (bad.has(i) || wrong)) color[i] = "var(--bad)";
     if (wrong) crossed.add(i);
-    if (chainTool) {
+    if (chainOn()) {
       // the chain tool: no selection (a tap colours or links); the number worked on is picked out where it is placed
       if (chainD && values[i] === chainD) fill[i] = "var(--same)";
       continue;
@@ -54,7 +54,7 @@ function renderGrid() {
     Object.assign(viewLayers(hv), hv ? {} : chainLayer(), {
       fill,
       dashed: hintCell,
-      ring: selected >= 0 && !chainTool ? { c: selected, warn: !!(pendingOverwrite && pendingOverwrite.cell === selected) } : null,
+      ring: selected >= 0 && !chainOn() ? { c: selected, warn: !!(pendingOverwrite && pendingOverwrite.cell === selected) } : null,
       flash: solved,
       aria: true,
     }),
@@ -72,7 +72,7 @@ function renderPad() {
   pad.style.setProperty("--padn", top);
   pad.style.setProperty("--padl", top > 6 ? Math.ceil(top / 2) : top); // in landscape 1-9 go in two rows (see app.css)
   pad.classList.toggle("notes", noteMode);
-  pad.classList.toggle("chain", !!chainTool);
+  pad.classList.toggle("chain", chainOn());
   const max = selected >= 0 ? digitMax(selected) : top,
     locked = selected < 0 || !!P.givens[selected] || solved;
   for (let d = 1; d <= top; d++) {
@@ -81,7 +81,7 @@ function renderPad() {
     b.id = "pad-" + d;
     b.textContent = d;
     // the chain tool: the numbers choose the number to colour or link, whatever cell is selected
-    if (chainTool && !solved) {
+    if (chainOn() && !solved) {
       if (chainD === d) {
         b.classList.add("cur");
         b.setAttribute("aria-pressed", "true");
@@ -104,7 +104,7 @@ function renderPad() {
   // cell can have, etc.) only for new players (the first BEGINNER_GAMES games), not for those who know the game.
   $("padhint").textContent = solved
     ? ""
-    : chainTool
+    : chainOn()
     ? chainPadHint()
     : !beginner()
       ? ""
@@ -120,25 +120,31 @@ function renderPad() {
   $("noteBtn").setAttribute("aria-pressed", noteMode);
   renderChain(); // the chain tool's button and bar (chains.js)
   ["noteBtn", "chainBtn", "eraseBtn", "undoBtn", "hintBtn"].forEach((id) => ($(id).disabled = solved));
-  if (chainTool) $("eraseBtn").disabled = true; // the chain tool has its own Clear
+  if (chainOn()) $("eraseBtn").disabled = true; // the chain tool has its own Clear
   $("hintBtn").hidden = !!(meta && (meta.camp || meta.trial)); // the campaign and the timed trials have no hints
   $("noteBtn").hidden = $("chainBtn").hidden = !!(meta && meta.trial); // ... and a trial has no pencil, nor colours
   $("eraseBtn").hidden = $("undoBtn").hidden = !!(meta && meta.trial && meta.trial.fl === "hard"); // hardcore: nothing to correct
 }
+// What the game is, under the band and grade: the mode (and its technique where that is the point: Learn, training and
+// the campaign; elsewhere the technique would give the puzzle away), or the daily puzzle; nothing in Manual
+function gameSubText() {
+  if (!meta) return "";
+  if (meta.train) return tr("Training · {tech}", { tech: TT.lower(meta.train.L) });
+  if (meta.camp) return tr("Campaign · {tech}", { tech: TT.lower(meta.camp.L) });
+  if (meta.trial) return modeName("trial") + " · " + trialName(meta.trial.fl);
+  if (meta.daily) return tr("Daily");
+  if (meta.mode === "learn" && meta.modeL) return modeName("learn") + " · " + TT.lower(meta.modeL);
+  return meta.mode ? modeName(meta.mode) : "";
+}
+// The header holds the band word and the grade only (2 Dec. 2026: no technique, peak and load, nor grade dots)
 function renderStatus() {
   if (!P) return;
   const lv = pBand(P);
-  const dots = Array.from({ length: 9 }, (_, i) => `<i class="${i < lv ? "on" : ""}"></i>`).join("");
   $("levelPill").innerHTML =
-    `${esc(BAND[lv])} <span class="val">${levelValue(P)}</span><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>`;
-  // Hardest technique, peak and load (the size can be seen on the board, and the puzzle's number says nothing during the game)
-  $("gameSub").textContent =
-    (meta && meta.train ? tr("Training · {tech}", { tech: TT.lower(meta.train.L) }) : TT.lower(techOf(P))) +
-    (P.grade ? " · " + plText(P.grade) : "") +
-    (meta && meta.daily ? " · " + tr("Daily") : "");
+    `${esc(BAND[lv])} <span class="val">${levelValue(P)}</span><svg class="i" viewBox="0 0 24 24">${IC.info}</svg>`;
+  $("gameSub").textContent = gameSubText();
   $("status").innerHTML =
-    `<span class="dots" aria-label="${tr("Grade {g} of 9", { g: lv })}">${dots}</span>` +
-    (P.seed != null && P.target && lv !== P.target && !P.startAt ? `<span style="color:var(--bad)">${tr("wanted {g}", { g: P.target })}</span>` : "") +
+    (P.seed != null && P.target && lv !== P.target && !P.startAt ? `<span class="wanted">${tr("wanted {g}", { g: P.target })}</span>` : "") +
     (meta && meta.hints ? `<span>${meta.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: meta.hints })}</span>` : "") +
     (meta && meta.trial
       ? `<span class="timer${meta.trial.lim * 1000 - elapsed() < 30000 ? " short" : ""}" id="timer">${fmt(Math.max(0, meta.trial.lim * 1000 - elapsed()))}</span>` // the time left

@@ -7,6 +7,7 @@ importScripts(
   "../../shared/js/lang/da.js",
   "../../shared/js/i18n.js",
   "../../shared/js/lz.js",
+  "../../shared/js/icons.js",
   "game.js",
   "gradew.js",
   "statref.js",

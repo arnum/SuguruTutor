@@ -22,39 +22,20 @@ function streaks() {
   }
   return { current, best, days };
 }
-const TAB = (k) => "\u0001" + k + "\u0001";
 // 4×4 is a game of its own in the statistics (core.js): a switch at the top picks which games everything is drawn from
-function renderStats() {
-  const hasMicro = SIZES.some((x) => x.r * x.c <= 16) && games.some(isMicro);
-  if (!hasMicro || ui.statScope !== "micro") ui.statScope = "main";
-  withScope(ui.statScope, renderStatsIn);
-  if (!hasMicro) return;
-  $("statsBody").insertAdjacentHTML(
-    "afterbegin",
-    `<div class="seg scopeseg" id="statScope" role="group" aria-label="${esc(tr("Which games"))}">` +
-      [
-        ["main", tr("{size} and up", { size: SIZES.filter((x) => x.r * x.c > 16).map((x) => x.c + "×" + x.r)[0] })],
-        ["micro", tr("4×4")],
-      ]
-        .map(([k, t]) => `<button type="button" data-s="${k}" aria-pressed="${k === ui.statScope}">${t}</button>`)
-        .join("") +
-      `</div>`,
-  );
-  $("statScope")
-    .querySelectorAll("button")
-    .forEach(
-      (b) =>
-        (b.onclick = () => {
-          ui.statScope = b.dataset.s;
-          saveUi();
-          renderStats();
-          window.scrollTo(0, 0);
-        }),
-    );
+// The statistics, one tab at a time (2 Dec. 2026: only the open tab is drawn; before, all five were built on every
+// change). The 4×4 games are a game of their own (core.js): the Games tab has a filter for them; the other tabs are
+// about the games from 5×5 up, which the statistics model learns from. Debug is a tab only with the setting on.
+function statTabs() {
+  return [
+    ["overblik", tr("Overview"), statOverview],
+    ["skill", tr("Skill"), statSkillTab],
+    ["fokus", tr("Focus"), focusPanelNew],
+    ["opgaver", tr("Games"), statGamesTab],
+  ].concat(settings.debug ? [["debug", tr("Debug"), () => debugPanel() + ratingPanel()]] : []);
 }
-function renderStatsIn() {
+function renderStats() {
   const body = $("statsBody");
-  const won = games.filter((g) => g.solved);
   if (!games.length) {
     body.innerHTML =
       `<div class="empty"><div class="stamp" aria-hidden="true">数</div><p><b>${tr("No games yet.")}</b><br>${tr("Solve your first puzzle and your statistics will show up here.")}</p>` +
@@ -62,87 +43,31 @@ function renderStatsIn() {
     $("stFirst").onclick = startDaily;
     return;
   }
-  const st = streaks();
-  const clean = won.filter((g) => !g.hints).length;
-  const totalMs = games.reduce((a, g) => a + g.ms, 0);
-  const finished = games.length;
-  // KPI
-  // Total time in small units: "3 h 12 min"
-  const totMin = Math.round(totalMs / 60000),
-    unit = (u) => `<small style="display:inline;font-size:15px"> ${u} </small>`;
-  const totalTxt = totMin < 60 ? totMin + unit(tr("min")) : Math.floor(totMin / 60) + unit(tr("h")) + (totMin % 60) + unit(tr("min"));
-  let html = `<div class="kpis">
-    <div class="kpi"><b>${won.length}</b><span>${tr("Puzzles solved")}</span><small>${finished > won.length ? tr("{n} given up", { n: finished - won.length }) : tr("none given up")}</small></div>
-    <div class="kpi"><b>${st.current}</b><span>${st.current === 1 ? tr("Day in a row") : tr("Days in a row")}</span><small>${st.best === 1 ? tr("Record: 1 day") : tr("Record: {n} days", { n: st.best })}</small></div>
-    <div class="kpi"><b>${won.length ? Math.round((100 * clean) / won.length) : 0} %</b><span>${tr("Without hints")}</span><small>${tr("{a} of {b} solved", { a: clean, b: won.length })}</small></div>
-    <div class="kpi"><b>${totalTxt}</b><span>${tr("Total time")}</span><small>${won.length ? tr("average {time} per puzzle", { time: fmt(won.reduce((a, g) => a + g.ms, 0) / won.length) }) : ""}</small></div>
-  </div>`;
-  // the three indices (statui.js), then the simple statistics
-  html += statIndicesHtml() + statSkillLine();
-  // Activity
-  html += `<div class="panelcard"><h3>${tr("Activity")}</h3><p>${tr("Puzzles solved per day.")}</p>${heatmap(won)}</div>`;
-  // Skill: the level, the techniques, practice and hints
-  html += TAB("skill") + skillPanel() + drillPanel();
-  const tc = new Array(TECHS.methods.length).fill(0);
-  games.forEach((g) => (g.hintTechs || []).forEach((t) => tc[t]++));
-  const totalHints = tc.reduce((a, b) => a + b, 0);
-  if (totalHints) {
-    const maxT = Math.max(...tc);
-    html +=
-      `<div class="panelcard"><h3>${tr("What hints have taught you")}</h3><p>${tr("The hardest technique in each hint.")}</p>` +
-      tc
-        .map((n, t) => [n, t])
-        .sort((a, b) => TT.order(TT.unitOf(a[1]), TT.unitOf(b[1])) || a[1] - b[1]) // in the table's order (the mixed pair, 14, sits after the pairs)
-        .map(([n, t]) =>
-          n
-            ? `<div class="barrow" data-tip="${esc(TT.label(t))}: ${n === 1 ? tr("1 hint") : tr("{n} hints", { n })}"><span class="n">${TT.unitOf(t)}</span>` +
-              `<span class="name">${esc(TT.label(t))}</span><span class="cnt">${n}</span><span class="best"></span>` +
-              `<span class="track"><span class="fill" style="display:block;width:${((100 * n) / maxT).toFixed(1)}%"></span></span></div>`
-            : "",
-        )
-        .join("") +
-      `</div>`;
-  }
-  html += timePanel();
-  // Focus
-  html += TAB("fokus") + focusPanelNew();
-  // Games: the weeks, the grades and the route, then the games themselves
-  html += TAB("opgaver") + weeksHtml();
-  const last = won.slice(-30);
-  if (last.length >= 2) html += `<div class="panelcard"><h3>${tr("Difficulty over time")}</h3>${trendChart(last)}</div>`;
-  html += gradeSizeHtml() + routePanel();
-  const recent = games.slice(-15).reverse();
-  html +=
-    `<div class="panelcard"><h3>${tr("Recent games")}</h3><p>${tr("Tap a game for its route, or to play it again.")}</p><div class="games">` +
-    recent.map(gameRow).join("") +
-    `</div></div>`;
-  // Debug: the reference, how the model fits, and the grading against your times
-  html += TAB("debug") + debugPanel() + ratingPanel();
-  // Spread the sections over tabs
-  const parts = ("\u0001overblik\u0001" + html).split("\u0001"),
-    chunks = {};
-  for (let i = 1; i < parts.length; i += 2) chunks[parts[i]] = (chunks[parts[i]] || "") + parts[i + 1];
-  const tabs = [
-    ["overblik", tr("Overview")],
-    ["skill", tr("Skill")],
-    ["fokus", tr("Focus")],
-    ["opgaver", tr("Games")],
-    ["debug", tr("Debug")],
-  ];
+  const tabs = statTabs();
   if (!tabs.some(([k]) => k === ui.statsTab)) ui.statsTab = "overblik";
+  const tab = tabs.find(([k]) => k === ui.statsTab);
+  const html = ui.statsTab === "opgaver" ? statGamesScoped() : withScope("main", tab[2]);
   body.innerHTML =
     `<div class="seg" id="statTabs" role="tablist">` +
     tabs.map(([k, t]) => `<button type="button" role="tab" data-k="${k}" aria-pressed="${k === ui.statsTab}">${t}</button>`).join("") +
     `</div>` +
-    (chunks[ui.statsTab] || `<div class="panelcard"><p class="sub">${tr("This fills in as you play more games.")}</p></div>`); // a tab with nothing to show yet
+    (html || `<div class="panelcard"><p class="sub">${tr("This fills in as you play more games.")}</p></div>`); // a tab with nothing to show yet
   foldLong(body);
-  body.querySelectorAll("#statTabs button").forEach(
+  const open = (k) => {
+    ui.statsTab = k;
+    saveUi();
+    renderStats();
+    window.scrollTo(0, 0);
+  };
+  body.querySelectorAll("#statTabs button").forEach((b) => (b.onclick = () => open(b.dataset.k)));
+  // the indices and links that open a tab
+  body.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => open(b.dataset.tab)));
+  body.querySelectorAll("#statScope button").forEach(
     (b) =>
       (b.onclick = () => {
-        ui.statsTab = b.dataset.k;
+        ui.statScope = b.dataset.s;
         saveUi();
         renderStats();
-        window.scrollTo(0, 0);
       }),
   );
   const cp = $("gradeCopy");
@@ -157,19 +82,88 @@ function renderStatsIn() {
     };
   bindFocus(body);
   bindDrillPanel(body);
-  // the indices and links that open a tab
-  body.querySelectorAll("[data-tab]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        ui.statsTab = b.dataset.tab;
-        saveUi();
-        renderStats();
-        window.scrollTo(0, 0);
-      }),
-  );
   bindGameRows(body);
   // Tap a day in the activity map: show the day's games
   body.querySelectorAll(".heat rect[data-day]").forEach((r) => (r.onclick = () => daySheet(r.dataset.day)));
+}
+// Overview: the counts, the three indices and the activity
+function statOverview() {
+  const won = games.filter((g) => g.solved);
+  const st = streaks();
+  const clean = won.filter((g) => !g.hints).length;
+  const totalMs = games.reduce((a, g) => a + g.ms, 0);
+  const finished = games.length;
+  // Total time in small units: "3 h 12 min"
+  const totMin = Math.round(totalMs / 60000),
+    unit = (u) => `<small style="display:inline;font-size:15px"> ${u} </small>`;
+  const totalTxt = totMin < 60 ? totMin + unit(tr("min")) : Math.floor(totMin / 60) + unit(tr("h")) + (totMin % 60) + unit(tr("min"));
+  return (
+    `<div class="kpis">
+    <div class="kpi"><b>${won.length}</b><span>${tr("Puzzles solved")}</span><small>${finished > won.length ? tr("{n} given up", { n: finished - won.length }) : tr("none given up")}</small></div>
+    <div class="kpi"><b>${st.current}</b><span>${st.current === 1 ? tr("Day in a row") : tr("Days in a row")}</span><small>${st.best === 1 ? tr("Record: 1 day") : tr("Record: {n} days", { n: st.best })}</small></div>
+    <div class="kpi"><b>${won.length ? Math.round((100 * clean) / won.length) : 0} %</b><span>${tr("Without hints")}</span><small>${tr("{a} of {b} solved", { a: clean, b: won.length })}</small></div>
+    <div class="kpi"><b>${totalTxt}</b><span>${tr("Total time")}</span><small>${won.length ? tr("average {time} per puzzle", { time: fmt(won.reduce((a, g) => a + g.ms, 0) / won.length) }) : ""}</small></div>
+  </div>` +
+    statIndicesHtml() +
+    statSkillLine() +
+    `<div class="panelcard"><h3>${tr("Activity")}</h3><p>${tr("Puzzles solved per day.")}</p>${heatmap(won)}</div>`
+  );
+}
+// Skill: the level, the techniques, practice, the hints and the time
+function statSkillTab() {
+  let html = skillPanel() + drillPanel();
+  const tc = new Array(TECHS.methods.length).fill(0);
+  games.forEach((g) => (g.hintTechs || []).forEach((t) => tc[t]++));
+  const totalHints = tc.reduce((a, b) => a + b, 0);
+  if (totalHints) {
+    // per technique (a unit), named as everywhere: the technique's name, not the method's
+    const byUnit = new Map();
+    tc.forEach((n, t) => n && byUnit.set(TT.unitOf(t), (byUnit.get(TT.unitOf(t)) || 0) + n));
+    const rows = [...byUnit].sort((a, b) => TT.order(a[0], b[0])),
+      maxT = Math.max(...rows.map((r) => r[1]));
+    html +=
+      `<div class="panelcard"><h3>${tr("What hints have taught you")}</h3><p>${tr("The hardest technique in each hint.")}</p>` +
+      rows
+        .map(
+          ([u, n]) =>
+            `<div class="barrow" data-tip="${esc(TT.name(u))}: ${n === 1 ? tr("1 hint") : tr("{n} hints", { n })}">` +
+            `<span class="name">${esc(TT.name(u))}</span><span class="cnt">${n}</span><span class="best"></span>` +
+            `<span class="track"><span class="fill" style="display:block;width:${((100 * n) / maxT).toFixed(1)}%"></span></span></div>`,
+        )
+        .join("") +
+      `</div>`;
+  }
+  return html + timePanel();
+}
+// Games: the filter for 4×4 (when there are any), then the weeks, the grades and the route, and the games themselves
+function statGamesScoped() {
+  const hasMicro = SIZES.some((x) => x.r * x.c <= 16) && games.some(isMicro);
+  if (!hasMicro || ui.statScope !== "micro") ui.statScope = "main";
+  const filter = hasMicro
+    ? `<div class="seg scopeseg" id="statScope" role="group" aria-label="${esc(tr("Which games"))}">` +
+      [
+        ["main", tr("{size} and up", { size: SIZES.filter((x) => x.r * x.c > 16).map((x) => x.c + "×" + x.r)[0] })],
+        ["micro", tr("4×4")],
+      ]
+        .map(([k, t]) => `<button type="button" data-s="${k}" aria-pressed="${k === ui.statScope}">${t}</button>`)
+        .join("") +
+      `</div>`
+    : "";
+  return filter + withScope(ui.statScope, statGamesTab);
+}
+function statGamesTab() {
+  const won = games.filter((g) => g.solved),
+    last = won.slice(-30),
+    recent = games.slice(-15).reverse();
+  return (
+    weeksHtml() +
+    (last.length >= 2 ? `<div class="panelcard"><h3>${tr("Difficulty over time")}</h3>${trendChart(last)}</div>` : "") +
+    gradeSizeHtml() +
+    routePanel() +
+    (recent.length
+      ? `<div class="panelcard"><h3>${tr("Recent games")}</h3><p>${tr("Tap a game for its route, or to play it again.")}</p><div class="games">` + recent.map(gameRow).join("") + `</div></div>`
+      : "")
+  );
 }
 // One line in a game list (latest games and the day's games)
 function gameRow(g) {
@@ -248,7 +242,7 @@ function heatmap(won) {
     W = 12;
   // one hue from light to dark in six steps, scaled to your busiest day in the 12 weeks (a fixed 1, 2, 3+ put every day
   // of a 15-game habit in the darkest step)
-  const fills = ["var(--chip)", 24, 38, 52, 66, 82, 100].map((p) => (typeof p === "string" ? p : `color-mix(in srgb, var(--indigo) ${p}%, var(--cell))`));
+  const fills = ["var(--chip)", 24, 38, 52, 66, 82, 100].map((p) => (typeof p === "string" ? p : `color-mix(in srgb, var(--you) ${p}%, var(--cell))`));
   const d0 = new Date(start),
     seen = [];
   for (let k = 0; k < W * 7; k++) {
@@ -306,15 +300,15 @@ function trendChart(list) {
       `<line x1="${X0}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
       `<text x="${X0 - 8}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
   s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${tr("oldest")}</text><text x="${W - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("newest")}</text>`;
-  s += `<polyline points="${list.map((g, i) => x(i) + "," + y(gradeFor(g))).join(" ")}" fill="none" stroke="var(--indigo)" stroke-width="2" stroke-linejoin="round" opacity="0.55"/>`;
+  s += `<polyline points="${list.map((g, i) => x(i) + "," + y(gradeFor(g))).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round" opacity="0.55"/>`;
   list.forEach((g, i) => {
     const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
     const tip = `${d}: ${BAND[gBand(g)]} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${fmt(g.ms)}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}${g.peak != null ? " · " + plText(g) : ""}`;
     s +=
-      `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="4.5" fill="${g.hints ? "var(--cell)" : "var(--indigo)"}" stroke="${g.hints ? "var(--indigo)" : "var(--cell)"}" stroke-width="2"/>` +
+      `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="4.5" fill="${g.hints ? "var(--cell)" : "var(--you)"}" stroke="${g.hints ? "var(--you)" : "var(--cell)"}" stroke-width="2"/>` +
       `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="13" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
-  s += `</svg><div class="legendrow"><i style="background:var(--indigo);border-radius:50%"></i> ${tr("without hints")} &nbsp; <i style="box-shadow:inset 0 0 0 2px var(--indigo);border-radius:50%"></i> ${tr("with hints")}</div>`;
+  s += `</svg><div class="legendrow"><i style="background:var(--you);border-radius:50%"></i> ${tr("without hints")} &nbsp; <i style="box-shadow:inset 0 0 0 2px var(--you);border-radius:50%"></i> ${tr("with hints")}</div>`;
   return s;
 }
 // Long explanations fold away, so the numbers and findings come first:

@@ -3,13 +3,14 @@
   "layers": [
     {
       "id": "base",
-      "about": "identity and texts",
+      "about": "identity, texts and icons",
       "files": [
         "{game}/js/app.js",
         "shared/js/build.js",
         "shared/js/lang/da.js",
         "shared/js/i18n.js",
-        "shared/js/lz.js"
+        "shared/js/lz.js",
+        "shared/js/icons.js"
       ]
     },
     {
@@ -59,6 +60,7 @@
         "shared/js/analysis.js",
         "shared/js/statui.js",
         "shared/js/takeaway.js",
+        "shared/js/replay.js",
         "shared/js/games.js",
         "shared/js/drill.js",
         "shared/js/campaign.js",
@@ -101,8 +103,7 @@
       "sudoku/guide.html",
       "sudoku/guide-da.html",
       "sudoku/manifest.webmanifest",
-      "shared/css/app.css",
-      "sudoku/css/sudoku.css"
+      "shared/css/app.css"
     ],
     "icons": [
       "icons/icon-192.png",

@@ -206,7 +206,7 @@ function campExampleHtml(L) {
   }
   if (!m.h || m.h.hardestLevel !== L) return "";
   const kv = keyView(m.h),
-    mark = { c: m.h.cell, v: m.h.v, col: "var(--indigo)" };
+    mark = { c: m.h.cell, v: m.h.v, col: "var(--you)" };
   return (
     `<details class="campex" data-cex="${L}"${campKnows(L) ? "" : " open"}><summary>${esc(tr("Example: {tech}", { tech: TT.lower(L) }))}</summary>` +
     `<div class="campexb">${miniBoard(m.P2, ex.givens, kv, null)}${viewLegend(kv)}</div>` +

@@ -9,12 +9,11 @@ function appUrl() {
 function shareSection() {
   const url = appUrl(),
     name = document.title || APP.name;
-  const link = '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>';
   return (
     `<h3 class="sec">${tr("Share the game")}</h3>` +
     (url
       ? `<div class="menu">` +
-        menuItem("dLink", link, tr("Copy link to {name}", { name: esc(name) }), `<span class="url">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</span>`) +
+        menuItem("dLink", IC.link, tr("Copy link to {name}", { name: esc(name) }), `<span class="url">${esc(url.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</span>`) +
         (navigator.share ? menuItem("dShare", IC.share, tr("Share {name} with others", { name: esc(name) })) : "") +
         `</div>`
       : `<p class="about">${tr("The link can only be shared from the page itself, not from the preview in Claude.")}</p>`)
@@ -86,32 +85,33 @@ function renderSettings() {
     `<h3 class="sec">${tr("Data")}</h3>` +
     (GUEST ? `<p class="about">${tr("Guest mode: export, import and reset are not available, and the guest's games are deleted when guest mode ends.")}</p>` : "") +
     `<div class="menu"${GUEST ? " hidden" : ""}>` +
-    menuItem("dExport", '<path d="M12 3v12M8 11l4 4 4-4M5 21h14"/>', tr("Export statistics"), tr("{n} games", { n: games.length })) +
-    menuItem("dImport", '<path d="M12 21V9M8 13l4-4 4 4M5 3h14"/>', tr("Import statistics")) +
+    menuItem("dExport", IC.export, tr("Export statistics"), tr("{n} games", { n: games.length })) +
+    menuItem("dImport", IC.import, tr("Import statistics")) +
     menuItem(
       "dStorage",
-      '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+      IC.storage,
       tr("Storage"),
       kb(storageInfo().total) + " · " + (games.filter((g) => g.moves).length === 1 ? tr("route analysis for 1 game") : tr("route analysis for {n} games", { n: games.filter((g) => g.moves).length })),
     ) +
     (noteCount().all
       ? menuItem(
           "dNotes",
-          '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/>',
+          IC.notes,
           tr("Debug notes"),
           noteCount().fresh ? (noteCount().fresh === 1 ? tr("1 new note") : tr("{n} new notes", { n: noteCount().fresh })) : tr("all copied"),
         )
       : "") +
-    menuItem("dReset", '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', tr("Reset statistics"), "", "danger") +
+    menuItem("dReset", IC.delete, tr("Reset statistics"), "", "danger") +
     `</div>` +
     `<div class="menu">` +
     menuItem(
       "dGuest",
-      '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14a6.5 6.5 0 0 1 3 6"/>',
+      IC.guest,
       GUEST ? tr("End guest mode") : tr("Let someone else play"),
       GUEST ? "" : tr("guest mode"),
     ) +
     `</div>` +
+    `<div class="group">${sw("debug", tr("Debug tab in the statistics"), tr("The statistics model's reference, how it fits, and the grades against your times. For checking the app."))}</div>` +
     shareSection() +
     `<p class="about">${tr("Data is only stored on this device and in this browser. Use export and import to move it.")}</p>` +
     `<p class="about">${APP.name} · ${tr("version {v}", { v: APP_BUILD })} · ${STANDALONE ? tr("running as an app") : FRAMED ? tr("running in Claude") : tr("running in the browser")}${GAME.aboutNote ? " · " + GAME.aboutNote : ""}</p>`;

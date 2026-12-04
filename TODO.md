@@ -30,131 +30,55 @@ one rating helper, each mode its own aim, practice rated with uncertainty) is do
   (`r.cheapest`): a move elsewhere that is as cheap by price as the hint's counts as harder. The hints pick by price;
   the route analysis should agree with them everywhere.
 
-### Package 3: One face (screens show one report, with one vocabulary)
-What the player sees becomes as coherent as the code under it.
-1. **Words, colours and icons in one table,** checked like the technique table. Today indigo means actions, your
-   numbers, chain colour A, the selection and "in the zone"; orange means warnings, below the band, slower, Practise
-   next, chain colour B, assumptions and arrows; the seal's red is the error red; yellow is "the answer" in a single's
-   hint but "affected" elsewhere; the same target icon means Practice and Focus.
-2. **One pattern per kind of thing.** Places open as full screens (Practice is a bottom sheet today; the timed trial
-   starts from New game, like a mode). Segmented controls are for choices, not navigation (today the 5×5/4×4 scope sits
-   stacked over the statistics tabs; it becomes a filter in Games). The solved page's main button is New puzzle (today
-   "Practise X" sits above it, and the seal sheet's main button is Statistics). One link style instead of four.
-3. **The game screen.** The header shows the band word and the grade only: no "for you ≈", peak and load, grade dots or
-   repeated start line. The technique the puzzle needs is named only in Learn (elsewhere it gives the puzzle away).
-   Help is Hint and Give up ("Show me" is a hint; "Show solution" and "Skip board" are giving up). Difficulty words
-   only for grade bands: the technique picker, the guide and the lists show technique names without level numbers or
-   level words; the position within a band (Nuance) gets words of its own and goes under "More" in Manual, with Type.
-   - **Local:** the pencil pad's marked digits keep their colour (`.pad.notes button.cur`); the chain tool opens with
-     nothing selected and picks no number by itself, and A and B show what the next tap does (a frame on the cell, or
-     the number's disc or square).
-4. **After the game: one report, shown once.** The after-game pipeline makes one game report (seal, expected time,
-   moments, practice). The solved page: no "%", the puzzle as its band word ("Medium · 6×6"), the grade it was played
-   at once with a pencil mark when you pencilled ("Hard 4.2 ✎"), no "A clean game" heading, no repeated board when
-   there is no moment, the streak only on the Daily card.
-   - **Each mode's result page leads with its own aim:** Relax says it went smoothly, or where you stalled (the clock
-     is no aim there); Challenge leads with Performance against Skill and the hardest step; Learn with the technique's
-     moments in the game. Today all three show the same page.
-5. **Statistics.** A band only for the current Skill (cached per record version), plain values in a rebuild; only the
-   open tab renders (today about 35 s after a grading change on a slow phone, 4× CPU, and about 1 s per tab). The Skill
-   tab names each technique one way and shows one speed (today "Naked pair", "Pairs" and "pairs" on one page, and
-   speed both as grades and as ↑↓ % with ↑ meaning slower). Debug behind a switch in Settings.
-6. **Polish from the review:** the guide's "fifteen techniques" (there are 20); the Focus chart's axis labels overlap
-   ("66your median 98"); the chain bar's "?" lands with its heading under the sticky top bar; Sudoku shows Focus on the
-   very first game, when there is no usual yet.
-7. **Check it on the phone:** the first reading of the games, the seal with a three-digit Focus, the charts' tap targets.
+Package 3 (one face: one table of colours, icons and words; one pattern per kind of thing; the game screen; one
+after-game report; the statistics; polish) is done; see the changelog. Left from it:
+- **Check it on the phone.** It was checked on a simulated slow phone (Chrome, 390 px, 4× CPU), not on a real one: the
+  first reading of the games, the seal with a three-digit Focus (249 fits), the charts' nearest-point taps, the new
+  colours in both themes (among them the errors' deeper red next to the stamp's red).
+- **The words table holds 15 key words** (Skill, Focus, Performance, grade, band, step, rung, level, hint, pencil,
+  technique, campaign, what-if, guess, your normal). Others with more than one Danish word today (practise: "øv" and
+  "træn"; board) are not in it yet.
+- **Two colours sit close across the layers:** the board's reasoning (teal) and the screens' "better" (green), ΔE 9; and
+  the screens' orange is now a dark ochre (#8f5c00) to stay apart from red, while texts still call it "the orange
+  number". Look at both on the phone.
+- **The first start after some builds takes a while:** once, and only after a build that changes the grading weights
+  (`GW.fit`: every game is graded again) or the move judgement (`MJ.V`: the routes are analysed again); a new statistics
+  model (`SM.V`) only rebuilds the record. With 243 games on a 4× slow device: both about 11.5 s, grades only 6 s,
+  routes only 8.5 s, the record only 3 s (with the page's own start). Worth a look only if the history grows a lot.
 
-### Package 4: Learn from your own game
-The options to learn, built on one report and one judge.
-1. **Rework the route analysis.** These are the hardest places to give learning value consistently; too often they
-   show numbers or long explanations rather than something you can act on next game. Go through them screen by screen
-   (the sheet and the moments); for each, decide what you can learn from it, and cut or fold what doesn't help, in the
-   spirit of the after-game board (show, don't tell; one thing at a time).
-   - **The shortest explanation, not the one on the cell itself.** Example (Suguru 6×6, 30 Nov, move 11, c4 = 5): the
-     analysis showed a what-if with techniques on c4 = 2 with 13 assumed numbers, where following only the 3s takes
-     four steps: suppose b5 = 3; column a's 3 is then in a2 or a3, which both touch b2 and b3; so the orange region's 3
-     is c3, the green region's 3 is f3, and the top-right region has no place for its 3. So b5 = 2, and c4 (2 or 5,
-     touching b5) is 5. Today a move's explanation only takes a what-if that gives the cell's number on its own; a
-     short what-if elsewhere followed by singles should win when it is cheaper. Explanations only; grades unchanged.
-   - **The single-number what-if follows its number fully.** Today it only places the number where a region has one
-     place left, so it cannot take the step above (a region's places for the number all touch a cell outside, which
-     loses it), though that is still following one number. With it, the app explains b5 = 2 by the 3s. This changes
-     grades (more boards solved by the cheaper what-if): measure it as for the nook (test puzzles and your games),
-     raise `fit`, and give Java's tutor the same.
-2. **Show, don't tell: what is left.**
-   - **Reach:** shading from a number to the cells it rules out. Today the ruled-out cells are only tinted.
-   - **Step numbers in the corners** where the order matters: `draw.js` can draw them (badges), but no explanation
-     uses them yet.
-   - **The guide** still names cells in its examples.
-   - **Texts without a board** still use cell names: the route analysis's lists, "Well done" after the game, and the
-     lesson heads in the route analysis, where the board is folded away.
-   - **Long what-ifs in steps.** Today a what-if is one picture: the orange cell, one arrow path through every number
-     the assumption places (in solving order, not by cause), and the red clash. Techniques used inside the assumption
-     (a pair along the way) are not drawn. Long ones become a tangle, and the arrows can mislead (an arrow from e4 to
-     e5 only means e5 came next). Instead, step through it with the hint's Next button:
-     1. **Assume:** only the orange cell ("Suppose this cell is 9").
-     2. **A few stages,** each showing only what is new:
-        - **singles:** at most about three new numbers, with the numbers that force them ringed (as in the hint's
-          answer step); no arrows;
-        - **a technique inside the assumption:** drawn as its normal hint (blue pair, yellow cells losing options), with
-          the assumed orange numbers around it;
-        - the numbers from earlier stages stay as orange digits without their markings. Stepping gives the order, so
-          no numbering.
-     3. **The clash:** the red cell with no options left, or the region with no room.
-     4. **Back to the real board:** the orange cell loses the number.
-     - **When:** only for what-ifs with more than about 4 numbers or a technique inside; short ones stay one picture.
-     - **Both ways:** the same for each branch, one colour per branch.
-     - **Scope:** explanations only (`stepShow` and the step-through in `tutor.js`, texts in both languages); grades,
-       Java and stored data are untouched. The branch's steps are already recorded in order, including the techniques
-       inside.
-3. **Hints after the game, at any step.**
-   - **What:** after a game (solved, given up or timed out), step through your own solution move by move. At any move,
-     get the hint you would have got there if you had asked: "at move 17 the hint would have shown this pair".
-   - **Why:** at a tricky spot you may have used a what-if where a pair was there. To get better at spotting pairs you
-     want to see that hint, even if you were too stubborn to ask for it during the game.
-   - **How it could work:**
-     - **Follow your route:** your moves in your order, the board as it was before each one, not the tutor's route.
-     - **The hint:** at each move, the hint is the one the game would have given on that board, the cheapest way to the
-       next number. It is shown as in the game: first the nudge, then the steps, then the answer.
-     - **Where your move differs:** beside the hint, what you did, for example "you placed c3 = 4 with a what-if; the
-       hint was a pair that gives b2".
-     - **The tricky moves are marked** so you can jump between them: where the hint used a technique, where you were
-       slow, where you used a harder technique than the hint, and wrong numbers.
-   - **Where:** from the solved page and the route analysis (also for campaign, timed trial and training boards), and
-     from the statistics for older games that still have their moves.
-   - **Builds on:** the route analysis already replays your moves and knows, for each one, the easiest technique
-     available. The moments after the game already show some of these boards, but only a few chosen ones.
-4. **How steady you are, per technique.** Two players with the same Skill can differ in steadiness: one lands near
-   their normal every time, the other swings between fast and stuck (as two golfers with the same handicap, one of
-   whom sprays the ball, are trained differently). The spread says what to practise.
-   - **Steady or hit-or-miss, in words:** "You find pairs steadily; XY-Wing is hit-or-miss." From the spread of your
-     own finds of each technique and the long struggles the model already counts against spotting it.
-   - **Only from your own finds.** Until a technique has enough of them, the model takes the hard steps' spread from
-     everyone's (`spreadHard`), so a number shown then would be the average player's under your name. Set the threshold
-     from how fast a technique's own spread settles in `sim.js` (where the two are known), and say nothing before it.
-   - **Getting steadier over time:** a narrowing spread is a technique becoming automatic, often before you get faster.
-     Shown with the technique, at most one such line at a time.
-   - **Where:** Statistics, with the technique (Skill's tab and "Practise next"), not as a number of its own.
+Package 4 (learn from your own game: the shortest explanation, the single-number what-if that follows its number,
+long what-ifs in steps, reach and step numbers on the board, texts without cell names where there is no board, going
+through your game with the hint at each move, and steadiness per technique) is done; see the changelog. Left from it:
+- **The guide still names cells** in its examples (97 frames, about 290 cell names, in both languages). It is a
+  rewrite of the texts, not a switch, so it stays with "The guides and the help for pencil and chains" below.
+- **The route analysis, the rest of the screen:** "Time per technique" is still a table of times (folded), and the
+  lapses still say how long you searched and how many easy numbers were ready. With Go through your game in place,
+  decide on the phone whether they still earn their place, or should become boards to go to.
+- **Go through your game shows the disagreement above:** a move can be called "one of the easiest here: what-if with
+  singles" while the hint beside it is a what-if with techniques elsewhere (cheaper by price). It is the package 2
+  left-over on "easy"; fixing that fixes this.
+- **Check it on the phone:** the long what-ifs in stages (a 26-step one is 14 pictures), the reach's soft band (faint
+  by design; too faint?), and the strip of moves on a long game (80 moves is 4 px a move).
 
 ## Tuning
 Built, but the numbers are guesses or rest on little data.
 
 ### The modes' aims and steps
 - The distances and steps (newgame.js `MODE`) are a first setting: Relax starts 1 under your Skill (limits −2 to 0;
-  +0.1 after a smooth game, −0.2 after a stall, −0.3 after help), Challenge 0.5 over (0 to +1.5; +0.2 after a solve
+  +0.1 after a smooth game, −0.2 after a stall, −0.3 after help; see "Relax: judged by the whole game"), Challenge 0.5 over (0 to +1.5; +0.2 after a solve
   without help at your normal pace or faster, −0.3 after help), Learn at the technique's band +0.3 (0 to +0.9). Check
   from the games in each mode that it settles where the mode feels right, and that one bad game does not undo a week.
 
-### Practice: the normal time per step and the rating's numbers
-- **The normal time for each board step** (drill.js `PAR`, the technique table's `par`): today one time per drill or
-  game for every step, from 77 boards at the lowest levels (Triples none, Quick call one board, Cascade six), scaled
+### Practice: the normal time per rung and the rating's numbers
+- **The normal time for each rung** (drill.js `PAR`, the technique table's `par`): today one time per drill or
+  game for every rung, from 77 boards at the lowest levels (Triples none, Quick call one board, Cascade six), scaled
   only by board size ((cells/36)^0.45) and Sudoku's `parScale` 1.8, so a later position on the ladder (more empty cells)
-  is judged against the same time. Set it per step from the practice log and each drill's log, about 30 boards a step.
+  is judged against the same time. Set it per rung from the practice log and each drill's log, about 30 boards a rung.
   Check: over time your results match what the rating predicted, without drift.
-- The rating's numbers (drill.js `PRAC_`): 200 points a step, the start (the middle, ± 350), the floor for the
+- The rating's numbers (drill.js `PRAC_`): 200 points a rung, the start (the middle, ± 350), the floor for the
   uncertainty (60), 20 a day after a break, the board's own uncertainty (100), the switch from "half the time" to "three
   times in four" (uncertainty 120), the result falling to 0 at 3 times the normal, and away at 6 times and a minute.
-  Simulated: the first board at your step moves it about 0.9 step; after 20 boards a botched one moves it 0.14.
+  Simulated: the first board at your rung moves it about 0.9 rung; after 20 boards a botched one moves it 0.14.
 
 ### The mixed pair and mixed triple: price and drill par
 - The mixed pair's recognition in the grade (2.6, between the pair 2.2 and the triple 3.0) and its drill's par (7.5 s
@@ -191,6 +115,13 @@ puzzles with the old reference). Likely the smaller `hardMid` (0.23 against 0.29
 interrupted finds, and set the limit or the estimate from that. The exports' own conditions improved with the refit
 (C5 Performance − Skill per grade −0.01, Focus −3 %).
 
+### Steadiness per technique
+- The bars (`SM.STEADY`: 20 finds, steady up to 0.78, hit-or-miss from 1.65) come from the simulated players, which
+  keep an ordinary player from being called either more than one time in ten. On your 243 games nothing is said: pairs
+  1.39, single-number chain 1.31, triples 0.97 are all in between. Check on more games, and on other players' exports,
+  that the words come often enough to be of use; the simulated finds' shape is the exports', the players' spreads
+  (0.6 steady, 1.7 erratic) are guesses.
+
 ### Statistics from later exports
 - **Tuning** (the README's "To be set from data"), especially from exports made after hints became events in the moves.
 - **7×7 reads 0.3 grade below Skill** on your exports, but 22 of its 32 games are one evening (14 Nov) read against a
@@ -202,6 +133,34 @@ interrupted finds, and set the limit or the estimate from that. The exports' own
   what-ifs against long chains.
 
 ## Open items and ideas for the future
+
+### The guides and the help for pencil and chains: rewrite them
+- **The guides are hard to read** (the technique guide, and the help for the pencil and the chain tool). They should
+  read as a player's explanation, short and in order, with the drawing doing most of the work.
+- **The guide still names cells by coordinates** ("e4 gives d2"). Following coordinates on a small drawing is work; the
+  text should point at what the drawing shows (the marked cells, the colours) instead.
+- **The chain tool's help is badly written,** and the chain tool and the chain hints are too hard to understand. What
+  the two colours mean, what a link says, and how a chain ends in a number should be clear from the help alone.
+- **The arrows say the wrong thing.** An arrow reads as "this follows from this", while most links in a chain hint mean
+  "these two exclude each other" (both cannot be the number) or "one of these two is it". The drawing should show
+  what each link means, so a chain can be read off the board without the text.
+
+### Relax: judged by the whole game, not by its slowest move
+- **Relax moves down after any game with a stall** (one move at least 2.5 times your normal for it and 30 s), and up only
+  0.1 after a game without one. There is nearly always a stall in a relaxed game, so Relax keeps getting easier even
+  when the game went well: five games at Performance 5.9 to 7.3 (well above the puzzles' 4.7 to 5.3) took it from
+  Skill − 1.5 to − 1.6. Flow is the right aim, but one slow move does not make a game that did not flow.
+- It should be judged by the game as a whole, its place in your normal: up after a solve without help at your normal
+  pace or faster, down after help or a game that was clearly slow overall, the same in between. A stall (and a low
+  Focus) is information on the solved page, not a step.
+
+### The modes: the next game's target
+- **After a game in Relax, Challenge or Learn, the solved page says only "the next one is a little harder"** (or easier,
+  or as hard), not what the next game will be. It should say the next game's target: the grade it will look for (and in
+  Learn the technique), so you can see when the mode has risen or dropped too far.
+- **There is no way back to a mode's start.** Each mode's distance from your Skill (Learn: per technique) is kept
+  between games and sessions, so leaving the mode and coming back does not reset it. It should be possible to reset a
+  mode to its start when it has drifted, for instance by choosing it again (the user's idea: jump out and in).
 
 ### Analyse the export and screenshots for improvements
 - Go through the latest export (games, moves, practice log, training log) and the screenshots for things that can be
@@ -249,6 +208,29 @@ Ideas from how others grade, none decided; run them on the exports.
 - **Teaching order apart from price:** one order serves the campaign, New game and the solver. If the order you learn
   in should differ from the order of cost, the table needs a second order.
 
+### Practice: the hard techniques, not speed on the easy ones
+- **The decision (2 Dec.):** practice trains locating and using the advanced techniques. The easy moves are best
+  trained in easy puzzles: a puzzle has many of them, but few hard moves, and spotting *when* a hard technique is needed
+  is the hard part. The five practice games (Cascade, What changed?, Sweep, Count them, Quick call) and the drills for
+  singles and neighbour elimination train speed on easy moves: frustrating, less fun than playing, and they move
+  neither part of Skill (what you can solve, and how fast you find the hard techniques).
+- **What goes:** the five games, and the singles and neighbour-elimination drills, from Practice. While your basics are
+  not fluent, the recommendation points to easier puzzles (Relax, or a lower grade) instead of a drill.
+- **What it should become:**
+  - **See the pattern, one technique at a time:** the drills for the hard techniques stay, aimed at seeing the
+    pattern (practising its shape is what makes the right one stand out in a game), like a chess trainer's themed sets.
+  - **Spot when and which:** then the same positions mixed, without saying which technique is next, so the
+    recognition is trained too.
+  - **Locate, then use:** credit for finding where it is (the pattern's cells) and for using it (what it removes or
+    places), as two things.
+  - **From your own games:** the positions where you got stuck (overlaps package 4).
+  - **Close to playing:** a real puzzle that you play on from just before the hard step, rather than a stripped
+    exercise.
+  - **No pencil marks filled in.** Today the lower rungs of the hard techniques' drills show every pencil mark (the
+    board ladder's `pencil` levels), so the drill shows what the game makes you work out. Boards come as in a game: if
+    you need pencil marks, you add them yourself (so practice needs a pencil), or you practise an easier rung.
+- The practice rating (the rung on the board ladder, uncertainty and all) can stay; the boards change.
+
 ### Drills
 #### The nook (Suguru)
 - **Why:** the nook is a step on the easiest route in 88 of the 252 test puzzles (35 %): 141 numbers, about one in
@@ -261,7 +243,7 @@ Ideas from how others grade, none decided; run them on the exports.
   - **Use it:** a board from a game where the nook gives the next number. Place it (one find, as the other drills).
 - **Where:** its own entry in Practice under neighbour elimination's unit, its finds counting for that unit in the
   statistics. Its boards from the drill generator (`drillApps` with only method 17; the shape form needs regions only).
-- **What is normal per board** (see Tuning, "Practice: the normal time per step"): start from neighbour elimination's (2.5 s to look, 5 s per find),
+- **What is normal per board** (see Tuning, "Practice: the normal time per rung"): start from neighbour elimination's (2.5 s to look, 5 s per find),
   then set it from the logged boards.
 - **Price:** its drill times also settle the nook's price in the grade (0.6 today, as neighbour elimination: your game
   times could not tell 0.6 from 2.2).
@@ -298,8 +280,8 @@ Ideas from how others grade, none decided; run them on the exports.
 - **Keep from the earlier games:**
   - Use the technique, don't name it.
   - Make it short enough to be fun. A chain can take long to find.
-  - Rate them as the other drills (a step on the board ladder, each board against the normal time for its step), which
-    needs a normal time per step before there are logged boards.
+  - Rate them as the other drills (a rung on the board ladder, each board against the normal time for its rung), which
+    needs a normal time per rung before there are logged boards.
   - Check every answer against a checker that is separate from the game's code.
 
 ### Campaign: not built yet

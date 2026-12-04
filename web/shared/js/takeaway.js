@@ -20,20 +20,16 @@ function takeaway(g) {
     .filter((m) => judged(m) && m.quick && m.dt >= 1000)
     .sort((a, b) => TT.order(moveLevel(b), moveLevel(a)) || a.dt - b.dt)[0];
   const pct = r.n ? Math.round((100 * r.easy) / r.n) : 0;
+  // without a board beside it: no cell names (3 Dec. 2026), unless you asked for them
   if (fast)
-    good = tr("Move {k}: you found {cell} = {v} with {tech} in {time}. That usually takes you {usual}.", {
-      k: fast.i + 1,
-      cell: nm(fast.c),
-      v: fast.v,
-      tech: TT.lower(moveLevel(fast)),
-      time: fmtS(fast.dt / 1000),
-      usual: fmtS(fast.nrm),
-    });
+    good = settings.coords
+      ? tr("Move {k}: you found {cell} = {v} with {tech} in {time}. That usually takes you {usual}.", { k: fast.i + 1, cell: nm(fast.c), v: fast.v, tech: TT.lower(moveLevel(fast)), time: fmtS(fast.dt / 1000), usual: fmtS(fast.nrm) })
+      : tr("Move {k}: {tech} in {time}. That usually takes you {usual}.", { k: fast.i + 1, tech: TT.lower(moveLevel(fast)), time: fmtS(fast.dt / 1000), usual: fmtS(fast.nrm) });
   // the same expected time as the bar above it (statui.js): faster than most of your normal
   else if (g.solved && expectedAfter(g) && expectedAfter(g).place >= 0.75) good = placeText(expectedAfter(g).place);
-  else if (!primary.length && pct >= 90) (good = tr("No errors, and {pct}% of your moves were the easiest available.", { pct })), (noErrSaid = true);
+  else if (!primary.length && pct >= 90) (good = tr("No errors, and {a} of your {n} moves were the easiest available.", { a: r.easy, n: r.n })), (noErrSaid = true);
   else if (r.ahead) good = r.ahead === 1 ? tr("You thought ahead once and got it right.") : tr("You thought ahead {n} times and got it right.", { n: r.ahead });
-  else if (pct >= 75) good = tr("{pct}% of your moves were the easiest available.", { pct });
+  else if (pct >= 75) good = tr("{a} of your {n} moves were the easiest available.", { a: r.easy, n: r.n });
   else good = tr("You finished it: {n} numbers in {time}.", { n: list.filter((m) => m.cls !== "wrong").length, time: fmt(g.ms) });
   if (!primary.length && !noErrSaid && list.length >= 8) good += " " + tr("And no errors.");
 
@@ -46,7 +42,7 @@ function takeaway(g) {
     const e = L.e,
       tech = TT.lower(e.L);
     // the lesson's number has the colour it has on the board that is shown first (your own number in a long search: orange)
-    const tag = cvTag(nm, e.c, e.v, L.mode === "easy" ? "var(--warn)" : "var(--indigo)");
+    const tag = cvTag(nm, e.c, e.v, L.mode === "easy" ? "var(--warn)" : "var(--you)");
     const head = settings.coords
       ? L.parts.some((x) => x.type !== "self")
         ? tr("{cell} = {v} ({tech}) was waiting during {parts}.", { cell: nm(e.c), v: e.v, tech, parts: lessonParts(L) })
@@ -119,7 +115,7 @@ function lapseInfo(g, i) {
     const h = P2.tu.easiest(known);
     const nm = (c) => "abcdefghij"[c % P2.d.cols] + (Math.floor(c / P2.d.cols) + 1);
     const t = h && h.hardestLevel === TT.SINGLES ? spotTip(g, { c: h.cell, v: h.v, L: TT.SINGLES }, i) : null;
-    const ex = settings.coords ? tr("For example {cell} = {v}:", { cell: nm(h.cell), v: h.v }) : tr("For example {num}:", { num: cvTag(nm, h.cell, h.v, "var(--indigo)") });
+    const ex = settings.coords ? tr("For example {cell} = {v}:", { cell: nm(h.cell), v: h.v }) : tr("For example {num}:", { num: cvTag(nm, h.cell, h.v, "var(--you)") });
     return t ? { tip: ex + " " + t, cell: h.cell } : { tip: GAME.stuckTip };
   } catch (e) {
     return { tip: GAME.stuckTip };
@@ -139,14 +135,8 @@ function afterGameHtml(g) {
   const t = takeaway(g);
   if (!t) return "";
   const good = `<p class="mgood"><b>${tr("Well done")}</b> ${t.good}</p>`;
-  if (!t.moments.length) {
-    const fb = g.code ? finalBoardHtml(g) : null;
-    return (
-      `<div class="moment clean"><div class="mhead"><b>${tr("A clean game")}</b></div>` +
-      (fb ? `<div class="finalboard">${fb.svg}</div>` : "") +
-      `<p class="mtext">${tr("Nothing worth a second look this time.")}</p>${good}</div>`
-    );
-  }
+  // nothing worth a second look: a line, without a heading or the board again ("See board" has it)
+  if (!t.moments.length) return `<div class="moment clean"><p class="mtext">${tr("Nothing worth a second look this time.")}</p>${good}</div>`;
   const n = t.moments.length;
   return (
     `<div class="moments">` +

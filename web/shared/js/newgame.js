@@ -24,8 +24,10 @@ function sizeIcon(s) {
 // Each mode keeps a distance from your Skill (Learn: within the technique's band), in your own data ("play"), so the modes
 // rise with your Skill. Without a Skill (Sudoku until it has its own reference, 4×4, the first games): your usual grade on
 // the board size, the median of your latest 20 solves without hints.
-const MODES = ["manual", "relax", "challenge", "learn"];
-const modeName = (m) => ({ manual: tr("Manual"), relax: tr("Relax"), challenge: tr("Challenge"), learn: tr("Learn") })[m];
+// The ways to start a game. The timed trial is one of them (2 Dec. 2026; before, it had its own row on the home screen):
+// its board size and grade are its own, and its record has a screen of its own (trial.js).
+const MODES = ["manual", "relax", "challenge", "learn", "trial"];
+const modeName = (m) => ({ manual: tr("Manual"), relax: tr("Relax"), challenge: tr("Challenge"), learn: tr("Learn"), trial: tr("Timed trial") })[m];
 const sizeKey = (s) => s.c + "x" + s.r;
 // The highest grade a 4×4 can have: a Suguru 4×4 with regions of at most 4 cells goes no higher than 4, and a Sudoku 4×4
 // needs only singles (GAME.microTop)
@@ -46,7 +48,7 @@ function skillNow(s) {
   if (s.r * s.c < SM.MIN_CELLS || microNow() || !smFitted()) return null;
   try {
     const R = statRec();
-    return R && R.n >= 5 ? smSkill(R).grade : null;
+    return R && R.n >= 5 ? smSkillNow(R).grade : null;
   } catch (e) {
     return null;
   }
@@ -130,43 +132,75 @@ function startMode(mode = ui.mode) {
     (p) => {
       loadPuzzle(p, null, { mode, modeT: pl.t, modeL: pl.must || undefined });
       go("game");
-      setMsg(tr("{mode}: {band} {g}.", { mode: modeName(mode), band: BAND[pBand(p)], g: levelValue(p) }) + (pl.must && techOf(p) !== pl.must ? " " + tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: TT.lower(pl.must), got: TT.lower(techOf(p)) }) : ""), pl.must && techOf(p) !== pl.must ? "bad" : "");
+      // the header says the band and the grade; a line only when the technique did not turn up
+      if (pl.must && techOf(p) !== pl.must) setMsg(tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: TT.lower(pl.must), got: TT.lower(techOf(p)) }), "warn");
     },
   );
 }
 // After a game in a mode, once its route analysis is done (analysis.js startRoute): the mode's distance for the next one,
 // by the mode's own sign of too easy and too hard. Without moves (an old game, a revealed board): giving up only.
-function modeAfterGame(g) {
+// What a game in a mode came to by the mode's own aim (2 Dec. 2026): the line its solved page leads with, and the step
+// its distance moves. Relax: flow (the clock is no aim there); Challenge: Performance against Skill, at your normal pace
+// or faster; Learn: the technique's moments in the game. null outside the modes, or without the route analysis.
+function modeOutcome(g) {
   const A = MODE[g.mode];
-  if (!A) return;
-  const all = store.get("play", {}),
-    kept = Object.assign({}, all[g.mode]),
-    list = g.moves || [],
-    helped = !g.solved || g.hints > 0 || g.revealed;
-  const clamp = (x) => Math.round(Math.min(A.hi, Math.max(A.lo, x)) * 100) / 100;
+  if (!A || !g.moves) return null;
+  const list = g.moves,
+    helped = !g.solved || g.hints > 0 || g.revealed,
+    next = (st) => (st > 0 ? tr("The next one is a little harder.") : st < 0 ? tr("The next one is a little easier.") : tr("The next one is as hard."));
   if (g.mode === "relax") {
-    const stalls = list.filter((m) => judged(m) && m.stuck).length,
-      d = kept.d != null ? kept.d : A.d;
-    kept.d = clamp(helped ? d - A.out : stalls ? d - A.down : d + A.up);
-  } else if (g.mode === "challenge") {
+    const stuck = list.map((m, i) => [m, i]).filter(([m]) => judged(m) && m.stuck),
+      step = helped ? -A.out : stuck.length ? -A.down : A.up;
+    const longest = stuck.reduce((a, x) => (!a || x[0].dt > a[0].dt ? x : a), null);
+    const lead = helped
+      ? tr("With help this time.")
+      : stuck.length
+        ? stuck.length === 1
+          ? tr("You got stuck once, at move {k} ({t}).", { k: longest[1] + 1, t: fmt(longest[0].dt) })
+          : tr("You got stuck {n} times, longest at move {k} ({t}).", { n: stuck.length, k: longest[1] + 1, t: fmt(longest[0].dt) })
+        : tr("It went smoothly: you never got stuck.");
+    return { step, lead: lead + " " + next(step) };
+  }
+  if (g.mode === "challenge") {
     const ex = expectedAfter(g),
-      d = kept.d != null ? kept.d : A.d;
-    kept.d = clamp(helped ? d - A.down : ex && ex.place != null && ex.place >= 0.5 ? d + A.up : d);
-  } else if (g.mode === "learn" && g.modeL) {
+      s = g.seal || {},
+      step = helped ? -A.down : ex && ex.place != null && ex.place >= 0.5 ? A.up : 0;
+    const vs = s.perf != null && s.skill != null ? tr("Performance {p} against your Skill {s}.", { p: dec(s.perf), s: dec(s.skill) }) + " " : "",
+      hard = g.tech != null ? tr("The hardest step: {tech}.", { tech: TT.lower(g.tech) }) + " " : "";
+    const why = helped ? tr("With help this time.") : step > 0 ? tr("At your normal pace or faster.") : tr("Slower than your normal.");
+    return { step, lead: vs + hard + why + " " + next(step) };
+  }
+  if (g.mode === "learn" && g.modeL) {
     // the technique's moments: the moves the board needed it for
     const L = g.modeL,
       at = list.filter((m) => m.cls !== "wrong" && m.avail === L),
       found = at.filter((m) => judged(m) && !m.stuck && !m.hint && m.cls !== "hint").length,
       hintOn = at.some((m) => m.cls === "hint" || m.hint),
       hintElse = list.some((m) => (m.cls === "hint" || m.hint) && m.avail !== L),
-      d = kept[L] != null ? kept[L] : A.d;
-    kept[L] = clamp(!g.solved || g.revealed || hintElse ? d - A.down : hintOn ? d : found ? d + A.up : d);
+      step = !g.solved || g.revealed || hintElse ? -A.down : hintOn ? 0 : found ? A.up : 0;
+    const lead = !at.length
+      ? tr("{tech} was not needed this time.", { tech: cap(TT.lower(L)) })
+      : tr("{tech}: you found it {f} of {n} times without help.", { tech: cap(TT.lower(L)), f: found, n: at.length });
+    return { step, key: L, lead: lead + " " + next(step) };
   }
+  return null;
+}
+// The mode's distance moves by the outcome (stored per mode; Learn per technique)
+function modeAfterGame(g) {
+  const A = MODE[g.mode],
+    o = A && modeOutcome(g);
+  if (!o) return;
+  const all = store.get("play", {}),
+    kept = Object.assign({}, all[g.mode]),
+    k = o.key != null ? o.key : "d",
+    d = kept[k] != null ? kept[k] : A.d;
+  kept[k] = Math.round(Math.min(A.hi, Math.max(A.lo, d + o.step)) * 100) / 100;
   store.set("play", Object.assign({}, all, { [g.mode]: kept }));
 }
 // The New game screen: how to play first; in a mode the grade, nuance, type and technique are picked for you
 function renderModes() {
-  $("modes").innerHTML = MODES.map((m) => `<button type="button" data-m="${m}" aria-pressed="${m === ui.mode}">${modeName(m)}</button>`).join("");
+  // the timed trial is "Trial" here, to fit five on a phone
+  $("modes").innerHTML = MODES.map((m) => `<button type="button" data-m="${m}" aria-pressed="${m === ui.mode}">${m === "trial" ? tr("Trial") : modeName(m)}</button>`).join("");
   $("modes")
     .querySelectorAll("button")
     .forEach(
@@ -177,10 +211,22 @@ function renderModes() {
           renderNew();
         }),
     );
-  const manual = ui.mode === "manual";
+  const manual = ui.mode === "manual",
+    trial = ui.mode === "trial";
   $("manualOpts").hidden = !manual;
   $("modeWhy").hidden = manual;
-  if (!manual) $("modeWhy").innerHTML = modeLine(modePlan(ui.mode));
+  // the timed trial has its own size and grade: only its own panel (trial.js)
+  for (const id of ["sizes", "maxsizes", "newNote", "codeForm"]) {
+    const el = $(id);
+    if (!el) continue;
+    el.hidden = trial || (id === "sizes" && SIZES.length < 2);
+    const head = el.previousElementSibling;
+    if (head && head.matches("h3.sec")) head.hidden = el.hidden;
+  }
+  if (trial) {
+    $("modeWhy").innerHTML = trialPanelHtml();
+    bindTrialPanel($("modeWhy"));
+  } else if (!manual) $("modeWhy").innerHTML = modeLine(modePlan(ui.mode));
 }
 
 function renderNew() {
@@ -192,11 +238,7 @@ function renderNew() {
   games.forEach((g) => {
     if (g.solved && g.rows === sz.r && g.cols === sz.c) solvedBy[gBand(g)] = (solvedBy[gBand(g)] || 0) + 1;
   });
-  // with only one size there is nothing to choose: hide the choice and its heading
-  const oneSize = SIZES.length < 2,
-    sizeHead = $("sizes").previousElementSibling;
-  $("sizes").hidden = oneSize;
-  if (sizeHead && sizeHead.matches("h3.sec")) sizeHead.hidden = oneSize;
+  // with only one size there is nothing to choose (renderModes hides the choice and its heading)
   $("sizes").innerHTML = SIZES.map(
     (s, i) =>
       `<button class="size" type="button" data-i="${i}" aria-pressed="${i === ui.sizeIdx}">${sizeIcon(s)}<b>${s.c}×${s.r}</b></button>`,
@@ -234,7 +276,7 @@ function renderNew() {
         }),
     );
   $("musts").innerHTML =
-    `<div class="group"><button class="lvl" type="button" data-l="0" aria-pressed="${!ui.must}"><span class="n">∗</span><span class="t">${tr("All techniques")}</span>` +
+    `<div class="group"><button class="lvl" type="button" data-l="0" aria-pressed="${!ui.must}"><span class="t">${tr("All techniques")}</span>` +
     `<span class="d">${tr("Only the difficulty decides.")}</span><span class="c"></span><span class="r" aria-hidden="true"></span></button></div>` +
     `<details ${ui.must ? "open" : ""}><summary>${tr("Practise a specific technique")}</summary>` +
     LEVEL_GROUPS.map(
@@ -243,7 +285,7 @@ function renderNew() {
         g.levels
           .map(
             (l) =>
-              `<button class="lvl" type="button" data-l="${l}" aria-pressed="${l === ui.must}"><span class="n">${TT.num(l)}</span><span class="t">${TT.name(l)}</span>` +
+              `<button class="lvl" type="button" data-l="${l}" aria-pressed="${l === ui.must}"><span class="t">${TT.name(l)}</span>` +
               `<span class="d">${TT.info(l)}</span><span class="c"></span><span class="r" aria-hidden="true"></span></button>`,
           )
           .join("") +
@@ -343,14 +385,16 @@ function renderNew() {
         }),
     );
   $("startBtn").textContent =
-    ui.mode === "manual" && TT.beyond(ui.must) && ui.startAt
+    ui.mode === "trial"
+      ? tr("Start") + " · " + trialName(trialState().fl) + " · " + trialSizeText()
+      : ui.mode === "manual" && TT.beyond(ui.must) && ui.startAt
       ? tr("Start training") + " · " + s.c + "×" + s.r
       : tr("Start") + " · " + (ui.mode === "manual" ? BAND[Math.min(ui.level, Math.floor(microTop(s)))] : modeName(ui.mode)) + " · " + s.c + "×" + s.r;
 }
-$("startBtn").onclick = () => replaceGame(() => (ui.mode === "manual" ? generateFromUi() : startMode()));
+$("startBtn").onclick = () => (ui.mode === "trial" ? trialStart() : replaceGame(() => (ui.mode === "manual" ? generateFromUi() : startMode())));
 // "New puzzle" after a game and in the menu: the same settings, or the same mode
 const newSameLabel = () => (ui.mode === "manual" ? BAND[ui.level] : modeName(ui.mode));
-const newSame = () => (ui.mode === "manual" ? generateFromUi() : startMode());
+const newSame = () => (ui.mode === "manual" ? generateFromUi() : ui.mode === "trial" ? trialStart() : startMode());
 
 // ---------- Generation in the background
 // The work happens in js/worker.js. If it cannot be started, the same runs in the page (slower to watch, same result).

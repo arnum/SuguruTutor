@@ -359,21 +359,22 @@ function drillShow() {
   c.placed = h ? { cell: h.cell, v: h.v } : null;
   drillFinish(true);
 }
+// Give up a board (2 Dec. 2026; before, "Skip board", which did not count): it counts as not found, like a hint, and
+// the next board comes at once
 function drillSkip() {
   const c = D && D.cur;
   if (!c || !c.phase || c.phase === "done") return;
-  plog(c, "skip");
-  plogSave(c, null, "skip");
-  D.res.push({ verdict: "skip" });
-  if (D.res.length >= roundLen(D.L)) {
-    D.over = true;
-    pracRoundEnd();
-  }
-  D.over ? renderDrill() : drillNext();
+  plog(c, "giveup");
+  c.placed = null;
+  c.gaveUp = true;
+  drillFinish(true, true); // nothing to show: the next board comes at once
+  if (D.res.length < roundLen(D.L)) return drillNext();
+  D.over = true;
+  renderDrill();
 }
 // Each board against the normal time for its step (par, see The rating above): the result from 0 to 1, then the rating
 // moves against the board's place on the ladder. A board you were away for does not count.
-function drillFinish(miss) {
+function drillFinish(miss, quiet) {
   const c = D.cur;
   c.phase = "done";
   c.pop = true;
@@ -397,10 +398,10 @@ function drillFinish(miss) {
     .concat([{ d: dayKey(now), lv: Math.round(c.lv * 100) / 100, s: Math.round(sec * 10) / 10, w: c.wrong, r: verdict, p: Math.round(par * 10) / 10, x: Math.round(res * 100) / 100, dr: s.r - before }])
     .slice(-400);
   drillPut(D.L, s);
-  D.res.push({ verdict, sec, exp: par, wrong: c.wrong, lv: c.lv, res, dr: s.r - before, board: c });
+  D.res.push({ verdict, sec, exp: par, wrong: c.wrong, lv: c.lv, res, dr: s.r - before, board: c, gave: !!c.gaveUp });
   plogSave(c, { sec, exp: par }, verdict);
   if (D.res.length >= roundLen(D.L)) pracRoundEnd();
-  renderDrill();
+  if (!quiet) renderDrill();
 }
 // A round's end: the rating after it, for the chart (each round, not each day's last)
 function pracRoundEnd() {
@@ -443,9 +444,9 @@ function drillBoardSvg(c) {
       });
     }
     if (c.placed) {
-      hv.target = hv.target.concat([c.placed.cell]);
+      // the number: circled in your colour (yellow is only for cells that lose options)
       delete hv.cand[c.placed.cell];
-      marks = { c: c.placed.cell, v: c.placed.v, col: "var(--indigo)" };
+      marks = { c: c.placed.cell, v: c.placed.v, col: "var(--you)" };
     }
   }
   return miniBoard(c.P2, c.known, hv, marks, {}, { color, label: tr("The practice board") });
@@ -513,7 +514,7 @@ function renderDrill() {
       ? `<div class="actions"><button class="primary big" type="button" id="dNext">${D.res.length >= roundLen(D.L) ? tr("See how it went") : tr("Next board")}</button></div>`
       : pg.noHelp
         ? ""
-        : `<div class="dhelp"><button type="button" class="link" id="dShow">${isGame(D.L) && PG[D.L].showLabel ? PG[D.L].showLabel() : tr("Show me")}</button><button type="button" class="link" id="dSkip">${tr("Skip board")}</button></div>`);
+        : `<div class="dhelp"><button type="button" class="link" id="dShow">${tr("Hint")}</button><button type="button" class="link" id="dSkip">${tr("Give up")}</button></div>`);
   c.pop = false;
   const st = body.querySelector("#dqStart");
   if (st) st.onclick = () => PG[D.L].start(c);
@@ -549,11 +550,11 @@ function drillChart(s) {
     labels += `<text x="0" y="${y(l)}" font-size="11" fill="var(--mute)" dominant-baseline="middle">${l}</text>`;
   }
   return (
-    `<svg class="dchart" viewBox="0 0 316 132" role="img" aria-label="${esc(tr("Your step in {tech} after each round", { tech: isGame(D.L) ? drillName(D.L) : TT.lower(D.L) }))}">` +
+    `<svg class="dchart" viewBox="0 0 316 132" role="img" aria-label="${esc(tr("Your rung in {tech} after each round", { tech: isGame(D.L) ? drillName(D.L) : TT.lower(D.L) }))}">` +
     `<path d="${grid}" stroke="var(--grid)" stroke-width="1" fill="none"/>` +
-    `<polygon points="${band.join(" ")}" fill="var(--indigo)" opacity="0.12"/>` +
-    `<polyline points="${pts.map((p, i) => x(i) + "," + y(ladOf(p.r))).join(" ")}" stroke="var(--indigo)" stroke-width="2.5" fill="none" stroke-linejoin="round"/>` +
-    `<path d="${pts.map((p, i) => `M ${x(i)} ${y(ladOf(p.r))} h 0.01`).join(" ")}" stroke="var(--indigo)" stroke-width="6" stroke-linecap="round" fill="none"/>` +
+    `<polygon points="${band.join(" ")}" fill="var(--you)" opacity="0.12"/>` +
+    `<polyline points="${pts.map((p, i) => x(i) + "," + y(ladOf(p.r))).join(" ")}" stroke="var(--you)" stroke-width="2.5" fill="none" stroke-linejoin="round"/>` +
+    `<path d="${pts.map((p, i) => `M ${x(i)} ${y(ladOf(p.r))} h 0.01`).join(" ")}" stroke="var(--you)" stroke-width="6" stroke-linecap="round" fill="none"/>` +
     labels +
     `<text x="${x0}" y="128" font-size="11" fill="var(--mute)">${tr("{n} rounds ago", { n: pts.length - 1 })}</text>` +
     `<text x="316" y="128" font-size="11" fill="var(--mute)" text-anchor="end">${tr("now")}</text></svg>`
@@ -602,7 +603,7 @@ function drillListHtml(cur) {
     return (
       `<button type="button" class="drow${L === cur ? " cur" : ""}" data-drill="${L}"><span class="dname">${esc(drillName(L))}</span>` +
       drillBars(started ? ladOf(s.r) : 0) +
-      `<span class="dlv">${started ? tr("step {n}", { n: ladTxt(s.r) }) : tr("new")}</span></button>`
+      `<span class="dlv">${started ? tr("rung {n}", { n: ladTxt(s.r) }) : tr("new")}</span></button>`
     );
   }).join("");
 }
@@ -615,7 +616,9 @@ function boardsLine() {
   if (!rs.length || (isGame(D.L) && PG[D.L].score)) return note;
   const why = (r) =>
     r.verdict === "miss"
-      ? tr("shown")
+      ? r.gave
+        ? tr("given up")
+        : tr("shown")
       : r.verdict === "away"
         ? tr("not counted: you were away")
         : (r.wrong ? (r.wrong === 1 ? tr("found after a wrong tap") : tr("found after {n} wrong taps", { n: r.wrong })) : tr("found")) +
@@ -653,13 +656,13 @@ function drillSummaryHtml() {
     (game && PG[D.L].scoreHtml && D.res[0] && D.res[0].board
       ? `<div class="dscore">${PG[D.L].scoreHtml(D.res[0].board)}</div>` +
         (PG[D.L].misses(D.res[0].board).length
-          ? `<button type="button" class="link dagain" id="dMisses">${tr("See what you got wrong ({n})", { n: PG[D.L].misses(D.res[0].board).length })}</button>`
+          ? `<button type="button" class="link" id="dMisses">${tr("See what you got wrong ({n})", { n: PG[D.L].misses(D.res[0].board).length })}</button>`
           : "")
       : `<div class="dscore"><div><b>${tr("{k} of {n}", { k: done, n })}</b><span>${tr("this round")}</span></div>` +
         `<div class="dmarks" role="img" aria-label="${esc(tr("{k} of {n} boards found", { k: done, n }))}">${marks}</div></div>` +
-        (missAt >= 0 ? `<button type="button" class="link dagain" id="dAgain">${tr("See board {k} again", { k: missAt + 1 })}</button>` : "")) +
+        (missAt >= 0 ? `<button type="button" class="link" id="dAgain">${tr("See board {k} again", { k: missAt + 1 })}</button>` : "")) +
     boardsLine() +
-    `<div class="panelcard dlevel"><div class="dlhead"><b>${tr("{tech}: step {n}", { tech: drillName(D.L), n: now })}</b><span>${change}</span></div>` +
+    `<div class="panelcard dlevel"><div class="dlhead"><b>${tr("{tech}: rung {n}", { tech: drillName(D.L), n: now })}</b><span>${change}</span></div>` +
     drillChart(s) +
     `<p>${faster ? esc(faster) + " " : ""}${esc(tr("Next round: {what}.", { what: game ? gameLevelText(D.L, pracNext(s)) : drillLevelText(D.L, pracNext(s)) }))}</p></div>` +
     (game
@@ -670,11 +673,7 @@ function drillSummaryHtml() {
   );
 }
 function bindDrillSummary(root) {
-  root.querySelector("#dBack").onclick = () => {
-    const inGame = P && !solved && meta;
-    D = null;
-    go(inGame ? "game" : "home", { back: true });
-  };
+  root.querySelector("#dBack").onclick = drillLeave;
   root.querySelector("#dAnother").onclick = () => startDrill(D.L);
   root.querySelectorAll("[data-drill]").forEach((b) => (b.onclick = () => startDrill(drillKey(b.dataset.drill))));
   const ms = root.querySelector("#dMisses");
@@ -716,44 +715,25 @@ function drillSuggest() {
 }
 // Start practising a technique: its drill, or training boards for the chains and what-ifs
 const practise = (L) => (DRILL_TECHS.includes(L) || isGame(L) ? startDrill(L) : trainStart(L, "practice"));
-// The practice sheet (from home): the suggested drill first, then all of them. sg: drillSuggest()
-function drillChooser(sg) {
-  openSheet(
-    `<h2>${tr("Practice")}</h2>` +
-      (sg && sg.L
-        ? `<button class="primary big" type="button" id="dcSuggest">${esc(drillName(sg.L))}</button>` +
-          `<p class="sub">${sg.why === "basics" ? tr("The easy numbers are where you have most to gain") : sg.why === "skill" ? tr("Where your Skill has most to gain") : sg.why === "campaign" ? tr("The campaign's next step") : tr("5 boards, a few minutes")}</p>`
-        : "") +
-      `<h3 class="dhead">${tr("Techniques")}</h3><p class="sub">${tr("Five boards where one technique is the next step.")}</p>` +
-      `<div class="dlist">${drillListHtml(null)}</div>` +
-      `<h3 class="dhead">${tr("Chains and what-ifs")}</h3><p class="sub">${tr("A whole board that starts where the technique is next. Not part of the statistics.")}</p>` +
-      `<div class="dlist">${trainListHtml()}</div>` +
-      `<h3 class="dhead">${tr("Games")}</h3><div class="dlist">${gameListHtml(null, true)}</div>` +
-      `<div class="actions"><button class="secondary" type="button" id="dcClose">${tr("Cancel")}</button></div>`,
-    (b) => {
-      b.querySelectorAll("[data-drill]").forEach(
-        (x) =>
-          (x.onclick = () => {
-            closeSheet();
-            startDrill(drillKey(x.dataset.drill));
-          }),
-      );
-      b.querySelectorAll("[data-train]").forEach(
-        (x) =>
-          (x.onclick = () => {
-            closeSheet();
-            trainStart(+x.dataset.train, "practice");
-          }),
-      );
-      b.querySelector("#dcClose").onclick = closeSheet;
-      const s = b.querySelector("#dcSuggest");
-      if (s)
-        s.onclick = () => {
-          closeSheet();
-          practise(sg.L);
-        };
-    },
-  );
+// The practice screen (from home, 2 Dec. 2026; before, a sheet): the suggestion first, then every drill, the training
+// boards and the games
+function renderPractice() {
+  const sg = drillSuggest();
+  $("practiceBody").innerHTML =
+    (sg && sg.L
+      ? `<button class="primary big" type="button" id="dcSuggest">${esc(drillName(sg.L))}</button>` +
+        `<p class="sub">${sg.why === "basics" ? tr("The easy numbers are where you have most to gain") : sg.why === "skill" ? tr("Where your Skill has most to gain") : sg.why === "campaign" ? tr("The campaign's next step") : tr("5 boards, a few minutes")}</p>`
+      : "") +
+    `<h3 class="dhead">${tr("Techniques")}</h3><p class="sub">${tr("Five boards where one technique is the next step.")}</p>` +
+    `<div class="dlist">${drillListHtml(null)}</div>` +
+    `<h3 class="dhead">${tr("Chains and what-ifs")}</h3><p class="sub">${tr("A whole board that starts where the technique is next. Not part of the statistics.")}</p>` +
+    `<div class="dlist">${trainListHtml()}</div>` +
+    `<h3 class="dhead">${tr("Games")}</h3><div class="dlist">${gameListHtml(null, true)}</div>`;
+  const b = $("practiceBody");
+  b.querySelectorAll("[data-drill]").forEach((x) => (x.onclick = () => startDrill(drillKey(x.dataset.drill))));
+  b.querySelectorAll("[data-train]").forEach((x) => (x.onclick = () => trainStart(+x.dataset.train, "practice")));
+  const s = b.querySelector("#dcSuggest");
+  if (s) s.onclick = () => practise(sg.L);
 }
 // For the statistics (Technique tab): the level per drill, once you have practised
 function drillPanel() {
@@ -761,7 +741,7 @@ function drillPanel() {
   if (!DRILL_TECHS.some(played) && !PRACTICE_GAMES.some(played)) return "";
   return (
     `<div class="panelcard"><h3>${tr("Practice")}</h3>` +
-    tldr(esc(tr("Your step on each board ladder.")), esc(tr("Your step on each drill's board ladder: 1 is the easiest boards, 6 the hardest. Each board is judged against the normal time for it: found in that time or faster counts fully, slower less, shown not at all. Your step moves a lot at first and little once it has settled. Tap one to practise it."))) +
+    tldr(esc(tr("Your rung on each board ladder.")), esc(tr("Your rung on each drill's board ladder: 1 is the easiest boards, 6 the hardest. Each board is judged against the normal time for it: found in that time or faster counts fully, slower less, shown not at all. Your rung moves a lot at first and little once it has settled. Tap one to practise it."))) +
     `<div class="dlist">${drillListHtml(null)}</div>` +
     (PRACTICE_GAMES.some(played) ? `<h3 class="dhead">${tr("Games")}</h3><div class="dlist">${gameListHtml(null)}</div>` : "") +
     `</div>`
@@ -770,11 +750,13 @@ function drillPanel() {
 function bindDrillPanel(root) {
   root.querySelectorAll(".dlist [data-drill]").forEach((b) => (b.onclick = () => startDrill(drillKey(b.dataset.drill))));
 }
-$("drillBack").onclick = () => {
+// Leaving a round: back to your puzzle, the practice screen or home, wherever it started
+function drillLeave() {
   const inGame = P && !solved && meta;
   D = null;
-  go(backTo === "game" && inGame ? "game" : "home", { back: true });
-};
+  go(backTo === "game" && inGame ? "game" : backTo === "practice" ? "practice" : "home", { back: true });
+}
+$("drillBack").onclick = drillLeave;
 // Number keys on a keyboard, like the game: the pad's numbers (Cascade, Count them), Escape lets go of the cell
 document.addEventListener("keydown", (e) => {
   if (view !== "drill" || !D || !D.cur || !D.cur.phase || D.cur.phase === "done" || !$("sheet").hidden || !isGame(D.L)) return;

@@ -7,8 +7,9 @@
 // screens round them (grades to one decimal, Focus to a whole %).
 
 const SM = {
-  V: "2026-12-02", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
+  V: "2026-12-02b", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
   N_NORMAL: 15, // your normal: the median of your last N readings on a board size
+  FOCUS_MIN: 3, // Focus waits for this many readings of your own: before that there is no usual to compare with
   SESSION_GAP: 1800, // seconds without play that end a session; the normal is held still during a session
   W_WRONG: 5, // seconds added to Focus's reading per wrong number on a basic
   WIN: 40, // needs (spotting) kept per technique
@@ -29,6 +30,11 @@ const SM = {
   MISS_STRUGGLE: 2, // a miss drawn without records of its own: the time before the hint ÷ the typical find, until you
   // have 5 misses of your own (then your own median ratio)
   MIN_CELLS: 25, // Skill and Performance need at least a 5×5 board (a 4×4 has too few moves); Focus shows on any
+  // steadiness per technique (3 Dec. 2026): words only once a technique has n finds of your own; steady at a spread of the
+  // finds (log time, the middle half's width as a standard deviation) up to lo, hit-or-miss from hi (an ordinary player's
+  // is about 1.2); getting steadier when the newer half is steady and the older one was at least mid, both at least n.
+  // tools/stats/sim.js sets them: an ordinary player is called steady or hit-or-miss at most 1 in 10 times each way
+  STEADY: { n: 20, lo: 0.78, hi: 1.65, mid: 1.1, struggle: 1 / 3 },
   Z90: 1.645,
   DRAWS: 301, // draws for the expected time (its median)
   SAMPLES: 200, // draws for Skill's band
@@ -208,9 +214,18 @@ function smNormalPool(R, size, grade, k = RD.focus) {
     .slice(-SM.N_NORMAL)
     .map(at);
   if (!all.length) {
-    if (own.length) return own;
+    // nothing before this session (a first session): the readings so far. Focus is "100 = your usual", so it waits for
+    // a few of your own (2 Dec. 2026: before, the first game got one from the reference player); the time does not
+    const sofar = Object.values(R.read)
+      .flat()
+      .filter((x) => x[k] != null)
+      .sort((a, b) => a[0] - b[0])
+      .slice(-SM.N_NORMAL)
+      .map(at);
+    if (sofar.length >= SM.FOCUS_MIN) return sofar;
+    if (k === RD.focus) return null;
     const st = STAT_REF.readStart || {};
-    return [(k === RD.time ? st.time : st.focus) + gg * ((grade || 4) - 4)];
+    return [st.time + gg * ((grade || 4) - 4)];
   }
   const off = own.length ? ((smMedian(own) - smMedian(all)) * own.length) / 5 : 0;
   return all.map((v) => v + off);
@@ -225,8 +240,9 @@ const smRobustSd = (a) => {
 // well your normal is known (its readings' spread over their number).
 function smFocus(R, f) {
   if (f.reading == null) return null;
-  const pool = smNormalPool(R, f.size, f.grade),
-    norm = smMedian(pool);
+  const pool = smNormalPool(R, f.size, f.grade);
+  if (!pool) return null; // no usual yet
+  const norm = smMedian(pool);
   const sp = (R.read[f.size] || []).filter((x) => x[0] < R.sessStart && x[4] != null).slice(-SM.N_NORMAL).map((x) => x[4]);
   const sig = sp.length >= 5 ? smMedian(sp) : smSpread(),
     cv = Math.sqrt(Math.exp(sig * sig) - 1),
@@ -311,6 +327,34 @@ function smRepertoire(m) {
   return 1 + area;
 }
 
+// ---------- Steadiness per technique (3 Dec. 2026): two players with the same speed can differ in how much their finds
+// vary; the spread says what to practise (a hit-or-miss technique: the pattern, until you see it every time).
+// The spread of finds (÷ reference): the middle half's width in log time, as a standard deviation
+function smSpreadOf(a) {
+  const l = a.map(Math.log).sort((x, y) => x - y),
+    q = (p) => {
+      const i = (l.length - 1) * p,
+        lo = Math.floor(i),
+        hi = Math.ceil(i);
+      return l[lo] + (l[hi] - l[lo]) * (i - lo);
+    };
+  return (q(0.75) - q(0.25)) / 1.349;
+}
+// { word: "steady" | "erratic" | null, narrowing } for a technique, or null before it has SM.STEADY.n finds of your own
+// (until then the model takes the spread from everyone's, so a word would be the ordinary player's under your name).
+// Long struggles before finding it (needs not found) count against it as in spotting.
+function smSteady(R, L) {
+  const T = R.tech[L],
+    S = SM.STEADY;
+  if (!T || T.att.length < S.n) return null;
+  const s = smSpreadOf(T.att),
+    miss = T.need.length >= S.n ? T.need.filter((x) => !x[0]).length / T.need.length : 0;
+  const word = s >= S.hi || miss >= S.struggle ? "erratic" : s <= S.lo ? "steady" : null;
+  const h = Math.floor(T.att.length / 2),
+    narrowing = h >= S.n && smSpreadOf(T.att.slice(h)) <= S.lo && smSpreadOf(T.att.slice(0, h)) >= S.mid ? smSpreadOf(T.att.slice(0, h)) - smSpreadOf(T.att.slice(h)) : 0;
+  return { word, spread: s, narrowing };
+}
+
 // ---------- Skill: speed
 // Per hard technique, the log of its typical time ÷ reference: the middle-half mean of its finds (smMid), pulled
 // towards your speed on all hard techniques together, which is pulled towards the fitted typical player (speed 0) while
@@ -355,8 +399,9 @@ function smSpeedShift(mu, w) {
 }
 
 // Skill: {grade, lo, hi (90 %), repertoire, speed, mastery}. The band: SAMPLES draws of every technique's spotting,
-// completion and speed from their own uncertainty (seeded, so the same record gives the same band).
-function smSkill(R) {
+// completion and speed from their own uncertainty (seeded, so the same record gives the same band). The band is most of
+// the cost (95 % of a rebuild), so only the current Skill has one (smSkillNow, 2 Dec. 2026); the seals keep the value.
+function smSkill(R, band = true) {
   const sp = smSpotting(R),
     fl = smFluent(R),
     parts = smSpeedParts(R);
@@ -371,6 +416,7 @@ function smSkill(R) {
   const rep = smRepertoire(mastery),
     w = smWeights(rep),
     speed = smSpeedShift(parts.mu, w);
+  if (!band) return { grade: rep + speed, lo: null, hi: null, repertoire: rep, speed, mastery, spotting: sp, speedParts: parts };
   // the band
   let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -424,6 +470,14 @@ function smSkill(R) {
     spotting: sp,
     speedParts: parts,
   };
+}
+
+// The current Skill with its band, worked out once per state of the record (its games and its last game's end)
+let SK_NOW = { R: null, key: null, sk: null };
+function smSkillNow(R) {
+  const key = R.n + ":" + R.lastEnd;
+  if (SK_NOW.R !== R || SK_NOW.key !== key) SK_NOW = { R, key, sk: smSkill(R) };
+  return SK_NOW.sk;
 }
 
 // ---------- Performance
@@ -504,7 +558,7 @@ function statAddGame(R, g) {
     // sess: the session's start (seconds), so the statistics can mark sessions
     seal = { v: SM.V, focus: fo ? fo.focus : null, focusLo: fo ? fo.lo : null, focusHi: fo ? fo.hi : null, nBasic: f.nBasic, sess: R.sessStart };
     if (smFitted() && cells >= SM.MIN_CELLS) {
-      const sk = smSkill(R),
+      const sk = smSkill(R, false), // the value only: the band is for the current Skill (smSkillNow)
         ex = smExpected(R, f, sk.spotting),
         parts = sk.speedParts;
       // a step got past with help costs the time spent plus your median find time for it (Performance only)
@@ -516,8 +570,6 @@ function statAddGame(R, g) {
         perfLo: pg(ex.lo),
         perfHi: pg(ex.hi),
         skill: sk.grade,
-        skillLo: sk.lo,
-        skillHi: sk.hi,
         rep: sk.repertoire,
         speed: sk.speed,
         expected: ex.median,

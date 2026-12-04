@@ -15,7 +15,10 @@
 //     fill       {cell: colour}: the state (selection, the selected cell's neighbours, the same number)
 //     pattern, target, bad   cells (arrays or sets): the teaching highlights (the pattern, the cells it changes, a contradiction)
 //     cand, strike           {cell: mask}: the options in a cell, the struck ones in red
-//     hypo       {cell: number}: an assumption (dashed, orange); hypoStart: the cell it starts from (a solid ring)
+//     hypo       {cell: number}: an assumption and what follows from it (teal, in a dashed ring); hypoStart: the cell it
+//                starts from (a solid ring); hypoNew: when given, only these get the dashed ring (the rest are plain teal
+//                numbers: earlier stages of a long what-if), and an assumed number that does the work (work) is ringed solid;
+//                hypoCol: its colour (both ways: one colour per way), teal by default
 //     head       {cell: number}: numbers placed in your head first (dashed)
 //     marks      [{c, v, col}]: circled numbers (the answer, the numbers to choose from)
 //     work       cells whose numbers do the work (rule the options out): a green ring around the number
@@ -24,6 +27,7 @@
 //     outline    cells (or [{cells, col}]) whose outer border is drawn in colour: the region or house it is about
 //     links      [{from, to, col}]: arrows between cells (a chain, what follows from an assumption), in order
 //     badges     {cell: n}: small step numbers in the corner, when the order matters
+//     reach      [{from, to}]: a shading from a number to a cell it rules out (under the numbers)
 //     focus      cells that play a part: the rest is dimmed
 //     corner     {cell: colour}: a small corner (whose number it was)
 //     dashed     a cell whose number gets a dashed circle (the hint's cell on the game board)
@@ -34,6 +38,7 @@
 //     ufrom      {c, d}: the first end of a link being drawn
 //     noteDigit  the number the chain tool works on: the other pencil marks are drawn faintly
 //     ring       {c, warn}: the selected cell's frame (warn: about to be overwritten)
+//     answer     a cell: the answer of a hint, a ring in your colour
 //     flash      the numbers flash in (solved)
 //     labels     the column letters and row numbers along the edges (default on)
 //     aria       the game board: every cell a grid cell with its own label (otherwise one label for the picture)
@@ -103,19 +108,28 @@ function boardParts(b, v = {}) {
       `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${f}" data-i="${i}" class="cellbg"` +
       (v.aria ? ` role="gridcell" aria-label="${esc(tr("Row {r}, column {c}", { r: Math.floor(i / cols) + 1, c: (i % cols) + 1 }) + ", " + (val || tr("empty")))}"` : "") +
       `/>`;
-    if (val && work.has(i)) texts += ringAt(x, y, 42, "var(--work)", 5);
+    if (val && work.has(i)) texts += ringAt(x, y, 42, "var(--why)", 5);
     if (val && given)
       texts += `<text x="${x + 50}" y="${y + 52}" text-anchor="middle" dominant-baseline="central" font-family="${FONT_GIVEN}" font-weight="800" font-size="64" fill="${color[i] || "var(--ink)"}">${val}</text>`;
     else if (val) {
-      texts += num(x + 50, y + 52, 56, 500, color[i] || "var(--indigo)", val, v.flash ? ` class="solved-flash"` : "");
+      texts += num(x + 50, y + 52, 56, 500, color[i] || "var(--you)", val, v.flash ? ` class="solved-flash"` : "");
       if (crossed.has(i)) texts += `<line x1="${x + 22}" y1="${y + 80}" x2="${x + 78}" y2="${y + 20}" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"/>`;
-      if (i === v.dashed) texts += ringAt(x, y, 40, "var(--indigo)", 3, "6 6");
-    } else if (head[i] !== undefined) texts += ringAt(x, y, 36, "var(--warn)", 3, "5 6") + num(x + 50, y + 53, 48, 700, "var(--warn)", head[i]);
+      if (i === v.dashed) texts += ringAt(x, y, 40, "var(--you)", 3, "6 6");
+    } else if (head[i] !== undefined) texts += ringAt(x, y, 36, "var(--why)", 3, "5 6") + num(x + 50, y + 53, 48, 700, "var(--why)", head[i]);
     else if (marks.has(i)) {
       const m = marks.get(i);
       texts += ringAt(x, y, 40, m.col, 6) + num(x + 50, y + 52, 56, 800, m.col, m.v);
-    } else if (hypo[i] !== undefined)
-      texts += (i === v.hypoStart ? ringAt(x, y, 39, "var(--hypo)", 6) : ringAt(x, y, 38, "var(--hypo)", 3, "5 6")) + num(x + 50, y + 53, 52, 700, "var(--hypo)", hypo[i]);
+    } else if (hypo[i] !== undefined) {
+      const hc = v.hypoCol || "var(--why)";
+      texts +=
+        (i === v.hypoStart
+          ? ringAt(x, y, 39, hc, 6)
+          : work.has(i)
+            ? ringAt(x, y, 39, "var(--why)", 6)
+            : !v.hypoNew || v.hypoNew.includes(i)
+              ? ringAt(x, y, 38, hc, 3, "5 6")
+              : "") + num(x + 50, y + 53, 52, 700, hc, hypo[i]);
+    }
     else if (cand[i] !== undefined) {
       for (let d = 1; d <= 9; d++) {
         if (!(cand[i] & (1 << d)) || !pos[d]) continue;
@@ -124,7 +138,7 @@ function boardParts(b, v = {}) {
           mine = (opts[i] || 0) & (1 << d),
           faint = v.digit && d !== v.digit && !st;
         if (mine) texts += `<circle cx="${x + px}" cy="${y + py}" r="15" fill="var(--optbg)"/>`;
-        texts += num(x + px, y + py, st ? 26 : mine ? 25 : 23, st || mine ? 700 : 500, st ? "var(--bad)" : mine ? "var(--indigo)" : "var(--ink)", d, faint ? ` opacity="0.3"` : "");
+        texts += num(x + px, y + py, st ? 26 : mine ? 25 : 23, st || mine ? 700 : 500, st ? "var(--bad)" : mine ? "var(--you)" : "var(--ink)", d, faint ? ` opacity="0.3"` : "");
         if (st) texts += `<line x1="${x + px - 13}" y1="${y + py + 11}" x2="${x + px + 13}" y2="${y + py - 11}" stroke="var(--bad)" stroke-width="3.5" stroke-linecap="round"/>`;
       }
     } else if (b.reveal && b.reveal[i]) texts += num(x + 50, y + 52, 44, 400, "var(--mute)", b.reveal[i], ` opacity="0.7"`);
@@ -214,7 +228,7 @@ function boardParts(b, v = {}) {
       tl = Math.hypot(tx, ty) || 1,
       hx = tx / tl,
       hy = ty / tl,
-      col = l.col || "var(--link)";
+      col = l.col || "var(--why)";
     lines +=
       `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" pointer-events="none"/>` +
       `<path d="M${(ex + hx * 12).toFixed(1)} ${(ey + hy * 12).toFixed(1)}L${(ex - hx * 10 - hy * 10).toFixed(1)} ${(ey - hy * 10 + hx * 10).toFixed(1)}L${(ex - hx * 10 + hy * 10).toFixed(1)} ${(ey - hy * 10 - hx * 10).toFixed(1)}Z" fill="${col}" pointer-events="none"/>`;
@@ -248,12 +262,23 @@ function boardParts(b, v = {}) {
     const [fx, fy] = uPt(v.ufrom.c, v.ufrom.d);
     lines += `<circle cx="${fx}" cy="${fy}" r="${v.ufrom.d ? 20 : 40}" fill="none" stroke="var(--ulink)" stroke-width="4" stroke-dasharray="6 6" pointer-events="none"/>`;
   }
+  // the reach of the numbers that do the work: a soft band from each to the cell it rules out, under the numbers
+  let reach = "";
+  for (const r of v.reach || []) {
+    const ax = (r.from % cols) * S + S / 2,
+      ay = Math.floor(r.from / cols) * S + S / 2,
+      bx = (r.to % cols) * S + S / 2,
+      by = Math.floor(r.to / cols) * S + S / 2;
+    reach += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--why)" stroke-width="26" stroke-linecap="round" opacity="0.16" pointer-events="none"/>`;
+  }
+  // the answer of a hint: a ring in your colour (yellow is only for cells that lose options)
+  if (v.answer != null && v.answer >= 0) lines += ringAt((v.answer % cols) * S, Math.floor(v.answer / cols) * S, 44, "var(--you)", 5);
   if (v.ring && v.ring.c >= 0) {
     const x = (v.ring.c % cols) * S,
       y = Math.floor(v.ring.c / cols) * S;
-    lines += `<rect x="${x + 7}" y="${y + 7}" width="${S - 14}" height="${S - 14}" rx="8" fill="none" pointer-events="none" stroke="${v.ring.warn ? "var(--warn)" : "var(--indigo)"}" stroke-width="8"${v.ring.warn ? ` stroke-dasharray="14 9"` : ""}/>`;
+    lines += `<rect x="${x + 7}" y="${y + 7}" width="${S - 14}" height="${S - 14}" rx="8" fill="none" pointer-events="none" stroke="${v.ring.warn ? "var(--warn)" : "var(--you)"}" stroke-width="8"${v.ring.warn ? ` stroke-dasharray="14 9"` : ""}/>`;
   }
-  return { viewBox: `-34 -34 ${cols * S + 40} ${rows * S + 40}`, ratio: (cols * S + 40) / (rows * S + 40), inner: `<g>${cells}</g>${texts}${lines}` };
+  return { viewBox: `-34 -34 ${cols * S + 40} ${rows * S + 40}`, ratio: (cols * S + 40) / (rows * S + 40), inner: `<g>${cells}</g>${reach}${texts}${lines}` };
 }
 // A whole board as an <svg> picture (the small boards)
 function boardSvg(b, v = {}) {
@@ -268,12 +293,12 @@ const ROLE_SWATCH = {
   opts: `<i class="lg opt"></i>`,
   target: `<i class="lg cell" style="background:var(--tgt)"></i>`,
   bad: `<i class="lg cell" style="background:var(--badbg)"></i>`,
-  work: `<i class="lg ring" style="border-color:var(--work)"></i>`,
-  hypo: `<i class="lg ring" style="border-color:var(--hypo)"></i>`,
-  head: `<i class="lg ring dash" style="border-color:var(--warn)"></i>`,
+  work: `<i class="lg ring" style="border-color:var(--why)"></i>`,
+  hypo: `<i class="lg ring dash" style="border-color:var(--why)"></i>`,
+  head: `<i class="lg ring dash" style="border-color:var(--why)"></i>`,
   outline: `<i class="lg box" style="border-color:var(--outline)"></i>`,
-  links: `<i class="lg arrow" style="color:var(--link)">→</i>`,
-  answer: `<i class="lg ring" style="border-color:var(--indigo);border-width:3px"></i>`,
+  links: `<i class="lg arrow" style="color:var(--why)">→</i>`,
+  answer: `<i class="lg ring" style="border-color:var(--you);border-width:3px"></i>`,
   strike: `<i class="lg strike">2</i>`,
 };
 function legendHtml(v, names) {
@@ -291,7 +316,7 @@ function legendHtml(v, names) {
   };
   const items = Object.keys(names || {})
     .filter((k) => on[k] || k === "answer")
-    .map((k) => `<span>${ROLE_SWATCH[k] || ""}${esc(names[k])}</span>`);
+    .map((k) => `<span>${k === "hypo" && v.hypoCol ? ROLE_SWATCH.hypo.replace("var(--why)", v.hypoCol) : ROLE_SWATCH[k] || ""}${esc(names[k])}</span>`);
   return items.length ? `<div class="legend">${items.join("")}</div>` : "";
 }
 
@@ -311,12 +336,17 @@ function viewLayers(hv) {
     strike: hv.strike,
     hypo: hv.hypo,
     hypoStart: hv.hypoStart,
+    hypoNew: hv.hypoNew,
+    hypoCol: hv.hypoCol,
     work: hv.work,
     opts: hv.opts,
     digit: hv.digit,
     outline: hv.outline,
     links: hv.links,
     focus: hv.focus,
+    answer: hv.answer,
+    badges: hv.badges,
+    reach: hv.reach,
   };
 }
 

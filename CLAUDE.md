@@ -50,7 +50,8 @@ They decide every change and every new feature.
   go under Tuning.
 - **Generated files:** the weights and the technique table (`python3 tools/grade/gen.py`), the apps' script lists
   (`python3 tools/files.py`, from `web/files.json`), the guides (`tools/guide/`), the statistics reference and profiles
-  (`tools/stats/fit_reference.py`, `tools/grade/profiles.js`). Change the source, then regenerate.
+  (`tools/stats/fit_reference.py`, `tools/grade/profiles.js`), the colours and icons (`python3 tools/look/gen.py`, from
+  `tools/look/look.json`, where each colour, icon and key word has one meaning). Change the source, then regenerate.
 
 ## Releasing (only when the user says so)
 Building is on hold until the user asks for a build; collect changes under `## Next build` meanwhile.
@@ -75,11 +76,11 @@ Building is on hold until the user asks for a build; collect changes under `## N
 - **Your normal** and **the place:** a game's expected time is the median of your normal (the model's draws), with its
   range; a time is told by its place in that range ("faster than 70 % of your normal"), never as a share of it.
 - **The modes:** Manual, Relax, Challenge, Learn, each a distance from your Skill with its own aim (flow, a stretch, a
-  technique); also the daily puzzle, the timed trial (its own statistics, a level on the grade scale) and the campaign
-  (one step per technique).
+  technique), and the timed trial (Trial; its own record, a level on the grade scale); also the daily puzzle and the
+  campaign (one step per technique). Only grades have levels and difficulty words; techniques are named, not numbered.
 - **Practice** (Danish "Træning"): the drills (short rounds where one technique is next) and the practice games
-  (Cascade, What changed?, Sweep, Count them, Quick call), each rated as a **step** on its board ladder (1 to 6, a
-  rating with an uncertainty, like a chess puzzle rating). **Training boards** (Danish "Øvelse"): a whole board that
+  (Cascade, What changed?, Sweep, Count them, Quick call), each rated as a **rung** on its board ladder (1 to 6, a
+  rating with an uncertainty, like a chess puzzle rating). Help is **Hint** and **Give up**, in games and practice. **Training boards** (Danish "Øvelse"): a whole board that
   starts where a chosen technique is the next step.
 - **The route analysis:** your moves replayed against the tutor after the game; **moments** are the boards it shows,
   the **seal** the game's summary mark. Each move is judged once there (route.js `judgeMoves`: away, stuck, quick).

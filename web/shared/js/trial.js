@@ -257,14 +257,47 @@ function trialResult(rec) {
   );
 }
 
-// ---------- The trial screen: its own statistics
-// One short line for the home screen
-function trialStat() {
+// ---------- On New game: the timed trial is a mode there (newgame.js); this is its panel: the flavour, your level and
+// the rules, and the way to its record
+function trialPanelHtml() {
   const t = trialState(),
-    f = t[t.fl];
-  return f.n ? tr("{flavour} · level {i}", { flavour: trialName(t.fl), i: trialLv(trialLevel(f).T) }) : tr("Start");
+    fl = t.fl,
+    f = t[fl],
+    lv = trialLevel(f);
+  return (
+    `<div class="seg" id="trialSeg">${TRIAL_FLAVOURS.map((k) => `<button type="button" data-f="${k}" aria-pressed="${k === fl}">${trialName(k)}</button>`).join("")}</div>` +
+    trialRules(fl) +
+    `<p class="trialnow">${f.n ? tr("Your level: {lv} after {n} boards.", { lv: trialLv(lv.T), n: f.n }) : tr("Your level starts at {lv}.", { lv: trialLv(lv.T) })}` +
+    (f.n ? ` <button type="button" class="link" id="trialRec">${tr("Your boards")}</button>` : "") +
+    `</p>`
+  );
 }
-// The level after each board, with its likely range (one rd either side) as a band
+function bindTrialPanel(root) {
+  root.querySelectorAll("#trialSeg button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const s = trialState();
+        s.fl = b.dataset.f;
+        trialSave(s);
+        renderNew();
+      }),
+  );
+  const r = root.querySelector("#trialRec");
+  if (r) r.onclick = () => go("trial");
+}
+// the rules: a short line, the whole of them a tap away (tldr)
+const trialRules = (fl) =>
+  tldr(
+    esc(tr("In time: harder. Out of time: easier.")),
+    esc(
+      fl === "hard"
+        ? tr("In time: the next board is harder. Out of time or given up: easier. The first wrong number ends the board. No pencil, no hints.")
+        : tr("In time: the next board is harder. Out of time or given up: easier. No pencil, no hints."),
+    ),
+    "about",
+  );
+
+// ---------- The trial's record: a screen of its own, opened from its panel on New game and from its result
 function trialChart(hist) {
   const pts = hist.slice(-40);
   if (pts.length < 2) return "";
@@ -287,9 +320,9 @@ function trialChart(hist) {
     y = (v) => Tp + ((y1 - v) * (H - Tp - B)) / (y1 - y0);
   const ticks = [Math.min(...mid), Math.max(...mid)].filter((v, i, a) => a.indexOf(v) === i);
   let s = `<svg class="trialchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("Level after each board"))}">`;
-  s += `<polygon points="${up.map((v, i) => x(i) + "," + y(v)).concat(dn.map((v, i) => x(i) + "," + y(v)).reverse()).join(" ")}" fill="var(--indigo)" opacity="0.12"/>`;
+  s += `<polygon points="${up.map((v, i) => x(i) + "," + y(v)).concat(dn.map((v, i) => x(i) + "," + y(v)).reverse()).join(" ")}" fill="var(--you)" opacity="0.12"/>`;
   ticks.forEach((v) => (s += `<text x="${X0 - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${trialLv(v)}</text>`));
-  s += `<polyline points="${mid.map((v, i) => x(i) + "," + y(v)).join(" ")}" fill="none" stroke="var(--indigo)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<polyline points="${mid.map((v, i) => x(i) + "," + y(v)).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round"/>`;
   const outName = { solved: tr("in time"), timeout: tr("time out"), giveup: tr("given up"), wrong: tr("wrong number") };
   // no markers on the line (28 Nov. 2026): each board is a strip of its own to tap for its details, and only the latest
   // board is marked, filled when solved in time and hollow when not
@@ -299,7 +332,7 @@ function trialChart(hist) {
     s += `<rect x="${(x(i) - step / 2).toFixed(1)}" y="${Tp}" width="${step.toFixed(1)}" height="${H - Tp - B}" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
   const k = pts.length - 1;
-  s += `<circle cx="${x(k)}" cy="${y(mid[k])}" r="4.5" fill="${pts[k].out === "solved" ? "var(--indigo)" : "var(--paper)"}" stroke="var(--indigo)" stroke-width="2" pointer-events="none"/>`;
+  s += `<circle cx="${x(k)}" cy="${y(mid[k])}" r="4.5" fill="${pts[k].out === "solved" ? "var(--you)" : "var(--paper)"}" stroke="var(--you)" stroke-width="2" pointer-events="none"/>`;
   return s + "</svg>";
 }
 function renderTrial() {
@@ -317,23 +350,12 @@ function renderTrial() {
         `<td style="text-align:right">${fmt(Math.min(h.ms, h.lim * 1000))} / ${fmt(h.lim * 1000)}</td><td style="text-align:right">${trialLv(h.T1)}</td></tr>`,
     )
     .join("");
-  // the rules: a short line, the whole of them a tap away (tldr)
-  const rules = tldr(
-    esc(tr("In time: harder. Out of time: easier.")),
-    esc(
-      fl === "hard"
-        ? tr("In time: the next board is harder. Out of time or given up: easier. The first wrong number ends the board. No pencil, no hints.")
-        : tr("In time: the next board is harder. Out of time or given up: easier. No pencil, no hints."),
-    ),
-    "about",
-  );
   $("trialBody").innerHTML =
     `<div class="seg" id="trialSeg">${TRIAL_FLAVOURS.map((k) => `<button type="button" data-f="${k}" aria-pressed="${k === fl}">${trialName(k)}</button>`).join("")}</div>` +
-    rules +
+    trialRules(fl) +
     `<div class="kpis"><div class="kpi"><b>${trialLv(lv.T)}</b><span>${tr("Level")}</span></div><div class="kpi"><b>${f.n}</b><span>${tr("Boards")}</span></div></div>` +
     trialChart(f.hist) +
-    (recent ? `<table class="data trialtab"><tr><th>${tr("Date")}</th><th>${tr("Grade")}</th><th>${tr("Result")}</th><th style="text-align:right">${tr("Time")}</th><th style="text-align:right">${tr("Level")}</th></tr>${recent}</table>` : "") +
-    `<div class="actions"><button class="primary big" type="button" id="trialGo">${tr("Start a board")}</button></div>`;
+    (recent ? `<table class="data trialtab"><tr><th>${tr("Date")}</th><th>${tr("Grade")}</th><th>${tr("Result")}</th><th style="text-align:right">${tr("Time")}</th><th style="text-align:right">${tr("Level")}</th></tr>${recent}</table>` : "");
   $("trialBody")
     .querySelectorAll("#trialSeg button")
     .forEach(
@@ -345,5 +367,4 @@ function renderTrial() {
           renderTrial();
         }),
     );
-  $("trialGo").onclick = () => trialStart(fl);
 }

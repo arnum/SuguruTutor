@@ -27,7 +27,6 @@ const PG = {
     name: () => tr("Cascade"),
     blurb: () => tr("Place a run of easy numbers. Each one can open the next."),
     round: 3,
-    showLabel: () => tr("Show one"),
     init(c) {
       c.need = c.spec.n;
       c.placed = [];
@@ -90,10 +89,10 @@ const PG = {
     view(c) {
       const color = {};
       c.known.forEach((v, i) => v && !c.b.givens[i] && (color[i] = "var(--ink)"));
-      c.placed.forEach((i) => (color[i] = "var(--indigo)"));
+      c.placed.forEach((i) => (color[i] = "var(--you)"));
       c.helped.forEach((i) => (color[i] = "var(--warn)"));
       return {
-        hv: { pattern: c.sel != null ? [c.sel] : [], target: c.last != null && c.sel == null ? [c.last] : [], bad: c.flash || [], cand: gameCand(c) },
+        hv: { pattern: c.sel != null ? [c.sel] : [], target: [], bad: c.flash || [], cand: gameCand(c) }, // yellow is only for cells that lose options
         color,
       };
     },
@@ -181,10 +180,10 @@ const PG = {
     view(c) {
       const placed = c.phase !== "intro";
       const marks = placed ? [{ c: c.move.cell, v: c.move.v, col: "var(--warn)" }] : [];
-      (c.phase === "done" ? c.fresh : c.found).forEach((f) => marks.push({ c: f.cell, v: f.v, col: "var(--indigo)" }));
+      (c.phase === "done" ? c.fresh : c.found).forEach((f) => marks.push({ c: f.cell, v: f.v, col: "var(--you)" }));
       const cand = gameCand(c, placed ? c.after : c.known);
       marks.forEach((m) => delete cand[m.c]);
-      return { hv: { pattern: [], target: placed ? [c.move.cell] : [], bad: c.flash || [], cand }, marks };
+      return { hv: { pattern: [], target: [], bad: c.flash || [], cand }, marks }; // the placed number is ringed (marks)
     },
   },
 
@@ -243,7 +242,7 @@ const PG = {
         strike[cell] = t.mask;
         if (cand[cell] === undefined) cand[cell] = t.mask;
       });
-      const marks = c.phase === "done" ? c.app.gives.map((x) => ({ c: x.cell, v: x.v, col: "var(--indigo)" })) : null;
+      const marks = c.phase === "done" ? c.app.gives.map((x) => ({ c: x.cell, v: x.v, col: "var(--you)" })) : null;
       return { hv: { pattern: c.app.cells, target: c.hit.slice(), bad: c.flash || [], cand, strike }, marks };
     },
   },
@@ -307,7 +306,7 @@ const PG = {
       const next = PG.count.next(c),
         cand = gameCand(c, c.afterEasy),
         head = {};
-      const marks = c.easy.map((x) => ({ c: x.cell, v: x.v, col: "var(--indigo)" }));
+      const marks = c.easy.map((x) => ({ c: x.cell, v: x.v, col: "var(--you)" }));
       next.forEach((x) => (head[x.cell] = x.v));
       marks.forEach((m) => delete cand[m.c]);
       next.forEach((x) => delete cand[x.cell]);
@@ -628,7 +627,7 @@ function gameListHtml(cur, blurbs) {
     return (
       `<button type="button" class="drow${k === cur ? " cur" : ""}" data-drill="${k}"><span class="dname">${esc(PG[k].name())}</span>` +
       drillBars(started ? ladOf(s.r) : 0) +
-      `<span class="dlv">${started ? tr("step {n}", { n: ladTxt(s.r) }) : tr("new")}</span>` +
+      `<span class="dlv">${started ? tr("rung {n}", { n: ladTxt(s.r) }) : tr("new")}</span>` +
       (blurbs ? `<small class="dblurb">${esc(PG[k].blurb())}</small>` : "") +
       `</button>`
     );

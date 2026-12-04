@@ -27,15 +27,17 @@ web/
     js/code.js       puzzle codes
     js/gradew.js     the weights for the difficulty and the technique table (generated, see below)
     js/worker.js     background work: generation and analysis
-  sudoku/            the same files for Sudoku, plus css/sudoku.css (colour and stamp)
+  sudoku/            the same files for Sudoku
   files.json         the apps' scripts in layers, and what the worker and the offline copy need (see below)
   shared/
-    css/app.css    the look
+    css/app.css    the look; its colours come from tools/look/look.json (one meaning each), as do
+    js/icons.js    the icons (tools/look/gen.py writes both)
     js/data.js     the data registry: every stored key, its export, merge and reset, and the data version
     js/lang/da.js  Danish texts (both games)
     js/tutor.js    the one solver: hints, the cheapest route and the generator's ladder; both games via boardModel
     js/grade.js    difficulty: effort per step, peak and load
     js/route.js    route analysis of the player's moves
+    js/replay.js   going through a finished game move by move, with the hint the game would have given at each
     js/drillgen.js finding practice positions (runs in the worker); js/drill.js the practice screens;
                    js/games.js the practice games (Cascade, What changed?, Sweep, Count them, Quick call)
     js/campaign.js the campaign: one step per technique, boards without hints, kept out of the statistics

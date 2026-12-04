@@ -107,7 +107,7 @@ section.practice p { margin: 8px 0 0; color: var(--mute); font-size: 13.5px; }
   <header>
     <div class="stamp" aria-hidden="true">数</div>
     <h1>Suguru strategies</h1>
-    <p class="lede">The fifteen techniques the game's difficulty rating uses, from the easiest to the hardest. Tap the drawing or Next to go one step forward.</p>
+    <p class="lede">The techniques the game's difficulty rating uses, from the easiest to the hardest. Tap the drawing or Next to go one step forward.</p>
   </header>
 
   <div class="legend" aria-label="How to read the drawings">
@@ -134,7 +134,7 @@ section.practice p { margin: 8px 0 0; color: var(--mute); font-size: 13.5px; }
       <li>Find cells with two options and numbers with two places in a region, and see whether they can be chained. Start with one number at a time.</li>
       <li>Only when nothing else works: assume a number and follow it. Start with just that one number, then all numbers, and finally try both ways.</li>
     </ol>
-    <p>In the game, a puzzle's difficulty is measured as effort: the heaviest step plus an addition for how many heavy steps there are. The level shown for each technique below is its place from easy to hard, not the difficulty of a puzzle. Examples marked “From a real puzzle” come straight from the generator, and every claim has been checked against the puzzles' solutions.</p>
+    <p>In the game, a puzzle's difficulty is measured as effort: the heaviest step plus an addition for how many heavy steps there are. The techniques below come in order from easy to hard; that order is not a puzzle's difficulty. Examples marked “From a real puzzle” come straight from the generator, and every claim has been checked against the puzzles' solutions.</p>
   </section>
 </main>
 
@@ -248,14 +248,13 @@ function build(saved) {
     pos[ex.id] = saved && saved[ex.id] !== undefined ? Math.min(saved[ex.id], ex.frames.length - 1) : 0;
     const link = document.createElement("a");
     link.href = "#" + ex.id;
-    link.innerHTML = `<b>${num(ex.level)}</b>${ex.name}`;
+    link.textContent = ex.name;
     toc.appendChild(link);
-    const dots = Array.from({ length: ORDER.length }, (_, j) => `<i class="${j < num(ex.level) ? "on" : ""}"></i>`).join("");
     const a = document.createElement("article");
     a.id = ex.id;
     a.innerHTML = `
       ${i ? "<hr>" : ""}
-      <div class="kicker"><span class="dots" aria-hidden="true">${dots}</span>Level ${num(ex.level)} · ${NAMES[ex.level]}${ex.real ? '<span class="real">From a real puzzle</span>' : ""}</div>
+      <div class="kicker">${NAMES[ex.level]}${ex.real ? '<span class="real">From a real puzzle</span>' : ""}</div>
       <h2>${ex.name}</h2>
       <p class="rule">${ex.rule}</p>
       <figure>

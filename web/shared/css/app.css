@@ -1,76 +1,102 @@
-/* Paper and marker: light paper, black ink, indigo for your numbers, a red stamp. One narrow column for the phone. */
+/* Paper and ink: light paper, black ink, indigo for you (your numbers, your choices, your seal). What each colour means
+   is in tools/look/look.json, which writes the colour blocks below (tools/look/gen.py). One narrow column for the phone. */
 :root {
-  --paper: #f3f4ef;
-  --cell: #fbfbf8;
-  --ink: #17191e;
-  --indigo: #2c47a0;
-  --mute: #6a6f79;
-  --grid: #cfd2c9;
-  --sel: #c9d6f8;
-  --given: #e1e3da;
-  --rt0: #f8ece4; --rt1: #e7f1e6; --rt2: #e5edf7; --rt3: #f6f0d9; --rt4: #eee7f4; --rt5: #e2f1f0;
-  --rtg0: #e9d8cc; --rtg1: #d3e2d1; --rtg2: #d0dcec; --rtg3: #e6ddbd; --rtg4: #dcd2e6; --rtg5: #cde2e0;
-  --warn: #b4690e;
-  --pat: #dde4f7;
-  --tgt: #f5e9bd;
-  --hypo: #a8610b;
-  --work: #1f8a5b; /* the numbers that do the work (a ring) */
+  /* look: light (tools/look/gen.py) */
+  --paper: #f3f4ef; /* the page */
+  --cell: #fbfbf8; /* a card, a sheet, an empty cell */
+  --ink: #17191e; /* text, and the given numbers */
+  --mute: #6a6f79; /* secondary text, axes, and what yours is measured against (your normal, the median) */
+  --grid: #cfd2c9; /* lines and empty parts of a bar */
+  --chip: #e7e9e2; /* a chip or a control that is not chosen */
+  --onaccent: #ffffff; /* text on a coloured background */
+  --scrim: rgba(10, 12, 16, 0.42); /* the dimmed page behind a sheet */
+  --knob: #ffffff; /* a switch's knob */
+  --shadow: 0 1px 0 rgba(23, 25, 30, 0.04), 0 6px 20px -12px rgba(23, 25, 30, 0.25); /* the shadow under a card */
+  --stamp: #c8402b; /* the app's own mark, the colour of its icon: the logo, the seal and the stamps (Suguru's red; Sudoku's is your indigo) */
+  --you: #2c47a0; /* you: what you place, choose or can tap (your numbers, the selection, buttons, links, your seal and your values in charts) */
+  --sel: #c9d6f8; /* the selected cell (a tint of you) */
+  --same: #e6ebf8; /* cells with the selected number (a tint of you) */
+  --peer: #eef0ea; /* cells the selected cell sees */
+  --given: #e1e3da; /* a given cell */
+  --bad: #9e1030; /* wrong: an error, a wrong number, a contradiction, given up, little time left (a deep red, apart from the stamp's) */
+  --badbg: #f5d3da; /* a cell that is wrong, or a contradiction (a tint of wrong) */
+  --good: #2e7d4f; /* better than your normal: faster, in the zone, passed */
+  --warn: #8f5c00; /* needs attention: slower than your normal, below the band, a warning */
+  --pat: #dde4f7; /* the pattern ("the blue cells") */
   --optbg: rgba(44, 71, 160, 0.16); /* an option that belongs to the pattern */
-  --outline: #7a4fc9; /* the region or house it is about */
-  --link: #a8610b; /* arrows */
-  --colA: rgba(0, 114, 178, 0.3); /* the chain tool's colour A (a disc) and B (a square): blue and orange, colour-blind safe */
-  --colB: rgba(230, 159, 0, 0.45);
-  --colInk: #17191e;
-  --cellA: #0072b2; /* colour A and B on a cell itself: a frame (chains.js) */
-  --cellB: #d08c00;
-  --ulink: #4b5563; /* the player's links */
-  --badbg: #f6d6ce;
-  --peer: #eef0ea;
-  --same: #e6ebf8;
-  --bad: #c8402b;
-  --stamp: #c8402b;
-  --chip: #e7e9e2;
-  --onaccent: #ffffff;
-  --shadow: 0 1px 0 rgba(23, 25, 30, 0.04), 0 6px 20px -12px rgba(23, 25, 30, 0.25);
+  --tgt: #f5e9bd; /* the cells the step takes options from ("the yellow cells") */
+  --outline: #7a4fc9; /* the region or house it is about (an outline) */
+  --why: #0e7c93; /* the reasoning: the numbers that do the work (a ring), what is assumed, what follows (arrows) */
+  --cellA: #2c8fd0; /* colour A of the chain tool, on a cell (a frame) */
+  --cellB: #b8338f; /* colour B of the chain tool, on a cell (a frame) */
+  --colA: rgba(44, 143, 208, 0.3); /* colour A on an option (a disc) */
+  --colB: rgba(184, 51, 143, 0.28); /* colour B on an option (a square) */
+  --colInk: #17191e; /* a coloured option's number */
+  --ulink: #4b5563; /* your own links */
+  --rt0: #f8ece4; /* region tint 1 (Suguru): tells regions apart, no meaning */
+  --rtg0: #e9d8cc; /* region tint 1, given cell */
+  --rt1: #e7f1e6; /* region tint 2 (Suguru): tells regions apart, no meaning */
+  --rtg1: #d3e2d1; /* region tint 2, given cell */
+  --rt2: #e5edf7; /* region tint 3 (Suguru): tells regions apart, no meaning */
+  --rtg2: #d0dcec; /* region tint 3, given cell */
+  --rt3: #f6f0d9; /* region tint 4 (Suguru): tells regions apart, no meaning */
+  --rtg3: #e6ddbd; /* region tint 4, given cell */
+  --rt4: #eee7f4; /* region tint 5 (Suguru): tells regions apart, no meaning */
+  --rtg4: #dcd2e6; /* region tint 5, given cell */
+  --rt5: #e2f1f0; /* region tint 6 (Suguru): tells regions apart, no meaning */
+  --rtg5: #cde2e0; /* region tint 6, given cell */
+  /* /look */
   --font-display: "Shippori Mincho B1", "Hiragino Mincho ProN", Georgia, serif;
   --font-body: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light;
 }
+/* look: dark (tools/look/gen.py) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #121419;
     --cell: #1a1d23;
     --ink: #e9eaee;
-    --indigo: #93a9f2;
     --mute: #959aa6;
     --grid: #343843;
-    --sel: #33437a;
-    --given: #2a2e37;
-    --rt0: #30251f; --rt1: #1f3024; --rt2: #1f2942; --rt3: #302b1c; --rt4: #2b2137; --rt5: #1b3232;
-    --rtg0: #45372e; --rtg1: #304535; --rtg2: #2f3d5c; --rtg3: #46402a; --rtg4: #3f3350; --rtg5: #2b4949;
-    --warn: #f0a54a;
-    --pat: #26304f;
-    --tgt: #3d3520;
-    --hypo: #f0a54a;
-    --work: #5cc995; /* the numbers that do the work (a ring) */
-    --optbg: rgba(147, 169, 242, 0.28); /* an option that belongs to the pattern */
-    --outline: #b79cf4; /* the region or house it is about */
-    --link: #f0a54a; /* arrows */
-    --colA: rgba(86, 180, 233, 0.42);
-    --colB: rgba(230, 159, 0, 0.5);
-    --colInk: #ffffff;
-    --cellA: #56b4e9;
-    --cellB: #e69f00;
-    --ulink: #b4bac6;
-    --badbg: #4a2620;
-    --peer: #1d2028;
-    --same: #222a40;
-    --bad: #ff7c64;
-    --stamp: #e0563f;
     --chip: #252830;
     --onaccent: #0f1220;
+    --scrim: rgba(10, 12, 16, 0.42);
+    --knob: #e9eaee;
     --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+    --stamp: #e46a2e;
+    --you: #93a9f2;
+    --sel: #33437a;
+    --same: #222a40;
+    --peer: #1d2028;
+    --given: #2a2e37;
+    --bad: #ff3a6c;
+    --badbg: #4a1f2a;
+    --good: #63c98f;
+    --warn: #f0b84a;
+    --pat: #26304f;
+    --optbg: rgba(147, 169, 242, 0.28);
+    --tgt: #3d3520;
+    --outline: #e08ee0;
+    --why: #2fc4a0;
+    --cellA: #2f86d0;
+    --cellB: #d77ac4;
+    --colA: rgba(47, 134, 208, 0.45);
+    --colB: rgba(215, 122, 196, 0.45);
+    --colInk: #ffffff;
+    --ulink: #b4bac6;
+    --rt0: #30251f;
+    --rtg0: #45372e;
+    --rt1: #1f3024;
+    --rtg1: #304535;
+    --rt2: #1f2942;
+    --rtg2: #2f3d5c;
+    --rt3: #302b1c;
+    --rtg3: #46402a;
+    --rt4: #2b2137;
+    --rtg4: #3f3350;
+    --rt5: #1b3232;
+    --rtg5: #2b4949;
     color-scheme: dark;
   }
 }
@@ -78,37 +104,52 @@
   --paper: #121419;
   --cell: #1a1d23;
   --ink: #e9eaee;
-  --indigo: #93a9f2;
   --mute: #959aa6;
   --grid: #343843;
-  --sel: #33437a;
-  --given: #2a2e37;
-  --rt0: #30251f; --rt1: #1f3024; --rt2: #1f2942; --rt3: #302b1c; --rt4: #2b2137; --rt5: #1b3232;
-  --rtg0: #45372e; --rtg1: #304535; --rtg2: #2f3d5c; --rtg3: #46402a; --rtg4: #3f3350; --rtg5: #2b4949;
-  --warn: #f0a54a;
-  --pat: #26304f;
-  --tgt: #3d3520;
-  --hypo: #f0a54a;
-  --work: #5cc995; /* the numbers that do the work (a ring) */
-  --optbg: rgba(147, 169, 242, 0.28); /* an option that belongs to the pattern */
-  --outline: #b79cf4; /* the region or house it is about */
-  --link: #f0a54a; /* arrows */
-  --colA: rgba(86, 180, 233, 0.42);
-  --colB: rgba(230, 159, 0, 0.5);
-  --cellA: #56b4e9;
-  --cellB: #e69f00;
-  --colInk: #ffffff;
-  --ulink: #b4bac6;
-  --badbg: #4a2620;
-  --peer: #1d2028;
-  --same: #222a40;
-  --bad: #ff7c64;
-  --stamp: #e0563f;
   --chip: #252830;
   --onaccent: #0f1220;
+  --scrim: rgba(10, 12, 16, 0.42);
+  --knob: #e9eaee;
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --stamp: #e46a2e;
+  --you: #93a9f2;
+  --sel: #33437a;
+  --same: #222a40;
+  --peer: #1d2028;
+  --given: #2a2e37;
+  --bad: #ff3a6c;
+  --badbg: #4a1f2a;
+  --good: #63c98f;
+  --warn: #f0b84a;
+  --pat: #26304f;
+  --optbg: rgba(147, 169, 242, 0.28);
+  --tgt: #3d3520;
+  --outline: #e08ee0;
+  --why: #2fc4a0;
+  --cellA: #2f86d0;
+  --cellB: #d77ac4;
+  --colA: rgba(47, 134, 208, 0.45);
+  --colB: rgba(215, 122, 196, 0.45);
+  --colInk: #ffffff;
+  --ulink: #b4bac6;
+  --rt0: #30251f;
+  --rtg0: #45372e;
+  --rt1: #1f3024;
+  --rtg1: #304535;
+  --rt2: #1f2942;
+  --rtg2: #2f3d5c;
+  --rt3: #302b1c;
+  --rtg3: #46402a;
+  --rt4: #2b2137;
+  --rtg4: #3f3350;
+  --rt5: #1b3232;
+  --rtg5: #2b4949;
   color-scheme: dark;
 }
+:root[data-game="sudoku"] {
+  --stamp: var(--you);
+}
+/* /look: dark */
 * {
   box-sizing: border-box;
 }
@@ -159,7 +200,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--indigo);
+  outline: 2px solid var(--you);
   outline-offset: 2px;
 }
 [hidden] {
@@ -219,6 +260,10 @@ svg.i {
 }
 
 /* Top bar */
+/* a section jumped to (the pencil and chains guide from the chain bar's "?") lands below the sticky bar, not under it */
+.view section[id] {
+  scroll-margin-top: calc(60px + env(safe-area-inset-top, 0px));
+}
 .bar {
   display: grid;
   grid-template-columns: 44px 1fr 44px;
@@ -319,7 +364,7 @@ svg.i {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--indigo);
+  color: var(--you);
 }
 .card strong {
   display: block;
@@ -353,7 +398,7 @@ svg.i {
 }
 .cal span {
   background: var(--stamp);
-  color: #fff;
+  color: var(--onaccent);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -377,12 +422,29 @@ svg.i {
   color: var(--ink);
 }
 .badge.ok {
-  background: color-mix(in srgb, var(--indigo) 18%, var(--cell));
-  color: var(--indigo);
+  background: color-mix(in srgb, var(--good) 18%, var(--cell));
+  color: var(--good);
+}
+/* The one link style (2 Dec. 2026; before, four): a word to tap in your colour, without underline, with room to tap */
+.link {
+  border: 0;
+  background: none;
+  margin: 0;
+  padding: 6px 0;
+  min-height: 32px;
+  color: var(--you);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.dsum > .link,
+.dhelp .link {
+  align-self: flex-end;
 }
 .primary {
   border: 0;
-  background: var(--indigo);
+  background: var(--you);
   color: var(--onaccent);
   font-weight: 700;
   padding: 12px 16px;
@@ -434,7 +496,7 @@ svg.i {
   text-align: left;
 }
 .tile svg.i {
-  color: var(--indigo);
+  color: var(--you);
 }
 .tile span {
   font-weight: 700;
@@ -495,7 +557,7 @@ svg.i {
   align-self: start;
 }
 .install svg.i {
-  color: var(--indigo);
+  color: var(--you);
 }
 
 /* New game */
@@ -538,11 +600,11 @@ svg.i {
   font-size: 14px;
 }
 .size[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2.5px var(--indigo);
-  background: color-mix(in srgb, var(--indigo) 8%, var(--cell));
+  box-shadow: inset 0 0 0 2.5px var(--you);
+  background: color-mix(in srgb, var(--you) 8%, var(--cell));
 }
 .size[aria-pressed="true"] b {
-  color: var(--indigo);
+  color: var(--you);
 }
 .bands {
   display: grid;
@@ -579,15 +641,15 @@ svg.i {
   color: var(--mute);
 }
 .band[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2.5px var(--indigo);
-  background: color-mix(in srgb, var(--indigo) 8%, var(--cell));
+  box-shadow: inset 0 0 0 2.5px var(--you);
+  background: color-mix(in srgb, var(--you) 8%, var(--cell));
 }
 .band[aria-pressed="true"] b {
-  color: var(--indigo);
+  color: var(--you);
 }
 #musts details summary {
   cursor: pointer;
-  color: var(--indigo);
+  color: var(--you);
   font-weight: 700;
   font-size: 13.5px;
   padding: 10px 4px 2px;
@@ -605,9 +667,10 @@ svg.i {
   color: var(--mute);
   font-weight: 700;
 }
+/* a technique to choose: its name and what it is, without a number (only grades have levels) */
 .lvl {
   display: grid;
-  grid-template-columns: 30px 1fr auto 22px;
+  grid-template-columns: 1fr auto 22px;
   gap: 0 10px;
   align-items: center;
   width: 100%;
@@ -621,48 +684,35 @@ svg.i {
 .group h4 + .lvl {
   border-top: 0;
 }
-.lvl .n {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 22px;
-  color: var(--mute);
-  text-align: center;
-}
 .lvl .t {
   font-weight: 700;
 }
 .lvl .d {
-  grid-column: 2;
+  grid-column: 1;
   font-size: 12.5px;
   color: var(--mute);
   line-height: 1.35;
 }
 .lvl .c {
   grid-row: span 2;
-  grid-column: 3;
+  grid-column: 2;
   font-size: 12px;
   color: var(--mute);
   font-variant-numeric: tabular-nums;
 }
 .lvl .r {
   grid-row: span 2;
-  grid-column: 4;
+  grid-column: 3;
   width: 22px;
   height: 22px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 2px var(--grid);
 }
-.lvl .n {
-  grid-row: span 2;
-}
 .lvl[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--indigo) 8%, var(--cell));
-}
-.lvl[aria-pressed="true"] .n {
-  color: var(--indigo);
+  background: color-mix(in srgb, var(--you) 8%, var(--cell));
 }
 .lvl[aria-pressed="true"] .r {
-  box-shadow: inset 0 0 0 7px var(--indigo);
+  box-shadow: inset 0 0 0 7px var(--you);
 }
 .seg {
   display: grid;
@@ -757,19 +807,6 @@ svg.i {
   font-variant-numeric: tabular-nums;
   min-height: 22px;
 }
-.dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--grid);
-}
-.dots i.on {
-  background: var(--indigo);
-}
 .status .timer {
   margin-left: auto;
   font-weight: 700;
@@ -839,7 +876,7 @@ svg#grid {
   cursor: default;
 }
 .pad button.cur {
-  background: var(--indigo);
+  background: var(--you);
   color: var(--onaccent);
   box-shadow: none;
 }
@@ -848,6 +885,10 @@ svg#grid {
   font-family: var(--font-body);
   font-weight: 500;
   font-size: 22px;
+}
+/* a number marked in the cell keeps the colour of a chosen number */
+.pad.notes button.cur {
+  color: var(--onaccent);
 }
 .tools {
   display: grid;
@@ -877,7 +918,7 @@ svg#grid {
   background: var(--chip);
 }
 .tools button[aria-pressed="true"] {
-  background: var(--indigo);
+  background: var(--you);
   color: var(--onaccent);
 }
 .tools button:disabled {
@@ -905,8 +946,8 @@ svg#grid {
   cursor: pointer;
 }
 .chainbar button[aria-pressed="true"] {
-  border-color: var(--indigo);
-  box-shadow: inset 0 0 0 2px var(--indigo);
+  border-color: var(--you);
+  box-shadow: inset 0 0 0 2px var(--you);
 }
 .chainbar .cclear {
   padding: 0 12px;
@@ -919,7 +960,7 @@ svg#grid {
   width: 38px;
   padding: 0;
   font-size: 16px;
-  color: var(--indigo);
+  color: var(--you);
 }
 /* Pencil and chains, the guide (toolguide.js): each example a board that steps through, with the buttons tapped as chips */
 .tgbody {
@@ -968,8 +1009,8 @@ svg#grid {
   color: var(--ink);
 }
 .tgkeys span.on {
-  border-color: var(--indigo);
-  box-shadow: inset 0 0 0 2px var(--indigo);
+  border-color: var(--you);
+  box-shadow: inset 0 0 0 2px var(--you);
 }
 .tg .mbtext {
   font-size: 14px;
@@ -992,6 +1033,21 @@ svg#grid {
 .cmark.b {
   border-radius: 4px;
   background: var(--colB);
+}
+/* the chosen number in the mark (what the next tap colours), or a frame: the colour goes on the cell itself */
+.cmark {
+  display: inline-grid;
+  place-items: center;
+  font: 700 11px var(--font-body);
+  color: var(--colInk);
+}
+.cmark.cell {
+  background: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2.5px var(--cellA);
+}
+.cmark.b.cell {
+  box-shadow: inset 0 0 0 2.5px var(--cellB);
 }
 .cline {
   width: 18px;
@@ -1026,7 +1082,7 @@ svg#grid {
   text-align: center;
 }
 .msg.good {
-  color: var(--indigo);
+  color: var(--good);
 }
 .msg.bad {
   color: var(--bad);
@@ -1061,7 +1117,7 @@ svg#grid {
   box-shadow:
     inset 0 0 0 1px var(--grid),
     var(--shadow);
-  border-left: 5px solid var(--indigo);
+  border-left: 5px solid var(--you);
   padding: 10px 12px 12px 14px;
   display: flex;
   flex-direction: column;
@@ -1075,7 +1131,7 @@ svg#grid {
 .hint-tag {
   font-weight: 700;
   font-size: 13px;
-  color: var(--indigo);
+  color: var(--you);
 }
 .hint-close {
   margin-left: auto;
@@ -1098,7 +1154,7 @@ svg#grid {
 }
 .hint details summary {
   cursor: pointer;
-  color: var(--indigo);
+  color: var(--you);
   font-weight: 500;
 }
 .hint details ol {
@@ -1126,7 +1182,7 @@ svg#grid {
   min-width: 84px;
 }
 .hint-nav button.go {
-  background: var(--indigo);
+  background: var(--you);
   color: var(--onaccent);
   box-shadow: none;
   font-weight: 700;
@@ -1147,18 +1203,12 @@ svg#grid {
   background: var(--grid);
 }
 .hdots i.on {
-  background: var(--indigo);
+  background: var(--you);
 }
-.hint .link,
-.lessons .link {
-  align-self: flex-start;
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--indigo);
+.hdots .hcount {
   font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: no-preference) {
   .cellbg {
@@ -1187,7 +1237,7 @@ svg#grid {
   position: absolute;
   inset: 0;
   touch-action: none;
-  background: rgba(10, 12, 16, 0.42);
+  background: var(--scrim);
   opacity: 0;
   transition: opacity 0.2s;
 }
@@ -1261,7 +1311,7 @@ svg#grid {
   background: var(--chip);
 }
 .menu button svg.i {
-  color: var(--indigo);
+  color: var(--you);
 }
 .menu button small {
   margin-left: auto;
@@ -1371,8 +1421,8 @@ svg#grid {
   margin: 10px 0 0;
   padding: 6px 12px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--indigo) 14%, var(--cell));
-  color: var(--indigo);
+  background: color-mix(in srgb, var(--good) 14%, var(--cell));
+  color: var(--good);
   font-weight: 700;
   font-size: 13.5px;
 }
@@ -1392,11 +1442,11 @@ svg#grid {
   line-height: 1.4;
 }
 .routeline b {
-  color: var(--indigo);
+  color: var(--you);
 }
 .routeline .more {
   display: block;
-  color: var(--indigo);
+  color: var(--you);
   font-size: 12.5px;
   font-weight: 700;
   margin-top: 2px;
@@ -1457,8 +1507,8 @@ svg#grid {
   color: var(--bad);
 }
 .notable .tag.ahead {
-  background: color-mix(in srgb, var(--indigo) 15%, var(--cell));
-  color: var(--indigo);
+  background: color-mix(in srgb, var(--good) 15%, var(--cell));
+  color: var(--good);
 }
 .caveat {
   font-size: 12px;
@@ -1480,7 +1530,7 @@ svg#grid {
 }
 .fcard.strong {
   box-shadow:
-    inset 4px 0 0 var(--indigo),
+    inset 4px 0 0 var(--good),
     inset 0 0 0 1px var(--grid);
 }
 .fcard .eyebrow {
@@ -1492,7 +1542,7 @@ svg#grid {
   color: var(--warn);
 }
 .fcard.strong .eyebrow {
-  color: var(--indigo);
+  color: var(--good);
 }
 .fcard strong {
   display: block;
@@ -1527,7 +1577,7 @@ svg#grid {
 .insight {
   border-radius: 12px;
   padding: 10px 12px;
-  background: color-mix(in srgb, var(--indigo) 9%, var(--cell));
+  background: color-mix(in srgb, var(--you) 9%, var(--cell));
   font-size: 13.5px;
   line-height: 1.45;
   margin: 0 0 8px;
@@ -1624,7 +1674,7 @@ table.data tr.grp td {
 }
 .lessons details.lsfold > summary {
   cursor: pointer;
-  color: var(--indigo);
+  color: var(--you);
   font-size: 13px;
   list-style: none;
 }
@@ -1640,8 +1690,8 @@ table.data tr.grp td {
 .lessons .lstip {
   margin: 6px 0 0;
   padding: 7px 10px;
-  border-left: 3px solid var(--indigo);
-  background: color-mix(in srgb, var(--indigo) 7%, transparent);
+  border-left: 3px solid var(--you);
+  background: color-mix(in srgb, var(--you) 7%, transparent);
   border-radius: 0 8px 8px 0;
 }
 .lessons .lstip b {
@@ -1650,7 +1700,6 @@ table.data tr.grp td {
 .lessons .link {
   display: block;
   margin-top: 8px;
-  font-size: 13.5px;
 }
 .rdet.more {
   margin: 0 0 10px;
@@ -1715,18 +1764,11 @@ table.data tr.grp td {
 }
 .barrow {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 36px 46px;
+  grid-template-columns: minmax(0, 1fr) 36px 46px;
   gap: 2px 8px;
   align-items: center;
   padding: 5px 0;
   cursor: default;
-}
-.barrow .n {
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--mute);
-  text-align: center;
-  grid-row: span 2;
 }
 .barrow .name {
   font-size: 13px;
@@ -1735,7 +1777,7 @@ table.data tr.grp td {
   text-overflow: ellipsis;
 }
 .barrow .track {
-  grid-column: 2;
+  grid-column: 1;
   height: 8px;
   border-radius: 4px;
   background: var(--chip);
@@ -1744,18 +1786,18 @@ table.data tr.grp td {
 .barrow .fill {
   height: 100%;
   border-radius: 4px;
-  background: var(--indigo);
+  background: var(--you);
   min-width: 0;
 }
 .barrow .cnt {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 1 / span 2;
   text-align: right;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .barrow .best {
-  grid-column: 4;
+  grid-column: 3;
   grid-row: 1 / span 2;
   text-align: right;
   font-size: 12px;
@@ -1817,7 +1859,7 @@ table.data tr.grp td {
   font-weight: 800;
   font-size: 22px;
   text-align: center;
-  color: var(--indigo);
+  color: var(--you);
 }
 .game.lost .v {
   color: var(--mute);
@@ -1859,16 +1901,6 @@ table.data tr.grp td {
   border-radius: 10px;
   max-width: 240px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-}
-.tablelink {
-  border: 0;
-  background: none;
-  color: var(--indigo);
-  font-size: 12.5px;
-  padding: 0;
-  margin-top: 8px;
-  cursor: pointer;
-  text-decoration: underline;
 }
 table.data {
   width: 100%;
@@ -1930,12 +1962,12 @@ table.data th {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--knob);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   transition: transform 0.15s;
 }
 .switch[aria-checked="true"] {
-  background: var(--indigo);
+  background: var(--you);
 }
 .switch[aria-checked="true"]::after {
   transform: translateX(20px);
@@ -1998,7 +2030,7 @@ textarea.io {
   background: var(--grid);
 }
 .decbar i.on {
-  background: var(--indigo);
+  background: var(--you);
 }
 .tech {
   list-style: none;
@@ -2009,16 +2041,10 @@ textarea.io {
 }
 .tech li {
   display: grid;
-  grid-template-columns: 22px 1fr auto;
+  grid-template-columns: 1fr auto;
   gap: 2px 10px;
   padding: 9px 0;
   border-top: 1px solid var(--grid);
-}
-.tech li .lv {
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--mute);
-  grid-row: span 2;
 }
 .tech li .name {
   font-weight: 700;
@@ -2029,7 +2055,7 @@ textarea.io {
   text-align: right;
 }
 .tech li .d {
-  grid-column: 2 / 4;
+  grid-column: 1 / 3;
   font-size: 12.5px;
   color: var(--mute);
   line-height: 1.4;
@@ -2039,14 +2065,11 @@ textarea.io {
   color: var(--mute);
   font-weight: 500;
 }
-.tech li.hardest .lv {
-  color: var(--indigo);
-}
 .tech li.hardest .name::after {
   content: "  " attr(data-hardest);
   font-size: 11px;
   font-weight: 700;
-  color: var(--indigo);
+  color: var(--you);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -2232,7 +2255,7 @@ textarea.io {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--indigo);
+  color: var(--you);
   font-size: 22px;
   cursor: pointer;
 }
@@ -2288,7 +2311,7 @@ textarea.io {
   margin-right: 4px;
 }
 .takeaway .tkgood b {
-  color: var(--indigo);
+  color: var(--good);
 }
 .takeaway .tklearn b {
   color: var(--warn);
@@ -2299,7 +2322,7 @@ textarea.io {
 .tkboard summary {
   cursor: pointer;
   font-size: 13px;
-  color: var(--indigo);
+  color: var(--you);
   font-weight: 600;
 }
 /* A setting with choices below the text (e.g. errors during the game) */
@@ -2464,7 +2487,7 @@ textarea.io.note {
 .stbar i {
   display: block;
   height: 100%;
-  background: var(--indigo);
+  background: var(--you);
 }
 
 /* ---------- iPhone and iPad: the board as large as the screen allows ----------
@@ -2640,7 +2663,7 @@ textarea.io.note {
 }
 .mswitch button[aria-pressed="true"] {
   background: var(--cell);
-  color: var(--indigo);
+  color: var(--you);
   box-shadow: 0 1px 2px rgba(23, 25, 30, 0.12);
 }
 /* one board at a time on a phone: the lesson first, the switch or a tap on the board shows your own move */
@@ -2674,7 +2697,7 @@ textarea.io.note {
   color: var(--mute);
 }
 .mgood b {
-  color: var(--indigo);
+  color: var(--good);
   margin-right: 4px;
 }
 .mpager {
@@ -2690,7 +2713,7 @@ textarea.io.note {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--indigo);
+  color: var(--you);
   font-size: 24px;
   cursor: pointer;
 }
@@ -2702,11 +2725,83 @@ textarea.io.note {
 .mwait {
   margin: 14px 0 0;
 }
+/* steadiness per technique, in words under the techniques (statui.js steadyHtml) */
+.steady {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+/* the replay after the game (replay.js): the moves as a strip, the marked ones coloured; the current one taller */
+.rpbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 14px 0 4px;
+}
+.rpbtn svg.i {
+  width: 20px;
+  height: 20px;
+}
+.rpstrip {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 26px;
+  margin: 12px 0 4px;
+}
+.rpstrip button {
+  flex: 1 1 0;
+  min-width: 2px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--c);
+  cursor: pointer;
+}
+.rpstrip button.on {
+  height: 26px;
+  box-shadow: 0 0 0 2px var(--you);
+}
+.rplegend {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px 12px;
+}
+.rpnav {
+  margin: 8px 0;
+}
+.rpsay {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rpboard svg {
+  display: block;
+  max-width: 440px;
+  margin: 8px auto 0;
+}
+.rphint {
+  margin-top: 6px;
+}
+.rptap {
+  margin-top: 4px;
+}
+/* in a mode, the solved page leads with the mode's own aim (newgame.js modeOutcome) */
+.solved .modelead {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
 .solved.v2 .sbtns {
   margin-top: 16px;
 }
 .solved.v2 .sbtns #sPractice:empty {
   display: none;
+}
+.solved.v2 .sbtns #sPractice button {
+  width: 100%;
 }
 .secondary.big {
   width: 100%;
@@ -2747,10 +2842,10 @@ textarea.io.note {
   background: var(--grid);
 }
 .dsegs i.on {
-  background: var(--indigo);
+  background: var(--you);
 }
 .dsegs i.now {
-  background: color-mix(in srgb, var(--indigo) 40%, var(--grid));
+  background: color-mix(in srgb, var(--you) 40%, var(--grid));
 }
 .dsegs i.miss {
   background: var(--bad);
@@ -2798,7 +2893,7 @@ textarea.io.note {
   font-size: 22px;
 }
 .drilltask h3.ok {
-  color: var(--indigo);
+  color: var(--good);
 }
 .drilltask p {
   margin: 0;
@@ -2814,30 +2909,6 @@ textarea.io.note {
   display: flex;
   justify-content: space-between;
   margin-top: auto;
-}
-.dhelp .link,
-.pother,
-.dagain {
-  border: 0;
-  background: none;
-  padding: 10px 4px;
-  min-height: 44px;
-  color: var(--mute);
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.pother {
-  align-self: flex-end;
-  margin-top: -8px;
-  padding: 6px 4px;
-  color: var(--indigo);
-  font-size: 14px;
-}
-.dagain {
-  align-self: flex-end;
-  color: var(--indigo);
-  margin-top: -6px;
 }
 .dsum {
   display: flex;
@@ -2875,12 +2946,12 @@ textarea.io.note {
   font-size: 15px;
 }
 .dmark.q {
-  background: var(--indigo);
+  background: var(--good);
   color: var(--onaccent);
 }
 .dmark.k {
-  border: 2px solid var(--indigo);
-  color: var(--indigo);
+  border: 2px solid var(--you);
+  color: var(--you);
 }
 .dmark.s {
   border: 2px solid var(--grid);
@@ -2902,7 +2973,7 @@ textarea.io.note {
 .dlevel .dlhead span {
   font-size: 13px;
   font-weight: 700;
-  color: var(--indigo);
+  color: var(--you);
 }
 .dchart {
   display: block;
@@ -2964,7 +3035,7 @@ textarea.io.note {
   background: var(--grid);
 }
 .dbar i.on {
-  background: var(--indigo);
+  background: var(--you);
 }
 .dlv {
   font-size: 13px;
@@ -2974,7 +3045,7 @@ textarea.io.note {
 .card.practice svg.i:first-child {
   width: 30px;
   height: 30px;
-  color: var(--indigo);
+  color: var(--you);
 }
 #v-drill .bar .drillcount {
   font-size: 14px;
@@ -3032,7 +3103,7 @@ textarea.io.note {
   }
 }
 .dbar i[style] {
-  background: linear-gradient(to right, var(--indigo) var(--f), var(--grid) var(--f));
+  background: linear-gradient(to right, var(--you) var(--f), var(--grid) var(--f));
 }
 
 /* A short line that opens to the whole text (tldr in core.js): quiet, with a small chevron to show there is more */
@@ -3054,7 +3125,7 @@ details.tldr > summary::after {
   content: "›";
   display: inline-block;
   margin-left: 5px;
-  color: var(--indigo);
+  color: var(--you);
   font-weight: 700;
   transition: transform 0.15s;
 }
@@ -3101,7 +3172,7 @@ details.fold.how {
 details.fold.how > summary {
   display: inline-block;
   padding: 6px 0;
-  color: var(--indigo);
+  color: var(--you);
   font-weight: 600;
   font-size: 12.5px;
 }
@@ -3109,6 +3180,20 @@ details.fold.how > summary::after {
   content: " ›";
 }
 details.fold.how[open] > summary::after {
+  content: " ⌄";
+}
+/* New game, Manual: the finer choices (where within the band, and the type) under More */
+details.fold.newmore > summary {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 0;
+  color: var(--you);
+  font-weight: 600;
+}
+details.fold.newmore > summary::after {
+  content: " ›";
+}
+details.fold.newmore[open] > summary::after {
   content: " ⌄";
 }
 details.fold.how > .caveat {
@@ -3123,7 +3208,7 @@ details.fold.lead > p {
   margin: 4px 0 0;
 }
 details.fold.lead .more {
-  color: var(--indigo);
+  color: var(--you);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -3165,7 +3250,7 @@ details.fold.lead[open] .more {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: var(--indigo);
+  background: var(--you);
   transition: width 0.1s linear;
 }
 .dcost {
@@ -3201,7 +3286,7 @@ details.fold.lead[open] .more {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--indigo);
+  background: var(--you);
 }
 .dqdots i.miss {
   background: var(--bad);
@@ -3236,7 +3321,7 @@ details.fold.lead[open] .more {
   color: var(--ink);
 }
 .dtf .tf.yes {
-  background: var(--indigo);
+  background: var(--you);
   color: var(--onaccent);
 }
 .dtf .tf:active {
@@ -3255,7 +3340,7 @@ details.fold.lead[open] .more {
   }
   @keyframes dok {
     from {
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--indigo) 45%, transparent);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--you) 45%, transparent);
     }
     to {
       box-shadow: 0 0 0 0 transparent;
@@ -3351,18 +3436,6 @@ body.guest .view {
 body.guest .dock {
   bottom: calc(34px + env(safe-area-inset-bottom));
 }
-.guestlink {
-  align-self: center;
-  margin: -4px 0 0;
-  padding: 8px 12px;
-  border: 0;
-  background: none;
-  color: var(--indigo);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
 
 /* Play modes in New game: the manual choices are folded away in a mode, and one line says what will be picked */
 .manualopts {
@@ -3434,7 +3507,7 @@ body.guest .dock {
 .legend .lg.opt {
   border-radius: 50%;
   background: var(--optbg);
-  box-shadow: inset 0 0 0 1px var(--indigo);
+  box-shadow: inset 0 0 0 1px var(--you);
 }
 .legend .lg.arrow {
   width: auto;
@@ -3491,7 +3564,7 @@ body.guest .dock {
   box-shadow: inset 0 0 0 1.5px var(--grid);
   display: grid;
   place-items: center;
-  color: var(--indigo);
+  color: var(--you);
 }
 .campico .i {
   width: 30px;
@@ -3533,7 +3606,7 @@ body.guest .dock {
   font-size: 14px;
 }
 .campstep.done .campn {
-  background: var(--indigo);
+  background: var(--good);
   box-shadow: none;
   color: var(--paper);
 }
@@ -3543,8 +3616,8 @@ body.guest .dock {
   box-shadow: inset 0 0 0 1.5px var(--grid);
 }
 .campstep.cur .campn {
-  box-shadow: inset 0 0 0 2px var(--indigo);
-  color: var(--indigo);
+  box-shadow: inset 0 0 0 2px var(--you);
+  color: var(--you);
 }
 .campstep.later {
   opacity: 0.6;
@@ -3581,10 +3654,10 @@ body.guest .dock {
   left: 0;
 }
 .campbar .cb-fill {
-  background: var(--indigo);
+  background: var(--you);
 }
 .campbar .cb-gain {
-  background: var(--indigo);
+  background: var(--you);
   opacity: 0.45;
 }
 .campbar .cb-loss {
@@ -3603,7 +3676,7 @@ body.guest .dock {
 .campex > summary,
 .campsteps > summary {
   cursor: pointer;
-  color: var(--indigo);
+  color: var(--you);
   font-size: 14px;
   font-weight: 600;
   padding: 4px 0;
@@ -3710,7 +3783,7 @@ body.guest .dock {
   background: var(--paper);
 }
 .hrow svg.i {
-  color: var(--indigo);
+  color: var(--you);
 }
 .hrow .hname {
   font-weight: 700;
@@ -3783,7 +3856,7 @@ body.guest .dock {
   top: 0;
   bottom: 0;
   border-radius: 3px;
-  background: var(--indigo);
+  background: var(--you);
 }
 .tmeter .tm-ref {
   position: absolute;
@@ -4005,7 +4078,7 @@ table.data th .sic {
 .ladh,
 .lad {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 104px 44px;
+  grid-template-columns: minmax(0, 1fr) 104px 44px;
   gap: 6px;
   align-items: center;
 }
@@ -4018,12 +4091,6 @@ table.data th .sic {
   padding: 6px 0;
   border-top: 1px solid var(--grid);
   font-size: 13px;
-}
-.lad .ln {
-  font-family: var(--font-display);
-  font-weight: 800;
-  color: var(--mute);
-  text-align: center;
 }
 .lad .lname {
   white-space: nowrap;
@@ -4053,7 +4120,7 @@ table.data th .sic {
   top: 0;
   bottom: 0;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--indigo) 30%, transparent);
+  background: color-mix(in srgb, var(--you) 30%, transparent);
 }
 .lbar b {
   position: absolute;
@@ -4062,14 +4129,14 @@ table.data th .sic {
   height: 12px;
   margin-left: -1.5px;
   border-radius: 2px;
-  background: var(--indigo);
+  background: var(--you);
 }
 .lad .lt {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .lad .lt.up {
-  color: var(--indigo);
+  color: var(--good);
   font-weight: 700;
 }
 .lad .lt.down {
@@ -4141,7 +4208,7 @@ table.data td.few {
   font-weight: 700;
 }
 .frow .fv.high {
-  color: var(--indigo);
+  color: var(--you);
 }
 .fbar b.low {
   background: var(--warn);

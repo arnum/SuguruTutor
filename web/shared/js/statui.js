@@ -183,7 +183,8 @@ function sealSheet(g, back) {
   if (s.perf != null) html += row("perf", tr("Performance"), gr1(s.perf), bandTxt(s.perfLo, s.perfHi, gr1), tr("This game, on the grade scale."));
   if (s.skill != null) html += row("skill", tr("Skill"), gr1(s.skill), bandTxt(s.skillLo, s.skillHi, gr1), tr("Your level: the techniques you find, and how fast."));
   if (s.focus != null) html += row("focus", tr("Focus"), pc0(s.focus), bandTxt(s.focusLo, s.focusHi, pc0), tr("Your attention on the easy numbers. 100 is your usual."));
-  html += `<div class="actions row2"><button class="secondary" type="button" id="sealBack">${tr("Back")}</button><button class="primary" type="button" id="sealStats">${tr("Statistics")}</button></div>`;
+  // the way back is the main button: the seal is a closer look from the solved page (or the game's sheet)
+  html += `<div class="actions row2"><button class="secondary" type="button" id="sealStats">${tr("Statistics")}</button><button class="primary" type="button" id="sealBack">${tr("Back")}</button></div>`;
   openSheet(html, (b) => {
     b.querySelector("#sealBack").onclick = () => (back ? back() : closeSheet());
     b.querySelector("#sealStats").onclick = () => {
@@ -285,18 +286,6 @@ function focusNoteHtml(g) {
   return `<p class="insight warn" style="text-align:left">${tr("Low Focus two games in a row. Time for a break.")}</p>`;
 }
 // The solved page fills in when the analysis is done (play.js showSolved, analysis.js startRoute)
-function sealFill(root, g) {
-  const st = root.querySelector("#sStamp"),
-    mt = root.querySelector("#sMeter"),
-    fl = root.querySelector("#focusLine");
-  if (st) {
-    st.innerHTML = sealHtml(g.seal, { id: "sealBtn" });
-    const b = st.querySelector("#sealBtn");
-    if (b) b.onclick = () => sealSheet(g, () => showSolved(g));
-  }
-  if (mt) mt.innerHTML = sealMeterHtml(g);
-  if (fl) fl.innerHTML = focusNoteHtml(g);
-}
 
 // ---------- Charts
 const CW = 320;
@@ -307,7 +296,8 @@ function yTicks(lo, hi, max = 5) {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 10) / 10);
   return out.length > max ? out.filter((_, i) => i % 2 === 0) : out;
 }
-// Skill as a line with its band, each game's Performance as a dot (a dot under the line: a weaker game than your level)
+// Skill as a line, its band where it is now (how sure the current Skill is; 2 Dec. 2026: no longer per game, which
+// cost most of a rebuild), each game's Performance as a dot (orange: below the band, a weaker game than your level)
 function skillChart(list, now) {
   const H = 170,
     X0 = 26,
@@ -315,19 +305,20 @@ function skillChart(list, now) {
     T = 10,
     B = 20;
   const pts = list.map((g) => g.seal);
-  const vals = pts.flatMap((s) => [s.perf, s.skillLo, s.skillHi]).concat(now ? [now.lo, now.hi] : []);
+  const vals = pts.flatMap((s) => [s.perf, s.skill]).concat(now ? [now.lo, now.hi] : []).filter((v) => v != null && isFinite(v)),
+    half = now && now.lo != null ? (now.hi - now.lo) / 2 : 0.5; // the band's half-width, for "below the band"
   const lo = Math.floor(Math.min(...vals) - 0.2),
     hi = Math.ceil(Math.max(...vals) + 0.2);
   const n = pts.length + (now ? 1 : 0),
     x = (i) => X0 + (n <= 1 ? (CW - X0 - R) / 2 : (i * (CW - X0 - R)) / (n - 1)),
     y = (v) => T + (H - T - B) * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / Math.max(0.5, hi - lo));
-  const line = pts.map((s, i) => [x(i), s.skill, s.skillLo, s.skillHi]).concat(now ? [[x(pts.length), now.grade, now.lo, now.hi]] : []);
+  const line = pts.map((s, i) => [x(i), s.skill]).concat(now ? [[x(pts.length), now.grade]] : []);
   let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Skill and each game's Performance over time"))}">`;
   yTicks(lo, hi).forEach((v) => {
     s += `<line x1="${X0}" x2="${CW - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dec(v, v % 1 ? 1 : 0)}</text>`;
   });
-  s += `<polygon points="${line.map((p) => p[0] + "," + y(p[3])).concat(line.slice().reverse().map((p) => p[0] + "," + y(p[2]))).join(" ")}" fill="var(--indigo)" opacity="0.13"/>`;
-  s += `<polyline points="${line.map((p) => p[0] + "," + y(p[1])).join(" ")}" fill="none" stroke="var(--indigo)" stroke-width="2" stroke-linejoin="round"/>`;
+  if (now && now.lo != null) s += `<line x1="${x(pts.length)}" x2="${x(pts.length)}" y1="${y(now.lo)}" y2="${y(now.hi)}" stroke="var(--you)" stroke-width="8" stroke-linecap="round" opacity="0.2"/>`;
+  s += `<polyline points="${line.map((p) => p[0] + "," + y(p[1])).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round"/>`;
   list.forEach((g, i) => {
     const q = g.seal,
       tip =
@@ -335,7 +326,7 @@ function skillChart(list, now) {
         tr("Performance {p}, Skill {s}", { p: gr1(q.perf), s: gr1(q.skill) }) +
         (g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : "");
     s +=
-      `<circle cx="${x(i)}" cy="${y(q.perf)}" r="3.6" fill="${q.perf < q.skillLo ? "var(--warn)" : "var(--ink)"}" stroke="var(--cell)" stroke-width="1.5"/>` +
+      `<circle cx="${x(i)}" cy="${y(q.perf)}" r="3.6" fill="${q.perf < q.skill - half ? "var(--warn)" : "var(--ink)"}" stroke="var(--cell)" stroke-width="1.5"/>` +
       `<circle cx="${x(i)}" cy="${y(q.perf)}" r="11" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
   const last = line[line.length - 1];
@@ -343,8 +334,8 @@ function skillChart(list, now) {
   s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${dShort(list[0].end)}</text><text x="${CW - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("now")}</text></svg>`;
   s +=
     `<div class="legendrow lg2">` +
-    lgi(`<i style="background:var(--indigo);height:3px;border-radius:2px"></i>`, tr("Skill")) +
-    lgi(`<i style="background:var(--indigo);opacity:.2"></i>`, tr("how sure")) +
+    lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("Skill")) +
+    lgi(`<i style="background:var(--you);opacity:.2"></i>`, tr("how sure")) +
     lgi(`<i style="background:var(--ink);border-radius:50%"></i>`, tr("a game's Performance")) +
     lgi(`<i style="background:var(--warn);border-radius:50%"></i>`, tr("below the band")) +
     `</div>`;
@@ -393,7 +384,7 @@ function focusChart(list) {
         (q.focusLo != null ? " (" + bandTxt(q.focusLo, q.focusHi, pc0) + ")" : "");
     if (q.focusLo != null) s += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(q.focusLo)}" y2="${y(q.focusHi)}" stroke="var(--mute)" stroke-width="1.2" opacity="0.6"/>`;
     s +=
-      `<circle cx="${x(i)}" cy="${y(q.focus)}" r="3.6" fill="${low ? "var(--warn)" : high ? "var(--indigo)" : "var(--ink)"}" stroke="var(--cell)" stroke-width="1.5"/>` +
+      `<circle cx="${x(i)}" cy="${y(q.focus)}" r="3.6" fill="${low ? "var(--warn)" : high ? "var(--good)" : "var(--ink)"}" stroke="var(--cell)" stroke-width="1.5"/>` +
       `<rect x="${x(i) - w / 2}" y="${T}" width="${w}" height="${H - T - B}" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
   s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${dShort(list[0].end)}</text><text x="${CW - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dShort(list[n - 1].end)}</text></svg>`;
@@ -401,7 +392,7 @@ function focusChart(list) {
     `<div class="legendrow lg2">` +
     lgi(`<i style="background:var(--ink);border-radius:50%"></i>`, tr("within its band")) +
     lgi(`<i style="background:var(--warn);border-radius:50%"></i>`, tr("below")) +
-    lgi(`<i style="background:var(--indigo);border-radius:50%"></i>`, tr("above (in the zone)")) +
+    lgi(`<i style="background:var(--good);border-radius:50%"></i>`, tr("above (in the zone)")) +
     lgi(`<i style="background:var(--chip);box-shadow:inset 0 0 0 1px var(--grid)"></i>`, tr("a session")) +
     `</div>`;
   return s;
@@ -435,10 +426,10 @@ function fitScatter(pts, o) {
   // the binned medians with their 90 % band: what the eye should follow
   (o.bins || []).forEach((b) => {
     if (b.n < 3) return;
-    if (b.lo != null) s += `<line x1="${X(b.x)}" x2="${X(b.x)}" y1="${Y(b.lo)}" y2="${Y(b.hi)}" stroke="var(--indigo)" stroke-width="3" opacity="0.45" stroke-linecap="round"/>`;
-    s += `<circle cx="${X(b.x)}" cy="${Y(b.m)}" r="5" fill="var(--indigo)" stroke="var(--cell)" stroke-width="2" data-tip="${esc(b.tip || "")}"/>`;
+    if (b.lo != null) s += `<line x1="${X(b.x)}" x2="${X(b.x)}" y1="${Y(b.lo)}" y2="${Y(b.hi)}" stroke="var(--you)" stroke-width="3" opacity="0.45" stroke-linecap="round"/>`;
+    s += `<circle cx="${X(b.x)}" cy="${Y(b.m)}" r="5" fill="var(--you)" stroke="var(--cell)" stroke-width="2" data-tip="${esc(b.tip || "")}"/>`;
   });
-  s += `</svg><div class="legendrow" style="justify-content:space-between"><span>${o.axes}</span>${o.bins ? `<span><i style="background:var(--indigo);border-radius:50%"></i> ${tr("median, with its 90 % band")}</span>` : ""}</div>`;
+  s += `</svg><div class="legendrow" style="justify-content:space-between"><span>${o.axes}</span>${o.bins ? `<span><i style="background:var(--you);border-radius:50%"></i> ${tr("median, with its 90 % band")}</span>` : ""}</div>`;
   return s;
 }
 // Medians in bins of x (for fitScatter)
@@ -470,7 +461,7 @@ function statIndicesHtml() {
   let html = `<div class="idxs">`;
   const skill = showsSkill();
   if (skill) {
-    const sk = smSkill(R),
+    const sk = smSkillNow(R),
       pl = list.filter(hasPerf);
     const ago = Date.now() - 14 * 864e5,
       old = pl.filter((g) => Date.parse(g.end) <= ago).pop();
@@ -497,7 +488,7 @@ function statSkillLine() {
   if (!showsSkill() || !statRec()) return "";
   const pl = sealedGames().filter(hasPerf);
   if (pl.length < 3) return "";
-  return `<div class="panelcard" data-tab="skill"><h3>${sic(SIC.skill)} ${tr("Skill")}</h3>${skillChart(pl.slice(-30), smSkill(ST.R))}</div>`;
+  return `<div class="panelcard" data-tab="skill"><h3>${sic(SIC.skill)} ${tr("Skill")}</h3>${skillChart(pl.slice(-30), smSkillNow(ST.R))}</div>`;
 }
 
 // ---------- Skill
@@ -528,18 +519,41 @@ function ladderHtml(R, sk) {
       tHi = Math.exp(mu + 1.645 * parts.sd[c]) * ref,
       typ = Math.exp(la) * ref,
       g = (la - mu) / lg;
-    const tip = `${cap(TT.lower(c))}: ${Math.round(100 * sp.mean)} % (${bandTxt(100 * spLo, 100 * spHi, pc0)}) · ${fmtS(t)} (${bandTxt(tLo, tHi, fmtS)}) · ${tr("typical {t}", { t: fmtS(typ) })}`;
+    const tip = `${TT.name(c)}: ${Math.round(100 * sp.mean)} % (${bandTxt(100 * spLo, 100 * spHi, pc0)}) · ${fmtS(t)} (${bandTxt(tLo, tHi, fmtS)}) · ${tr("typical {t}", { t: fmtS(typ) })}`;
     rows.push(
-      `<div class="lad" data-tip="${esc(tip)}"><span class="ln">${TT.num(c)}</span><span class="lname">${esc(cap(TT.lower(c)))}</span>` +
+      `<div class="lad" data-tip="${esc(tip)}"><span class="lname">${esc(TT.name(c))}</span>` +
         `<span class="lsp"><span class="lbar"><i style="left:${(100 * spLo).toFixed(0)}%;width:${(100 * (spHi - spLo)).toFixed(0)}%"></i><b style="left:${(100 * sp.mean).toFixed(0)}%"></b></span><small>${Math.round(100 * sp.mean)} %</small></span>` +
         `<span class="lt ${g >= 0.25 ? "up" : g <= -0.25 ? "down" : ""}">${sgn1(g)}</span></div>`,
     );
   }
   return (
-    `<div class="ladh"><span></span><span>${tr("Technique")}</span><span>${tr("Found")}</span><span>${tr("Speed")}</span></div>` +
+    `<div class="ladh"><span>${tr("Technique")}</span><span>${tr("Found")}</span><span>${tr("Speed")}</span></div>` +
     rows.join("") +
+    steadyHtml(R) +
     (unseen.length ? `<p class="techfew">${tr("Not met yet: {list}.", { list: unseen.join(", ") })}</p>` : "") +
     `<p class="techfew">${tr("Found: how often you get past it without help. Speed: grades faster (+) or slower (−) than the typical player.")}</p>`
+  );
+}
+// How steady you are with each technique, in words (3 Dec. 2026): only techniques with enough finds of your own
+// (statmodel.js smSteady), and at most one "getting steadier" line
+function steadyHtml(R) {
+  const steady = [],
+    erratic = [];
+  let nar = null;
+  for (const c of TT.list()) {
+    if (!smHard(c)) continue;
+    const s = smSteady(R, c);
+    if (!s) continue;
+    if (s.word === "steady") steady.push(TT.lower(c));
+    if (s.word === "erratic") erratic.push(TT.lower(c));
+    if (s.narrowing && (!nar || s.narrowing > nar.d)) nar = { c, d: s.narrowing };
+  }
+  const parts = [];
+  if (steady.length) parts.push(tr("you find {list} steadily", { list: list2(steady) }));
+  if (erratic.length) parts.push(tr("you are hit-or-miss with {list}", { list: list2(erratic) }));
+  return (
+    (parts.length ? `<p class="steady">${esc(cap(parts.join("; ")))}.</p>` : "") +
+    (nar ? `<p class="steady">${esc(tr("You are getting steadier with {tech}.", { tech: TT.lower(nar.c) }))}</p>` : "")
   );
 }
 // Practise next: the technique where Skill has most to gain, from what it adds to the puzzles you can solve and how much
@@ -576,7 +590,7 @@ function whatToPractise() {
     const R = !microNow() && smFitted() ? statRec() : null;
     if (R && R.n >= 5) {
       if (R.basic.length >= 5 && smFluent(R) < 0.9) return { L: TT.SINGLES, why: "basics" };
-      const p = practiseNext(R, smSkill(R));
+      const p = practiseNext(R, smSkillNow(R));
       if (p) return { L: p.L, why: "skill", p };
     }
   } catch (e) {}
@@ -587,7 +601,13 @@ function practiseHtml(R, sk) {
   const w = whatToPractise(),
     p = w && w.why === "skill" ? w.p : null;
   if (!p) return "";
-  const facts = [p.needs ? tr("found {a} of {b}", { a: p.found, b: p.needs }) : "", tr("speed {g}", { g: sgn1(p.speed) }), tr("Skill +{g}", { g: dec(p.gain, 1) })].filter(Boolean);
+  const st = R ? smSteady(R, p.L) : null;
+  const facts = [
+    p.needs ? tr("found {a} of {b}", { a: p.found, b: p.needs }) : "",
+    tr("speed {g}", { g: sgn1(p.speed) }),
+    st && st.word === "steady" ? tr("steady") : st && st.word === "erratic" ? tr("hit-or-miss") : "",
+    tr("Skill +{g}", { g: dec(p.gain, 1) }),
+  ].filter(Boolean);
   return (
     `<div class="fcard weak"><span class="eyebrow">${tr("Practise next")}</span><strong>${esc(cap(TT.lower(p.L)))}</strong>` +
     `<p class="pfacts">${facts.join(" · ")}</p>` +
@@ -600,7 +620,7 @@ function skillPanel() {
   if (!showsSkill()) return "";
   const R = statRec();
   if (!R) return statIndicesHtml();
-  const sk = smSkill(R),
+  const sk = smSkillNow(R),
     pl = sealedGames().filter(hasPerf);
   let html =
     `<div class="panelcard"><h3>${sic(SIC.skill)} ${tr("Skill")} <span class="hval">${gr1(sk.grade)}<small>${bandTxt(sk.lo, sk.hi, gr1)}</small></span></h3>` +
@@ -700,7 +720,13 @@ function focusFactorsHtml(all, si) {
         `</span><span class="fv ${low ? "low" : high ? "high" : ""}">${b.n >= 3 ? pc0(b.m) : "–"}</span></div>`;
     });
   });
-  table += `<div class="frs"><span></span><span class="fscale"><small style="left:0">${pc0(lo)}</small><small style="left:${pos(all100).toFixed(1)}%">${tr("your median {m}", { m: pc0(all100) })}</small><small style="left:100%">${pc0(hi)}</small></span><span></span></div></div>`;
+  // the scale's ends on one line, your median on its own line under them (2 Dec. 2026: on one line they ran together
+  // when the median sat near an end), kept inside the bar
+  const mp = pos(all100),
+    mAlign = mp < 20 ? "translateX(0)" : mp > 80 ? "translateX(-100%)" : "translateX(-50%)";
+  table +=
+    `<div class="frs"><span></span><span class="fscale"><small style="left:0">${pc0(lo)}</small><small style="left:100%">${pc0(hi)}</small></span><span></span></div>` +
+    `<div class="frs"><span></span><span class="fscale"><small class="fmed" style="left:${mp.toFixed(1)}%;transform:${mAlign}">${tr("your median {m}", { m: pc0(all100) })}</small></span><span></span></div></div>`;
   return `<div class="panelcard"><h3>${tr("What moves your Focus")}</h3><p>${tr("Your typical Focus in each situation, with how sure it is.")}</p>${table}</div>`;
 }
 // The latest game below its band, on the board: the easy number that took longest, and the ones that were waiting
@@ -816,7 +842,7 @@ function debugPanel() {
   html +=
     `<h4 class="dh">${tr("Reference time per technique, at one place on {size}", { size: STAT_PROFILE.cols + "×" + STAT_PROFILE.rows })}</h4><table class="data">` +
     TT.list()
-      .map((c) => `<tr><td>${TT.num(c)} · ${esc(cap(TT.lower(c)))}</td><td class="num">${fmtS(smRef(c, 1, 0.5, cells, 2, 4))}</td><td class="num">${F.n && F.n[c] != null ? tr("{n} moves", { n: F.n[c] }) : "–"}</td></tr>`)
+      .map((c) => `<tr><td>${esc(TT.name(c))}</td><td class="num">${fmtS(smRef(c, 1, 0.5, cells, 2, 4))}</td><td class="num">${F.n && F.n[c] != null ? tr("{n} moves", { n: F.n[c] }) : "–"}</td></tr>`)
       .join("") +
     `</table>` +
     `</div>`;
@@ -950,11 +976,11 @@ function partsHtml(list) {
   let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Skill and what you can solve over time"))}">`;
   yTicks(lo, hi).forEach((v) => (s += `<line x1="${X0}" x2="${CW - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dec(v, v % 1 ? 1 : 0)}</text>`));
   s += `<polyline points="${list.map((g, i) => x(i) + "," + y(g.seal.rep)).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 3"/>`;
-  s += `<polyline points="${list.map((g, i) => x(i) + "," + y(g.seal.skill)).join(" ")}" fill="none" stroke="var(--indigo)" stroke-width="2"/>`;
+  s += `<polyline points="${list.map((g, i) => x(i) + "," + y(g.seal.skill)).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2"/>`;
   list.forEach((g, i) => (s += `<rect x="${x(i) - 3}" y="${T}" width="6" height="${H - T - B}" fill="transparent" data-tip="${esc(`${dShort(g.end)}: ${tr("Skill {s} = what you can solve {r} + speed {v}", { s: gr1(g.seal.skill), r: gr1(g.seal.rep), v: sgn1(g.seal.speed) })}`)}"/>`));
   s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${dShort(list[0].end)}</text><text x="${CW - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dShort(list[list.length - 1].end)}</text></svg>`;
   return (
     `<div class="panelcard"><h3>${tr("Skill's two parts")}</h3>${s}` +
-    `<div class="legendrow lg2">${lgi(`<i style="background:var(--indigo);height:3px;border-radius:2px"></i>`, tr("Skill"))}${lgi(`<i style="background:var(--mute);height:3px;border-radius:2px"></i>`, tr("what you can solve"))}</div></div>`
+    `<div class="legendrow lg2">${lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("Skill"))}${lgi(`<i style="background:var(--mute);height:3px;border-radius:2px"></i>`, tr("what you can solve"))}</div></div>`
   );
 }

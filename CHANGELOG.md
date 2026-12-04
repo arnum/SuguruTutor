@@ -5,6 +5,92 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-03a
+
+### Added
+- **Go through your game:** after a game, step through your own moves in your order, on the board as it was before
+  each one, and see the hint the game would have given there (the nudge, the steps, the answer) beside what you did:
+  "You used pairs; easier was a hidden single." A strip shows every move, with the ones worth a look coloured (wrong,
+  slow or harder than needed, a technique, a hint), and « » jump between them. From the solved page, the route
+  analysis (so also after the campaign, the timed trial and training), and a game in the statistics. Tapping a move in
+  the route chart opens it there.
+- **How steady you are with each technique,** in words under the techniques on the Skill tab ("You find pairs
+  steadily; you are hit-or-miss with XY-Wing"), and in Practise next. Only from your own finds, once a technique has
+  20 of them, and only when it is clearly steady or clearly not: the simulated players (`tools/stats/sim.js`) set the
+  bars so an ordinary player is called either at most one time in ten. "You are getting steadier with …" when the
+  newer half of your finds is steady and the older was not.
+
+### Changed
+- **The single-number what-if follows its number fully:** besides placing the number where a region has one place
+  left, it now takes it from a cell outside a region when every place left for it there touches that cell (the step
+  it could not take before). 8 of the 252 test puzzles grade lower (one by a whole grade, 7.8 to 6.4; the mean 5.45 to
+  5.44), and 2 of your 243 games change (6.0 to 5.7, 6.3 to 6.4). The grading weights' `fit` is 15, so every game is
+  graded again once. Java's grader and tutor do the same (no differences on the test puzzles).
+- **A move's explanation is the shortest one,** not only one that works on the cell itself: a short what-if elsewhere
+  followed by a few singles wins when it is cheaper. 6 of the 22 what-if moves in your games are explained differently,
+  most of them shorter.
+- **Long what-ifs step by step** (more than four numbers, or a technique inside): first only the assumption, then a few
+  numbers at a time, each with the numbers that force it ringed (and a soft band to the cells they rule out), a
+  technique inside drawn as its own hint, then the clash. Earlier numbers stay as plain teal numbers. Before, it was
+  one picture with an arrow path through every number, in solving order, which read as cause and became a tangle.
+  Both ways does the same per way, each way in its own colour. A hint with more than eight steps counts them ("5 / 17")
+  instead of a row of dashes.
+- **Show, don't tell:** a hint's answer shades the reach from each ringed number to the cells it rules out, and a cell
+  ruled out by an earlier step carries that step's number in its corner. Texts without a board beside them name the
+  number and its technique, not the cell ("A 4 · pairs"; the route analysis's lessons and errors, "Well done"),
+  unless "Cell names in explanations" is on. The assumption is called ringed, not orange (it has been teal since the
+  colour table).
+- **The route analysis** leads with Go through your game; the share of easiest moves is a line, not a big number, and
+  what was not counted (slips, errors shown, moves not judged) is a note at the bottom, not a key point.
+
+- **One meaning per colour, icon and key word,** in one table (`tools/look/look.json`), which writes the colours and
+  icons into the app and is checked like the technique table. Indigo is you: your numbers, your choices, buttons and
+  links. The stamp (the logo, the seal) keeps the colour of each app's icon, Suguru's red and Sudoku's blue, and errors
+  get a deeper red of their own (they shared the stamp's red, so a seal read as an error). Green is better than your
+  normal (in the zone, faster, passed; it was indigo), orange needs attention. The heaviest step in the puzzle's bars is
+  in the text's colour, not the stamp's red. On the board, yellow is only for cells
+  that lose options: a hint's answer is a ring in your colour. The reasoning (the numbers that do the work, what is
+  assumed, the arrows) is one teal; the orange arrows and assumptions were hard to tell from the red of a
+  contradiction (ΔE 9). The chain tool's colours are sky blue and magenta, used nowhere else. Practice has its own icon
+  (a dumbbell; the target was Focus's too). Danish says "skridt" for every step of a solution or the campaign, and a
+  practice rating is a **rung** ("trin") on its board ladder.
+- **Practice is a screen,** not a sheet. **The timed trial is a mode on New game** (Trial), with its level and rules
+  there; its record is a screen of its own, and its row on the home screen goes.
+- **The game screen:** the header shows the band and the grade, with the mode under it (and the technique only in Learn,
+  training and the campaign, where it is the point; elsewhere it gave the puzzle away). No peak and load, grade dots or
+  start line repeating the header. Help is **Hint** and **Give up**: the menu's "Show solution" is Give up, and in
+  practice "Show me" is Hint and "Skip board" is Give up, which now counts as not found (before, it did not count).
+- **Technique names without numbers** in the technique picker, the puzzle's info, the statistics and the guides: only
+  grades have levels. **Nuance** (where within the band) has words of its own, Low, Middle and High (they were band
+  words), and sits under **More** in Manual, with Type.
+- **The chain tool opens with nothing chosen** and picks no number by itself; A and B show what the next tap does: a
+  frame on the cell, or the chosen number in a disc (A) or a square (B). A number marked in pencil keeps its colour on
+  the pad.
+- **The solved page is one report:** while the analysis runs it shows what is known, then it is drawn again whole (no
+  parts popping in). New puzzle is the main button, with Practise under it; the seal's sheet has Back as its main
+  button. The grade shows once, with ✎ when you pencilled; no percentage in the route line, no "A clean game" heading,
+  no second board when there is nothing to look at, the streak only on the daily card. **In a mode it leads with the
+  mode's aim:** Relax with whether it went smoothly or where you got stuck (and no time bar: the clock is no aim
+  there), Challenge with Performance against your Skill and the hardest step, Learn with the technique's moments.
+- **Statistics:** only the open tab is drawn (0.1 to 0.2 s a tab on a slow phone, from about 1 s), the 4×4 filter is in
+  Games (not over the tabs), Debug is a tab only with its switch in Settings, the Skill tab names each technique one way
+  and has one speed (the ladder's, in grades; the ↑↓ % in Time per technique goes). Focus waits for three readings of
+  your own: "100 = your usual" needs a usual (the first game got one from the reference player).
+- **Charts:** a tap anywhere picks the nearest point (Focus's columns were 7 px wide on a phone). The Focus scale's
+  median has its own line (it ran into the ends: "66your median 98").
+- **One link style** (there were four).
+
+### Fixed
+- The guide spoke of "fifteen techniques" (there are 20 examples); it no longer counts. The pencil-and-chains guide
+  opened from the chain bar's "?" with its heading under the top bar.
+
+### Changed (behind the scenes)
+- **Only the current Skill has a band** (cached per state of the record): a rebuild of 243 games takes 0.3 s instead of
+  2.7 s (95 % of it was the band, worked out for every game). The seals keep Skill's value; the Skill chart draws the
+  band where it is now. Statistics model version 2026-12-02b: the record is rebuilt once.
+- `tools/check.py` checks the look and opens the practice screen; its guest step waits for the reloaded page (it failed
+  now and then).
+
 ## 2026-12-02a
 
 ### Added

@@ -1,5 +1,5 @@
 // The home screen: the main game first (continue, the daily puzzle, a new game), then the other ways to play one line each
-// (campaign, timed trial, practice), then statistics, guide and settings. Details live on their own screens (25 Nov. 2026):
+// (campaign, practice; the timed trial is a mode on New game), then statistics, guide and settings. Details live on their own screens (25 Nov. 2026):
 // the puzzle code and the rules are on New game, guest mode in Settings.
 
 function thumbSvg(p, ents, px = 64) {
@@ -14,7 +14,7 @@ function thumbSvg(p, ents, px = 64) {
       if (c + 1 < p.cols && p.region[i] !== p.region[i + 1]) thick += `M${(c + 1) * S} ${r * S}V${(r + 1) * S}`;
       if (r + 1 < p.rows && p.region[i] !== p.region[i + p.cols]) thick += `M${c * S} ${(r + 1) * S}H${(c + 1) * S}`;
       if (p.givens[i]) dots += `<rect x="${c * S + 3}" y="${r * S + 3}" width="4" height="4" rx="1" fill="var(--ink)"/>`;
-      else if (ents && ents[i]) dots += `<circle cx="${c * S + 5}" cy="${r * S + 5}" r="2.3" fill="var(--indigo)"/>`;
+      else if (ents && ents[i]) dots += `<circle cx="${c * S + 5}" cy="${r * S + 5}" r="2.3" fill="var(--you)"/>`;
     }
   return (
     `<svg viewBox="-2 -2 ${w + 4} ${h + 4}" width="${px}" height="${px}" preserveAspectRatio="xMidYMid meet">` +
@@ -39,7 +39,6 @@ function renderHome() {
   $("dailyDay").textContent = now.getDate();
   $("dailyTitle").textContent = BAND[ds.level] + " · " + ds.cols + "×" + ds.rows;
   $("campStat").textContent = campStat();
-  $("trialStat").textContent = trialStat();
   const done = games.find((g) => g.daily === ds.key && g.solved);
   const st = streaks();
   const going = P && meta && meta.daily === ds.key && !solved;
@@ -86,8 +85,7 @@ if ($("homeGuide")) $("homeGuide").onclick = () => openGuide(null);
 $("contCard").onclick = () => go("game");
 $("dailyCard").onclick = () => startDaily();
 $("campCard").onclick = () => go("camp");
-$("trialCard").onclick = () => go("trial");
-$("practiceRow").onclick = () => drillChooser(drillSuggest());
+$("practiceRow").onclick = () => go("practice");
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("codeInput").value;

@@ -58,21 +58,24 @@ function startRoute(rec) {
       // the game into the statistics' record; its seal onto the solved page (statui.js)
       statOnGame(g, () => {
         modeAfterGame(g); // the mode's step reads the judgement and the place (newgame.js)
-        const sh = document.querySelector(".sheet .solved");
-        if (sh && view === "game") sealFill(sh, g);
+        // the solved page, drawn again in one go now that the report is complete
+        const sh = document.querySelector(`#sheet:not([hidden]) .solved[data-id="${g.id}"]`);
+        if (sh && view === "game") showSolved(g);
       });
       // Keep the details for the latest games (default 40); older ones keep only the summary
       trimMoves(Math.max(1, settings.keepMoves ?? KEEP_MOVES));
       saveGames();
     }
-    const el2 = document.getElementById("routeLine");
-    if (el2) el2.innerHTML = routeLineHtml(g);
-    const tk = document.getElementById("takeaway");
-    if (tk) {
-      tk.innerHTML = afterGameHtml(g);
-      bindAfterGame(tk, g);
-      const sh = tk.closest(".solved");
-      if (sh) fillPractice(sh, g);
+    // the campaign's, the trial's and training's result pages fill in their analysis here (the solved page is drawn
+    // again whole, above)
+    if (rec.camp || rec.trial || rec.train) {
+      const el2 = document.getElementById("routeLine");
+      if (el2) el2.innerHTML = routeLineHtml(g);
+      const tk = document.getElementById("takeaway");
+      if (tk) {
+        tk.innerHTML = afterGameHtml(g);
+        bindAfterGame(tk, g);
+      }
     }
   }, typ);
 }
@@ -80,7 +83,6 @@ function routeLineHtml(rec) {
   if (rec.routePending || (!rec.route && rec.solved)) return tr("Analysing your solving route …");
   const r = rec.route;
   if (!r || !r.n) return tr("No moves to analyse.");
-  const pct = Math.round((100 * r.easy) / r.n);
   const rest = [
     r.ahead ? tr("{n} thought ahead", { n: r.ahead }) : "",
     r.harder ? tr("{n} harder than needed", { n: r.harder }) : "",
@@ -92,7 +94,7 @@ function routeLineHtml(rec) {
     r.guess ? tr("{n} guesses", { n: r.guess }) : "",
   ].filter(Boolean);
   return (
-    tr("<b>Route: {pct} %</b> of your moves were one of the easiest available.", { pct }) +
+    tr("<b>Route:</b> {a} of your {n} moves were one of the easiest available.", { a: r.easy, n: r.n }) +
     (rest.length ? " " + rest.join(", ") + "." : "") +
     (r.longest >= 20000 ? " " + tr("Longest search: {time}.", { time: fmt(r.longest) }) : "") +
     `<span class="more">${tr("See the route analysis ›")}</span>`
@@ -234,8 +236,8 @@ function routeChart(list, p) {
   const x = (t) => X0 + ((W - X0 - R) * t) / tmax;
   const y = (v) => T + (H - T - B) * (1 - (v - 1) / Math.max(1, top - 1));
   const col = {
-    easy: "var(--indigo)",
-    ahead: "var(--indigo)",
+    easy: "var(--you)",
+    ahead: "var(--you)",
     harder: "var(--warn)",
     wrong: "var(--bad)",
     guess: "var(--bad)",
@@ -287,8 +289,8 @@ function routeChart(list, p) {
     if (m.amid || m.unsure) s += `<circle cx="${x1}" cy="${yy}" r="3" fill="var(--mute)" opacity="0.55"/>`;
     else if (m.cls === "wrong" && (m.follow || m.slip))
       s += `<path d="M${x1 - 3} ${yy - 3}l6 6M${x1 + 3} ${yy - 3}l-6 6" stroke="var(--bad)" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>`;
-    else if (m.cls === "easy") s += `<circle cx="${x1}" cy="${yy}" r="4" fill="var(--indigo)" stroke="var(--cell)" stroke-width="2"/>`;
-    else if (m.cls === "ahead") s += `<circle cx="${x1}" cy="${yy}" r="4.5" fill="var(--cell)" stroke="var(--indigo)" stroke-width="2"/>`;
+    else if (m.cls === "easy") s += `<circle cx="${x1}" cy="${yy}" r="4" fill="var(--you)" stroke="var(--cell)" stroke-width="2"/>`;
+    else if (m.cls === "ahead") s += `<circle cx="${x1}" cy="${yy}" r="4.5" fill="var(--cell)" stroke="var(--you)" stroke-width="2"/>`;
     else if (m.cls === "harder")
       s += `<rect x="${x1 - 5}" y="${yy - 5}" width="10" height="10" rx="2" fill="var(--warn)" stroke="var(--cell)" stroke-width="2" transform="rotate(45 ${x1} ${yy})"/>`;
     else if (m.cls === "hint") s += `<rect x="${x1 - 3.5}" y="${yy - 3.5}" width="7" height="7" rx="1" fill="var(--mute)"/>`;
@@ -308,12 +310,12 @@ function routeChart(list, p) {
     let tip = tr("Move {k} · {cell} = {v} · found after {time}: {what}", { k: i + 1, cell: nm, v: m.v, time: fmtS(m.dt / 1000), what });
     if (lv && m.cls !== "hint") tip += ` · ${TT.lower(lv)}`;
     if (m.avail && (m.cls !== "easy" || m.early) && m.cls !== "hint" && m.cls !== "wrong") tip += " · " + tr("easiest: {tech}", { tech: TT.lower(m.avail) });
-    s += `<rect x="${Math.min(x0, x1 - 6)}" y="${yy - 9}" width="${Math.max(12, x1 - x0 + 6)}" height="18" fill="transparent" data-tip="${esc(tip)}"/>`;
+    s += `<rect x="${Math.min(x0, x1 - 6)}" y="${yy - 9}" width="${Math.max(12, x1 - x0 + 6)}" height="18" fill="transparent" data-tip="${esc(tip)}" data-mi="${i}"/>`;
   });
   s +=
     `</svg><div class="legendrow" style="flex-wrap:wrap;justify-content:flex-start;gap:4px 12px">` +
-    `<span><i style="background:var(--indigo);border-radius:50%"></i> ${tr("easiest")}</span>` +
-    `<span><i style="box-shadow:inset 0 0 0 2px var(--indigo);border-radius:50%"></i> ${tr("thought ahead")}</span>` +
+    `<span><i style="background:var(--you);border-radius:50%"></i> ${tr("easiest")}</span>` +
+    `<span><i style="box-shadow:inset 0 0 0 2px var(--you);border-radius:50%"></i> ${tr("thought ahead")}</span>` +
     `<span><i style="background:var(--warn);transform:rotate(45deg) scale(.85)"></i> ${tr("harder")}</span>` +
     `<span><b style="color:var(--bad)">×</b> ${tr("error/guess")}</span><span><i style="background:var(--mute)"></i> ${tr("hint")}</span>` +
     `<span><i style="background:color-mix(in srgb, var(--bad) 14%, transparent)"></i> ${tr("error on the board")}</span>` +
@@ -506,7 +508,10 @@ function lessonHtml(g, L, nm, tipShown) {
   const base = baseline(g.id);
   const m0 = g.moves[L.parts[0].i];
   const lvl = L.e ? L.e.L : m0.avail;
-  const head = L.e ? `${nm(L.e.c)} = ${L.e.v} · ${esc(TT.lower(lvl))}` : `${nm(m0.c)} = ${m0.v} · ${esc(TT.lower(m0.avail))}`;
+  // the board is folded away: the number and its technique, the cell's name only when you asked for names
+  const hc = L.e ? L.e.c : m0.c,
+    hv = L.e ? L.e.v : m0.v,
+    head = (settings.coords ? `${nm(hc)} = ${hv}` : tr("A {v}", { v: hv })) + ` · ${esc(TT.lower(L.e ? lvl : m0.avail))}`;
   const facts = [];
   if (L.parts.some((x) => x.type !== "self")) facts.push(tr("Waiting during {parts}", { parts: lessonParts(L) }));
   if (L.self) facts.push(base[lvl] ? tr("Searched for it (usually {usual})", { usual: fmtS(base[lvl].med) }) : tr("Searched for it"));
@@ -534,10 +539,15 @@ function lessonShort(L, nm, g) {
   if (!e) return null;
   const tech = TT.lower(e.L);
   const tip = (e.L === TT.SINGLES && g && spotTip(g, e, L.parts[0].i)) || TT.tip(e.L);
+  // the board is folded away here: the number and its technique, not the cell's name (unless you asked for names)
   return (
     (L.parts.some((x) => x.type !== "self")
-      ? tr("{cell} = {v} ({tech}) was waiting during {parts}.", { cell: nm(e.c), v: e.v, tech, parts: lessonParts(L) })
-      : tr("You searched {time} for {cell} = {v} ({tech}).", { cell: nm(e.c), v: e.v, tech, time: fmt(L.selfDt * 1000) })) +
+      ? settings.coords
+        ? tr("{cell} = {v} ({tech}) was waiting during {parts}.", { cell: nm(e.c), v: e.v, tech, parts: lessonParts(L) })
+        : tr("A {v} ({tech}) was waiting during {parts}.", { v: e.v, tech, parts: lessonParts(L) })
+      : settings.coords
+        ? tr("You searched {time} for {cell} = {v} ({tech}).", { cell: nm(e.c), v: e.v, tech, time: fmt(L.selfDt * 1000) })
+        : tr("You searched {time} for a {v} ({tech}).", { v: e.v, tech, time: fmt(L.selfDt * 1000) })) +
     (tip ? " " + tip : "")
   );
 }
@@ -546,7 +556,6 @@ function showRoute(g, back) {
     r = g.route || routeSummary(list),
     p = { cols: g.cols };
   const nm = (c) => "abcdefghij"[c % g.cols] + (Math.floor(c / g.cols) + 1);
-  const pct = r.n ? Math.round((100 * r.easy) / r.n) : 0;
   const base = baseline(g.id);
   // Error episodes: a main error with follow-on errors and the numbers placed meanwhile
   const episodes = list
@@ -573,9 +582,9 @@ function showRoute(g, back) {
         cmp = d >= 1.4 ? tr("slower than usual") : d <= 0.7 ? tr("faster than usual") : "";
       }
       return (
-        `<tr><td>${TT.num(L)}</td><td>${esc(TT.lower(L))}</td><td>${times[L].length}</td><td><b>${fmtS(med)}</b></td><td>${bl ? fmtS(bl.med) : "–"}</td></tr>` +
+        `<tr><td>${esc(TT.lower(L))}</td><td>${times[L].length}</td><td><b>${fmtS(med)}</b></td><td>${bl ? fmtS(bl.med) : "–"}</td></tr>` +
         (cmp
-          ? `<tr><td></td><td colspan="4" style="border-top:0;padding-top:0;color:var(--mute)">${cmp}</td></tr>`
+          ? `<tr><td colspan="4" style="border-top:0;padding-top:0;color:var(--mute)">${cmp}</td></tr>`
           : "")
       );
     })
@@ -596,16 +605,15 @@ function showRoute(g, back) {
         ".",
     );
   }
+  // the bookkeeping (what was not counted) is a note at the bottom, not a key point (3 Dec. 2026)
+  const books = [];
   const nc = list.reduce((a, m) => a + (m.chk || 0), 0);
-  if (nc) key.push(nc === 1 ? tr("Errors shown once (counts as a hint).") : tr("Errors shown {n} times (counts as hints).", { n: nc }));
+  if (nc) books.push(nc === 1 ? tr("Errors shown once (counts as a hint).") : tr("Errors shown {n} times (counts as hints).", { n: nc }));
   const ns = list.filter((m) => m.slip).length;
-  if (ns)
-    key.push(
-      ns === 1 ? tr("1 slip (does not count).") : tr("{n} slips (do not count).", { n: ns }),
-    );
+  if (ns) books.push(ns === 1 ? tr("1 slip (does not count).") : tr("{n} slips (do not count).", { n: ns }));
   const nu = list.filter((m) => m.unsure).length;
   if (nu)
-    key.push(
+    books.push(
       (nu === 1 ? tr("1 move after an error is not judged.") : tr("{n} moves after an error are not judged.", { n: nu })) +
         " " +
         tr("The game is from an older version that did not save erasures, so it is not known what the board looked like."),
@@ -625,13 +633,13 @@ function showRoute(g, back) {
       if (known.unsure.length) return "";
       const vis = known.slice();
       known.wrong.forEach(([c, v]) => (vis[c] = v));
-      return GAME.ruleBreak(P2e, vis, m.c, m.v, nm, true) || tr("Nothing on the board ruled it out directly.");
+      return GAME.ruleBreak(P2e, vis, m.c, m.v, settings.coords ? nm : null, true) || tr("Nothing on the board ruled it out directly.");
     } catch (er) {
       return "";
     }
   };
   const epText = (e) =>
-    `<div class="lshead"><b class="k">${nm(e.m.c)} = ${e.m.v}</b><span class="lstime">${tr("move {k}", { k: e.m.i + 1 })}</span></div>` +
+    `<div class="lshead"><b class="k">${settings.coords ? nm(e.m.c) + " = " + e.m.v : tr("A wrong {v}", { v: e.m.v })}</b><span class="lstime">${tr("move {k}", { k: e.m.i + 1 })}</span></div>` +
     `<p class="lsfacts">${[
       errWhat(e.m),
       e.m.legacy ? "" : e.fixed !== null ? tr("Fixed after {time}.", { time: fmt(e.fixed - e.m.t) }) : tr("Not fixed."),
@@ -649,9 +657,12 @@ function showRoute(g, back) {
 
   openSheet(
     `<h2>${tr("Your solving route")}</h2><p class="sub" style="color:var(--mute)">${esc(BAND[gBand(g)])} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" })} · ${fmt(g.ms)}</p>` +
-      `<div class="rkpi"><b>${pct} %</b><span>${tr("of {n} moves were one of the easiest available at the time.", { n: r.n })}</span></div>` +
-      (key.length ? `<ul class="keypts">${key.map((t) => `<li>${t}</li>`).join("")}</ul>` : "") +
+      // what you can do here first: step through your own game with the hint at each move; the share of easiest moves is a
+      // line, not a big number (3 Dec. 2026)
+      (g.code ? `<button class="primary rpbtn" type="button" id="rtReplay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC.replay}</svg>${tr("Go through your game")}</button>` : "") +
+      `<ul class="keypts"><li>${r.n ? tr("{a} of {n} moves were one of the easiest available.", { a: r.easy, n: r.n }) : tr("No moves to judge.")}</li>${key.map((t) => `<li>${t}</li>`).join("")}</ul>` +
       routeChart(list, p) +
+      (g.code ? `<p class="caveat rptap">${tr("Tap a move in the chart to see it on the board.")}</p>` : "") +
       `<div class="rsecs">` +
       (episodes.length ? section(tr("Errors"), episodes.length, `<ul class="notable lessons">${episodes.map((e) => `<li>${epText(e)}</li>`).join("")}</ul>`, true) : "") +
       (lessons.length
@@ -675,7 +686,7 @@ function showRoute(g, back) {
         ? section(
             tr("Time per technique"),
             "",
-            `<table class="data"><tr><th></th><th>${tr("The move needed")}</th><th>${tr("Moves")}</th><th>${tr("Median")}</th><th>${tr("Usual")}</th></tr>${tRows}</table>` +
+            `<table class="data"><tr><th>${tr("The move needed")}</th><th>${tr("Moves")}</th><th>${tr("Median")}</th><th>${tr("Usual")}</th></tr>${tRows}</table>` +
               (Object.keys(base).length ? "" : `<p class="caveat">${tr("“Usual” fills in once you have solved a few more puzzles.")}</p>`),
           )
         : "") +
@@ -692,6 +703,7 @@ function showRoute(g, back) {
         "rnote",
       ) +
       `</div>` +
+      (books.length ? `<p class="caveat">${books.join(" ")}</p>` : "") +
       (back
         ? `<div class="actions"><button class="primary big" type="button" id="rtNew">${tr("New puzzle")} · ${esc(BAND[ui.level])}</button>` +
           `<div class="actions row2" style="margin:0"><button class="secondary" type="button" id="rtAgain">${tr("Play again")}</button><button class="secondary" type="button" id="rtClose">${tr("Back")}</button></div></div>`
@@ -708,6 +720,22 @@ function showRoute(g, back) {
         setTimeout(f, 280);
       };
       b2.querySelector("#rtAgain").onclick = () => leave(() => replaceGame(() => importCode(g.code, { replay: true })));
+      // your own game, move by move: from the button at the move you choose in the chart
+      const replay = (i) => {
+        sheetOnClose = null;
+        closeSheet();
+        setTimeout(() => showReplay(g, () => showRoute(g, back), i), 280);
+      };
+      const rb = b2.querySelector("#rtReplay");
+      if (rb) rb.onclick = () => replay(list.findIndex((m) => replayMark(m)));
+      const chart = g.code && b2.querySelector("svg.trend");
+      if (chart)
+        chart.addEventListener("click", (e) => {
+          const t = (e.target.closest && e.target.closest("[data-mi]")) || nearestTip(e);
+          if (!t || t.dataset.mi == null) return;
+          hideTip();
+          replay(+t.dataset.mi);
+        });
       if (back) b2.querySelector("#rtNew").onclick = () => leave(generateFromUi);
     },
     back ? () => setTimeout(back, 280) : null,
@@ -774,11 +802,11 @@ function keyView(h) {
 }
 // All the steps of an explanation, for stepping through them on a board: without the opening nudge, and without the
 // conclusion after a what-if (the what-if's own text ends with it)
-function stepViews(h) {
+function stepViews(h, nudge) {
   const out = [];
   h.views.forEach((v, i) => {
     const prev = h.views[i - 1];
-    if (v.nudge || (prev && prev.hypo && !v.hypo && !v.final && v.tech === prev.tech)) return;
+    if ((v.nudge && !nudge) || (prev && prev.hypo && !v.hypo && !v.final && v.tech === prev.tech)) return;
     out.push(v);
   });
   return out.length ? out : [h.views[h.views.length - 1]];
@@ -786,9 +814,10 @@ function stepViews(h) {
 // An explanation on the board, one step at a time (‹ 1 / 3 ›) when it has more than one. The number it ends in (mark) is
 // circled on the last step only, so an assumption in the same cell can be seen on the steps before. The arrows are
 // handled for the whole page (below), so the boards work wherever they are drawn.
-function stepsHtml(P2, known, h, mark, head = {}) {
+// opts.nudge: start with the hint's nudge, as in the game (the replay after the game)
+function stepsHtml(P2, known, h, mark, head = {}, opts = {}) {
   if (!h) return miniBoard(P2, known, null, mark, head);
-  const vs = stepViews(h),
+  const vs = stepViews(h, opts.nudge),
     n = vs.length;
   const text = (v) => (viewText(v) ? viewLegend(v) + `<p class="mbtext">${v.title && n > 1 ? `<b>${esc(v.title)}</b> ` : ""}${esc(viewText(v))}</p>` : "");
   if (n === 1) return miniBoard(P2, known, vs[0], mark, head) + text(vs[0]);
@@ -854,8 +883,8 @@ function mboardHtml(g, i, mode) {
       miniBoard(P2, known, null, { c: m.c, v: m.v, col: "var(--bad)" }) +
       `</figure>`;
     const rightCol = hh
-      ? `<figure class="mbcol"><figcaption><b style="color:var(--indigo)">${h ? tr("The right number") : tr("The easiest move then")}</b><br>${cvTag(nm, hh.cell, hh.v, "var(--indigo)")} · ${esc(TT.lower(hh.hardestLevel))}</figcaption>` +
-        stepsHtml(P2, known, hh, { c: hh.cell, v: hh.v, col: "var(--indigo)" }) +
+      ? `<figure class="mbcol"><figcaption><b style="color:var(--you)">${h ? tr("The right number") : tr("The easiest move then")}</b><br>${cvTag(nm, hh.cell, hh.v, "var(--you)")} · ${esc(TT.lower(hh.hardestLevel))}</figcaption>` +
+        stepsHtml(P2, known, hh, { c: hh.cell, v: hh.v, col: "var(--you)" }) +
         `</figure>`
       : "";
     return `<div class="mbpair">${left}${rightCol}</div>`;
@@ -864,8 +893,8 @@ function mboardHtml(g, i, mode) {
   const onlyOne = () => {
     const mine = P2.tu.explainMove(known, m.c, m.v);
     return (
-      `<div class="mbpair one"><figure class="mbcol"><figcaption><b style="color:var(--indigo)">${tr("How it could be found")}</b><br>${cvTag(nm, m.c, m.v, "var(--indigo)")}${mine ? " · " + esc(TT.lower(mine.hardestLevel)) : ""}</figcaption>` +
-      stepsHtml(P2, known, mine, { c: m.c, v: m.v, col: "var(--indigo)" }) +
+      `<div class="mbpair one"><figure class="mbcol"><figcaption><b style="color:var(--you)">${tr("How it could be found")}</b><br>${cvTag(nm, m.c, m.v, "var(--you)")}${mine ? " · " + esc(TT.lower(mine.hardestLevel)) : ""}</figcaption>` +
+      stepsHtml(P2, known, mine, { c: m.c, v: m.v, col: "var(--you)" }) +
       `</figure></div>`
     );
   };
@@ -882,12 +911,12 @@ function mboardHtml(g, i, mode) {
       stepsHtml(P2, known, mine, { c: m.c, v: m.v, col: "var(--warn)" }) +
       `</figure>`;
     const right =
-      `<figure class="mbcol"><figcaption><b style="color:var(--indigo)">${TT.beyond(ready.level) ? tr("Just as easy then") : tr("Easy numbers then")}</b><br>${others.length === 1 ? tr("One other to choose") : tr("{n} others to choose from", { n: others.length })}</figcaption>` +
+      `<figure class="mbcol"><figcaption><b style="color:var(--you)">${TT.beyond(ready.level) ? tr("Just as easy then") : tr("Easy numbers then")}</b><br>${others.length === 1 ? tr("One other to choose") : tr("{n} others to choose from", { n: others.length })}</figcaption>` +
       miniBoard(
         P2,
         known,
         null,
-        others.map(([c, v]) => ({ c, v, col: "var(--indigo)" })).concat([{ c: m.c, v: m.v, col: "var(--warn)" }]),
+        others.map(([c, v]) => ({ c, v, col: "var(--you)" })).concat([{ c: m.c, v: m.v, col: "var(--warn)" }]),
       ) +
       `<p class="mbtext">${TT.beyond(ready.level) ? tr("All the numbers that could be found with {tech} at that moment.", { tech: TT.lower(ready.level) }) : GAME.directAll}</p></figure>`;
     return `<div class="mbpair">${left}${right}</div>`;
@@ -953,7 +982,7 @@ function mboardHtml(g, i, mode) {
   return (
     `<div class="mbpair">` +
     panel(mine, "var(--warn)", tr("Your number"), m.c, m.v, head, extra, lvl, true) +
-    (easy ? panel(easy, "var(--indigo)", tr("The easiest move then"), easy.cell, easy.v, {}) : "") +
+    (easy ? panel(easy, "var(--you)", tr("The easiest move then"), easy.cell, easy.v, {}) : "") +
     `</div>` +
     (m.nAvail > 1 ? `<p class="mbnote">${tr("There were {n} numbers to find at the easiest level. One of them is shown here.", { n: m.nAvail })}</p>` : "")
   );
@@ -994,7 +1023,7 @@ function concRouteHtml(g, nm) {
       .map((i) => {
         const m = g.moves[i];
         return (
-          `<li><b class="k">${tr("Move {k}", { k: i + 1 })} · ${nm(m.c)} = ${m.v} · ${tr("{time} in", { time: fmt(m.t) })}</b><br>` +
+          `<li><b class="k">${tr("Move {k}", { k: i + 1 })}${settings.coords ? " · " + nm(m.c) + " = " + m.v : ""} · ${tr("{time} in", { time: fmt(m.t) })}</b><br>` +
           (m.cls === "wrong"
             ? tr("Wrong number.")
             : tr("Searched for {time}, even though {n} easy numbers were available. An easy number usually takes you {s} sec.", { time: fmt(m.dt), n: m.nAvail, s: m.nrm }) +
@@ -1016,7 +1045,7 @@ function concBoardHtml(g, i) {
   if (known.unsure.length) return "";
   const others = P2.tu.readyList(known).list.filter(([c]) => c !== m.c);
   if (!others.length) return "";
-  const marks = [{ c: m.c, v: m.v, col: "var(--warn)" }].concat(others.map(([c, v]) => ({ c, v, col: "var(--indigo)" }))),
+  const marks = [{ c: m.c, v: m.v, col: "var(--warn)" }].concat(others.map(([c, v]) => ({ c, v, col: "var(--you)" }))),
     color = {}; // the numbers already placed in grey, so only the rings stand out
   known.forEach((v, c) => v && !P2.d.givens[c] && (color[c] = "var(--mute)"));
   const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
@@ -1118,10 +1147,10 @@ function ratingPanel() {
       d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
     const tip = `${d}: ${BAND[gBand(g)]} ${dec(p.x)} · ${g.cols}×${g.rows} · ${tr("{s} sec. per cell", { s: dec(p.y, 1) })}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}`;
     s +=
-      `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${g.hints ? "var(--cell)" : "var(--indigo)"}" stroke="${g.hints ? "var(--indigo)" : "var(--cell)"}" stroke-width="2"/>` +
+      `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${g.hints ? "var(--cell)" : "var(--you)"}" stroke="${g.hints ? "var(--you)" : "var(--cell)"}" stroke-width="2"/>` +
       `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="12" fill="transparent" data-tip="${esc(tip)}"/>`;
   });
-  s += `</svg><div class="legendrow" style="justify-content:space-between"><span>${tr("seconds per cell ↑ · computed difficulty →")}</span><span><i style="background:var(--indigo);border-radius:50%"></i> ${tr("without hints")}</span></div>`;
+  s += `</svg><div class="legendrow" style="justify-content:space-between"><span>${tr("seconds per cell ↑ · computed difficulty →")}</span><span><i style="background:var(--you);border-radius:50%"></i> ${tr("without hints")}</span></div>`;
   const perSize = sizes.length
     ? `<table class="data"><tr><th>${tr("Board")}</th><th class="num">${tr("Puzzles")}</th><th class="num">${tr("Correlation")}</th></tr>` +
       sizes.map((k) => `<tr><td>${k}</td><td class="num">${bySize[k].length}</td><td class="num">${bySize[k].length >= 8 ? dec(corr(bySize[k].map((p) => [p.x, ly(p)])), 2) : "–"}</td></tr>`).join("") +
@@ -1157,7 +1186,7 @@ function ratingPanel() {
     perSize +
     split;
   return (
-    out + `<button class="tablelink" type="button" id="gradeCopy">${tr("Copy the puzzles with their grade and time")}</button></div>`
+    out + `<button class="link" type="button" id="gradeCopy">${tr("Copy the puzzles with their grade and time")}</button></div>`
   );
 }
 
@@ -1177,20 +1206,15 @@ function bindFocus(root) {
   root.querySelectorAll("[data-guide]").forEach((b) => (b.onclick = () => openGuide(+b.dataset.guide)));
 }
 // Dashboard: how long does each technique take you, and are you getting faster?
+// Your time per move by technique: a time, not a speed (the Skill ladder above has the one speed, in grades; 2 Dec.
+// 2026: no more ↑↓ % here)
 function timePanel() {
   const withT = games.filter((g) => Object.keys(timesOf(g)).length);
   if (!withT.length) return "";
-  const recentIds = new Set(withT.slice(-10).map((g) => g.id));
-  const all = {},
-    recent = {},
-    older = {};
+  const all = {};
   withT.forEach((g) => {
     const t = timesOf(g);
-    for (const L in t) {
-      (all[L] = all[L] || []).push(...t[L]);
-      const tgt = recentIds.has(g.id) ? recent : older;
-      (tgt[L] = tgt[L] || []).push(...t[L]);
-    }
+    for (const L in t) (all[L] = all[L] || []).push(...t[L]);
   });
   const levels = Object.keys(all)
     .map(Number)
@@ -1198,22 +1222,14 @@ function timePanel() {
   const meds = levels.map((L) => median(all[L])),
     maxM = Math.max(1, ...meds);
   return (
-    `<div class="panelcard"><h3>${tr("Time per technique")}</h3><p>${tr("Your median time per move. The arrow: your last 10 games against the earlier ones.")}</p>` +
+    `<div class="panelcard"><h3>${tr("Time per technique")}</h3><p>${tr("Your median time per move.")}</p>` +
     levels
       .map((L, k) => {
         const n = all[L].length,
           med = meds[k];
-        let trend = "",
-          tipT = "";
-        if ((recent[L] || []).length >= 3 && (older[L] || []).length >= 3) {
-          const d = median(recent[L]) / Math.max(1, median(older[L])) - 1;
-          trend = Math.abs(d) < 0.1 ? "→" : d < 0 ? "↓" + Math.round(-d * 100) + "%" : "↑" + Math.round(d * 100) + "%";
-          tipT = " · " + tr("recent {a}, before {b}", { a: fmtS(median(recent[L])), b: fmtS(median(older[L])) });
-        }
         return (
-          `<div class="barrow" data-tip="${esc(TT.lower(L))}: ${tr("median {median} over {n} moves", { median: fmtS(med), n })}${tipT}"><span class="n">${TT.num(L)}</span>` +
-          `<span class="name">${esc(TT.lower(L))} <small style="color:var(--mute)">· ${n}</small></span><span class="cnt" style="font-size:13px">${fmtS(med)}</span>` +
-          `<span class="best" style="color:${trend.startsWith("↓") ? "var(--indigo)" : trend.startsWith("↑") ? "var(--warn)" : "var(--mute)"};font-weight:700">${trend}</span>` +
+          `<div class="barrow" data-tip="${esc(TT.name(L))}: ${tr("median {median} over {n} moves", { median: fmtS(med), n })}">` +
+          `<span class="name">${esc(TT.name(L))} <small style="color:var(--mute)">· ${n}</small></span><span class="cnt" style="font-size:13px">${fmtS(med)}</span><span class="best"></span>` +
           `<span class="track"><span class="fill" style="display:block;width:${((100 * med) / maxM).toFixed(1)}%"></span></span></div>`
         );
       })
@@ -1252,7 +1268,7 @@ function finalBoardHtml(g) {
   const sw = (c, t) => `<span class="lg"><i style="background:${c}"></i>${t}</span>`;
   const legend = has
     ? sw("var(--ink)", tr("given")) +
-      (cnt.you ? sw("var(--indigo)", tr("your numbers")) : "") +
+      (cnt.you ? sw("var(--you)", tr("your numbers")) : "") +
       (cnt.hint ? sw("var(--mute)", tr("from hints")) : "") +
       (cnt.shown ? sw("color-mix(in srgb, var(--mute) 55%, var(--cell))", tr("revealed solution")) : "") +
       (nErr ? `<span class="lg"><i class="corner"></i>${nErr === 1 ? tr("a wrong number stood here during play") : tr("wrong numbers stood here during play")}</span>` : "")
@@ -1296,11 +1312,12 @@ function gameSheet(g) {
       `<div class="menu">` +
       menuItem(
         "gRoute",
-        '<path d="M4 19c4 0 4-14 8-14s4 14 8 14"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="19" r="1.5"/>',
+        IC.route,
         tr("See route analysis"),
         g.route && g.route.n ? Math.round((100 * g.route.easy) / g.route.n) + " % " + tr("easiest") : "",
       ) +
-      (g.code ? menuItem("gFinal", '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>', tr("See the final board")) : "") +
+      (g.code ? menuItem("gFinal", IC.board, tr("See the final board")) : "") +
+      (g.code && g.moves && g.moves.length ? menuItem("gReplay", IC.replay, tr("Go through your game"), tr("with the hint at each move")) : "") +
       menuItem("gAgain", IC.restart, tr("Play the same puzzle again")) +
       `</div>` +
       (g.dbg && g.dbg.length ? `<p class="sub">${g.dbg.length === 1 ? tr("1 debug note") : tr("{n} debug notes", { n: g.dbg.length })}</p>` : "") +
@@ -1313,6 +1330,12 @@ function gameSheet(g) {
       };
       const fin = b.querySelector("#gFinal");
       if (fin) fin.onclick = () => showFinal(g, () => gameSheet(g));
+      const rp = b.querySelector("#gReplay");
+      if (rp)
+        rp.onclick = () => {
+          closeSheet();
+          setTimeout(() => showReplay(g, () => gameSheet(g), Math.max(0, g.moves.findIndex((m) => replayMark(m)))), 280);
+        };
       b.querySelector("#gAgain").onclick = () => {
         closeSheet();
         setTimeout(() => replaceGame(() => importCode(g.code, { replay: true })), 280);
@@ -1343,7 +1366,7 @@ function routePanel() {
       h = Math.max(2, ((H - B - 6) * v) / 100),
       xx = X0 + 4 + i * ((W - X0 - 4) / last.length);
     const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
-    bars += `<path d="M${xx} ${H - B}v${-(h - 4)}a4 4 0 0 1 4 -4h${bw - 8}a4 4 0 0 1 4 4v${h - 4}z" fill="var(--indigo)" data-tip="${esc(d + " · " + BAND[gBand(g)] + " " + dec(gradeFor(g)) + ": " + tr("{pct} % easiest moves", { pct: Math.round(v) }))}"/>`;
+    bars += `<path d="M${xx} ${H - B}v${-(h - 4)}a4 4 0 0 1 4 -4h${bw - 8}a4 4 0 0 1 4 4v${h - 4}z" fill="var(--you)" data-tip="${esc(d + " · " + BAND[gBand(g)] + " " + dec(gradeFor(g)) + ": " + tr("{pct} % easiest moves", { pct: Math.round(v) }))}"/>`;
   });
   bars += `</svg>`;
   const rows = [
@@ -1362,7 +1385,7 @@ function routePanel() {
       .map(([k, t]) => {
         const c = sum(k);
         return (
-          `<div class="barrow ${c ? "" : "zero"}" data-tip="${t}: ${tr("{c} of {n} moves ({pct} %)", { c, n: N, pct: Math.round((100 * c) / N) })}"><span class="n"></span><span class="name">${t}</span>` +
+          `<div class="barrow ${c ? "" : "zero"}" data-tip="${t}: ${tr("{c} of {n} moves ({pct} %)", { c, n: N, pct: Math.round((100 * c) / N) })}"><span class="name">${t}</span>` +
           `<span class="cnt">${c}</span><span class="best">${Math.round((100 * c) / N)} %</span><span class="track"><span class="fill" style="display:block;width:${((100 * c) / maxC).toFixed(1)}%"></span></span></div>`
         );
       })

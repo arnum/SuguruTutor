@@ -104,7 +104,7 @@ function guestTouch() {
   if (GUEST) store.set("guest", { on: true, last: Date.now() });
 }
 const settings = Object.assign(
-  { theme: "system", timer: true, same: true, peers: true, confirm: true, installHidden: false },
+  { theme: "system", timer: true, same: true, peers: true, confirm: true, installHidden: false, debug: false },
   GAME.settings || {}, // the game's own defaults (Sudoku: the grade with pencil)
   store.get("settings", {}),
 );
@@ -330,7 +330,7 @@ function syncClock() {
 }
 
 // ---------- Navigation between screens
-const ORDER = { home: 0, new: 1, stats: 1, settings: 1, camp: 1, trial: 1, guide: 2, game: 2, tools: 3, drill: 3 };
+const ORDER = { home: 0, new: 1, stats: 1, settings: 1, camp: 1, practice: 1, trial: 2, guide: 2, game: 2, tools: 3, drill: 3 };
 let backTo = "home";
 function go(v, opts = {}) {
   const prev = view;
@@ -347,6 +347,7 @@ function go(v, opts = {}) {
   if (v === "settings") renderSettings();
   if (v === "camp") renderCamp();
   if (v === "trial") renderTrial();
+  if (v === "practice") renderPractice();
   if (v === "tools") renderToolGuide();
   if (v === "game") renderAll();
   syncClock();
@@ -480,10 +481,24 @@ function showTip(target, text) {
 function hideTip() {
   $("tip").hidden = true;
 }
+// In a chart, a tap anywhere picks the nearest point (2 Dec. 2026: the points and columns alone were as narrow as 7 px
+// on a phone): the one whose centre is closest across, within 40 px
+function nearestTip(e) {
+  const svg = e.target.closest && e.target.closest("svg");
+  if (!svg || !svg.querySelector("[data-tip]")) return null;
+  let best = null,
+    bd = 40;
+  svg.querySelectorAll("[data-tip]").forEach((el) => {
+    const r = el.getBoundingClientRect(),
+      d = Math.abs(r.left + r.width / 2 - e.clientX) + 0.25 * Math.abs(r.top + r.height / 2 - e.clientY);
+    if (r.width && d < bd) (bd = d), (best = el);
+  });
+  return best;
+}
 document.addEventListener(
   "click",
   (e) => {
-    const t = e.target.closest && e.target.closest("[data-tip]");
+    const t = (e.target.closest && e.target.closest("[data-tip]")) || nearestTip(e);
     if (t) showTip(t, t.getAttribute("data-tip"));
     else hideTip();
   },

@@ -10,7 +10,7 @@ function penAdded() {
   meta.pen = (meta.pen || 0) + 1;
 }
 function input(d) {
-  if (chainTool && !solved) return chainPad(d); // the chain tool: the numbers choose the number to colour or link (chains.js)
+  if (chainOn() && !solved) return chainPad(d); // the chain tool: the numbers choose the number to colour or link (chains.js)
   if (selected < 0 || P.givens[selected] || solved || d > digitMax(selected)) return;
   const cur = entries[selected];
   if (noteMode) {
@@ -163,7 +163,7 @@ fastTap(svg, (e) => {
   if (!P) return;
   const i = cellAt(e);
   if (i < 0) return;
-  if (chainTool && !solved) return chainTap(+i); // the chain tool: a tap colours or links (chains.js)
+  if (chainOn() && !solved) return chainTap(+i); // the chain tool: a tap colours or links (chains.js)
   selected = +i === selected ? -1 : +i;
   if (pendingOverwrite) {
     pendingOverwrite = null;
@@ -197,7 +197,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
   } else if ((e.key === "n" || e.key === "N") && !(meta && meta.trial)) {
     noteMode = !noteMode;
-    if (noteMode && chainTool) chainSetTool(null);
+    if (noteMode && chainOn()) chainSetTool(null);
     renderPad();
   } else if ((e.ctrlKey || e.metaKey) && e.key === "z") {
     undo();
@@ -207,7 +207,7 @@ document.addEventListener("keydown", (e) => {
 fastTap($("noteBtn"), () => {
   if (solved || (meta && meta.trial)) return;
   noteMode = !noteMode;
-  if (noteMode && chainTool) chainSetTool(null); // the pencil and the chain tool are one or the other
+  if (noteMode && chainOn()) chainSetTool(null); // the pencil and the chain tool are one or the other
   renderPad();
 });
 fastTap($("eraseBtn"), erase);
@@ -321,7 +321,11 @@ function renderHint() {
   } else ch.hidden = true;
   $("hintPrev").disabled = hint.k === 0;
   $("hintNext").textContent = last ? tr("Place {v}", { v: d.v }) : v.nudge ? tr("Show explanation") : tr("Next");
-  $("hintDots").innerHTML = d.views.map((_, i) => '<i class="' + (i <= hint.k ? "on" : "") + '"></i>').join("");
+  // a long explanation (a what-if in stages) counts its steps instead of a row of dashes
+  $("hintDots").innerHTML =
+    d.views.length > 8
+      ? `<span class="hcount">${hint.k + 1} / ${d.views.length}</span>`
+      : d.views.map((_, i) => '<i class="' + (i <= hint.k ? "on" : "") + '"></i>').join("");
   const tech = v.tech !== undefined ? v.tech : d.hardest;
   $("hintGuide").hidden = !GAME.guide || !TT.guide(tech); // games without a guide, or a technique without an example, do not show the link
   $("hintGuide").dataset.tech = tech;
@@ -386,24 +390,7 @@ function openGuide(tech) {
 function menuItem(id, icon, label, small, cls) {
   return `<button type="button" id="${id}" class="${cls || ""}"><svg class="i" viewBox="0 0 24 24">${icon}</svg>${label}${small ? `<small>${small}</small>` : ""}</button>`;
 }
-const IC = {
-  check: '<path d="M4 12l5 5L20 6"/>',
-  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  restart: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-  pause: '<path d="M9 5v14M15 5v14"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-  share: '<path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  sliders:
-    '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
-  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  pen: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>',
-  // the seal's three (statui.js): a bolt for Performance, a brain for Skill, a target for Focus
-  bolt: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
-  brain:
-    '<path d="M12 5.5a3 3 0 0 0-5.4-1.8A3 3 0 0 0 4 8a3 3 0 0 0 .5 5.3A3.2 3.2 0 0 0 7 18.5a3 3 0 0 0 5 1.2z"/><path d="M12 5.5a3 3 0 0 1 5.4-1.8A3 3 0 0 1 20 8a3 3 0 0 1-.5 5.3 3.2 3.2 0 0 1-2.5 5.2 3 3 0 0 1-5 1.2z"/><path d="M12 5.5v14.2"/>',
-  target: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/>',
-};
+// The icons (IC) are in icons.js, from tools/look/look.json.
 // A pause you take yourself (tap the clock, or Pause in the menu): the time stops and the board is covered until you
 // tap it. Not in a timed trial, where the clock is the point. A break you did not announce is judged after the game
 // (route.js judgeMoves: away).
@@ -432,7 +419,7 @@ function showMenu() {
           ? ""
           : menuItem("mReveal", IC.eye, tr("Give up"), meta.trial ? tr("counts as a time out") : tr("ends the board"))
         : menuItem("mCheck", IC.check, tr("Check for errors"), (meta.checks ? tr("used {n}×", { n: meta.checks }) + " · " : "") + tr("counts as a hint")) +
-          menuItem("mReveal", IC.eye, reveal ? tr("Hide solution") : tr("Show solution"), reveal ? "" : tr("counts as given up"))) +
+          menuItem("mReveal", IC.eye, reveal ? tr("Hide the solution") : tr("Give up"), reveal ? "" : tr("shows the solution"))) +
       menuItem("mRestart", IC.restart, tr("Start over")) +
       (meta.trial || solved ? "" : menuItem("mPause", IC.pause, tr("Pause"), tr("the time stops"))) +
       `</div><div class="menu">` +
@@ -474,9 +461,9 @@ function showMenu() {
         setTimeout(
           () =>
             confirmSheet({
-              title: tr("Show the solution?"),
-              text: tr("The puzzle then won't count as solved in your statistics. You can hide the solution again afterwards."),
-              ok: tr("Show solution"),
+              title: tr("Give up?"),
+              text: tr("The solution is shown, and the puzzle won't count as solved in your statistics. You can hide the solution again afterwards."),
+              ok: tr("Give up"),
               onOk: toggleReveal,
             }),
           280,
@@ -597,7 +584,7 @@ function showRating() {
     .map((i) => {
       const used = uses[i] > 0;
       return (
-        `<li class="${used ? "" : "unused"} ${i === hardestIdx ? "hardest" : ""}"><span class="lv">${TT.num(TT.unitOf(i))}</span><span class="name"${i === hardestIdx ? ` data-hardest="${tr("hardest")}"` : ""}>${TT.label(i)}</span>` +
+        `<li class="${used ? "" : "unused"} ${i === hardestIdx ? "hardest" : ""}"><span class="name"${i === hardestIdx ? ` data-hardest="${tr("hardest")}"` : ""}>${TT.label(i)}</span>` +
         `<span class="n">${used ? "×" + uses[i] : "–"}</span><span class="d">${TT.desc(i)}</span></li>`
       );
     })
@@ -643,13 +630,13 @@ function effortStrip(g) {
     const h = e ? Math.max(4, (H * e) / mx) : 2,
       top = e && Math.abs(e - g.hard.e) < 0.06;
     s +=
-      `<rect x="${(i * bw + 0.5).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${e ? (top ? "var(--stamp)" : "var(--indigo)") : "var(--grid)"}"` +
+      `<rect x="${(i * bw + 0.5).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${e ? (top ? "var(--ink)" : "var(--you)") : "var(--grid)"}"` +
       ` data-tip="${tr("Step {k} of {n}:", { k: i + 1, n })} ${e ? tr("effort {x}", { x: dec(e) }) : tr("direct number")}"/>`;
   });
   return (
     s +
     `<text x="0" y="${H + 11}" font-size="10" fill="var(--mute)">${tr("first number")}</text><text x="${W}" y="${H + 11}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("last number")}</text></svg>` +
-    tldr(esc(tr("Tallest bar: the hardest step.")), esc(tr("Each bar is one number in the solution. Tall bars are heavy steps, the red one is the heaviest, the grey ones are direct numbers.")))
+    tldr(esc(tr("Tallest bar: the hardest step.")), esc(tr("Each bar is one number in the solution. Tall bars are heavy steps, and the heaviest stands out; the grey ones are direct numbers.")))
   );
 }
 // Why exactly this pattern is easy or hard to spot
@@ -806,10 +793,14 @@ function profileHtml(g0) {
   );
 }
 
+// The solved page: one report of the game (2 Dec. 2026). While the route analysis runs it shows what is known; when the
+// analysis and the statistics are done (analysis.js), it is drawn again in one go, never filled in piece by piece. In a
+// mode it leads with the mode's own aim (newgame.js modeOutcome); the streak is on the daily card, not here.
 function showSolved(rec) {
   if (view !== "game") return;
-  const st = streaks();
-  const gNow = games.find((g) => g.id === rec.id);
+  const gNow = games.find((g) => g.id === rec.id),
+    done = !!(gNow && gNow.moves && !gNow.routePending),
+    out = done ? modeOutcome(gNow) : null;
   let record = "";
   if (rec.solved && !rec.hints) {
     const prev = games.filter(
@@ -820,19 +811,21 @@ function showSolved(rec) {
     else if (!prev.length)
       record = `<span class="record">${tr("First solve on {size}, grade {g} without hints", { size: rec.cols + "×" + rec.rows, g: gBand(rec) })}</span>`;
   }
+  // the grade once, as it was played (with a pencil mark when you pencilled)
   const facts = [
-    esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)),
+    esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)) + (penUsed(rec) === true ? " ✎" : ""),
     rec.cols + "×" + rec.rows,
     rec.daily ? tr("Daily puzzle") : "",
     rec.solved ? "" : fmt(rec.ms), // a solved game's time has its own line below, with the bar once the seal has come
     rec.hints ? (rec.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: rec.hints })) : tr("no hints"),
-    st.current > 1 ? tr("{n} days in a row", { n: st.current }) : "",
   ].filter(Boolean);
   openSheet(
     // the 解 stamp until the route analysis is done; then the seal (statui.js) takes its place, with the time's bar
-    `<div class="solved v2"><div class="shead"><div id="sStamp">${gNow && gNow.seal && !gNow.routePending ? sealHtml(gNow.seal, { id: "sealBtn" }) : `<div class="smallstamp" aria-hidden="true">解</div>`}</div>` +
+    `<div class="solved v2" data-id="${esc(rec.id)}"><div class="shead"><div id="sStamp">${gNow && gNow.seal && !gNow.routePending ? sealHtml(gNow.seal, { id: "sealBtn" }) : `<div class="smallstamp" aria-hidden="true">解</div>`}</div>` +
       `<div><h2>${rec.solved ? tr("Solved!") : tr("Filled in")}</h2><p class="sub">${facts.join(" · ")}</p></div></div>${record}` +
-      (rec.solved ? `<div id="sMeter">${sealMeterHtml(gNow && !gNow.routePending ? gNow : rec)}</div>` : "") +
+      (out ? `<p class="modelead">${esc(out.lead)}</p>` : "") +
+      // the time's bar, but not in Relax, where the clock is no aim
+      (rec.solved && rec.mode !== "relax" ? `<div id="sMeter">${sealMeterHtml(gNow && !gNow.routePending ? gNow : rec)}</div>` : "") +
       (rec.solved ? "" : `<p class="sub">${tr("The solution was shown along the way, so it doesn't count as solved.")}</p>`) +
       `<div id="takeaway">${
         gNow && gNow.moves && !gNow.routePending
@@ -841,15 +834,20 @@ function showSolved(rec) {
             ? `<p class="sub mwait">${tr("Finding the moments worth a second look …")}</p>`
             : ""
       }</div>` +
-      `<div class="actions sbtns"><span id="sPractice"></span><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button></div>` +
+      // your own game, move by move, with the hint at each (3 Dec. 2026)
+      (done && gNow.code && gNow.moves.length
+        ? `<button class="secondary rpbtn" type="button" id="sReplay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC.replay}</svg>${tr("Go through your game")}</button>`
+        : "") +
+      `<div class="actions sbtns"><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button><span id="sPractice"></span></div>` +
       `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
       `<div id="focusLine">${gNow && !gNow.routePending ? focusNoteHtml(gNow) : ""}</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="sStats">${tr("Statistics")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
-      if (gNow && gNow.moves && !gNow.routePending) {
+      if (done) {
         bindAfterGame(b, gNow);
         fillPractice(b, gNow);
-        sealFill(b, gNow);
+        const sb = b.querySelector("#sealBtn");
+        if (sb) sb.onclick = () => sealSheet(gNow, () => showSolved(gNow));
       }
       b.querySelector("#sNew").onclick = () => {
         closeSheet();
@@ -862,6 +860,15 @@ function showSolved(rec) {
           setTimeout(() => showRoute(g, () => showSolved(rec)), 280);
         }
       };
+      const rp = b.querySelector("#sReplay");
+      if (rp)
+        rp.onclick = () => {
+          const g = games.find((x) => x.id === rec.id);
+          if (!g || !g.moves) return;
+          const i = g.moves.findIndex((m) => replayMark(m));
+          closeSheet();
+          setTimeout(() => showReplay(g, () => showSolved(rec), Math.max(0, i)), 280);
+        };
       b.querySelector("#sFinal").onclick = () => {
         const g = games.find((x) => x.id === rec.id);
         if (g) showFinal(g, () => showSolved(rec));
@@ -884,7 +891,7 @@ function fillPractice(root, g) {
   if (!slot) return;
   const w = whatToPractise(),
     L = w ? w.L : null;
-  slot.innerHTML = L ? `<button class="secondary big" type="button" id="sPractise">${tr("Practise {tech}", { tech: TT.lower(L) })}</button>` : "";
+  slot.innerHTML = L ? `<button class="secondary" type="button" id="sPractise">${tr("Practise {tech}", { tech: TT.lower(L) })}</button>` : "";
   const b = slot.querySelector("#sPractise");
   if (b)
     b.onclick = () => {

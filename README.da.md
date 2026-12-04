@@ -27,15 +27,17 @@ web/
     js/code.js       opgavekoder
     js/gradew.js     vægtene til sværhedsgraden (genereret, se nedenfor)
     js/worker.js     baggrundsarbejde: generering og analyse
-  sudoku/            samme filer for Sudoku, plus css/sudoku.css (farve og stempel)
+  sudoku/            samme filer for Sudoku
   files.json         appenes scripts i lag, og hvad workeren og offline-kopien skal bruge (se nedenfor)
   shared/
-    css/app.css    udseende
+    css/app.css    udseende; farverne kommer fra tools/look/look.json (én betydning hver), ligesom
+    js/icons.js    ikonerne (tools/look/gen.py skriver begge)
     js/data.js     dataregistret: hver gemt nøgle, dens eksport, fletning og nulstilling, og dataversionen
     js/lang/da.js  danske tekster (begge spil)
     js/tutor.js    den ene løser: hints, den billigste vej og generatorens stige; begge spil via boardModel
     js/grade.js    sværhedsgrad: indsats pr. skridt, top og mængde
     js/route.js    ruteanalyse af spillerens træk
+    js/replay.js   gennemgang af et færdigt spil træk for træk, med det hint spillet ville have givet ved hvert
     js/drillgen.js finder træningspositioner (kører i workeren); js/drill.js træningsskærmene;
                    js/games.js træningsspillene (Kaskade, Hvad ændrede sig?, Ryd op, Tæl dem, Lynsvar)
     js/campaign.js kampagnen: ét trin per teknik, plader uden hints, holdt uden for statistikken

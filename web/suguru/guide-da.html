@@ -107,7 +107,7 @@ section.practice p { margin: 8px 0 0; color: var(--mute); font-size: 13.5px; }
   <header>
     <div class="stamp" aria-hidden="true">数</div>
     <h1>Suguru-strategier</h1>
-    <p class="lede">De femten teknikker, som spillets sværhedsvurdering bruger, fra de letteste til de sværeste. Tryk på tegningen eller på Næste for at gå et trin frem.</p>
+    <p class="lede">Teknikkerne, som spillets sværhedsvurdering bruger, fra de letteste til de sværeste. Tryk på tegningen eller på Næste for at gå et skridt frem.</p>
   </header>
 
   <div class="legend" aria-label="Sådan læser du tegningerne">
@@ -134,7 +134,7 @@ section.practice p { margin: 8px 0 0; color: var(--mute); font-size: 13.5px; }
       <li>Find felter med to muligheder og tal med to pladser i en region, og se om de kan kædes sammen. Start med ét tal ad gangen.</li>
       <li>Først når intet andet virker: antag et tal og følg det. Begynd med kun det ene tal, så alle tal, og prøv til sidst begge veje.</li>
     </ol>
-    <p>I spillet måles en opgaves sværhed som indsats: det tungeste skridt plus et tillæg for, hvor mange tunge skridt der er. Niveauet ved hver teknik herunder er teknikkens plads fra let til svær, ikke opgavens sværhedsgrad. Eksemplerne med mærket "Fra en rigtig opgave" er hentet direkte fra generatoren, og alle påstande er kontrolleret mod opgavernes løsninger.</p>
+    <p>I spillet måles en opgaves sværhed som indsats: det tungeste skridt plus et tillæg for, hvor mange tunge skridt der er. Teknikkerne herunder kommer i rækkefølge fra let til svær; den rækkefølge er ikke en opgaves sværhed. Eksemplerne med mærket "Fra en rigtig opgave" er hentet direkte fra generatoren, og alle påstande er kontrolleret mod opgavernes løsninger.</p>
   </section>
 </main>
 
@@ -248,14 +248,13 @@ function build(saved) {
     pos[ex.id] = saved && saved[ex.id] !== undefined ? Math.min(saved[ex.id], ex.frames.length - 1) : 0;
     const link = document.createElement("a");
     link.href = "#" + ex.id;
-    link.innerHTML = `<b>${num(ex.level)}</b>${ex.name}`;
+    link.textContent = ex.name;
     toc.appendChild(link);
-    const dots = Array.from({ length: ORDER.length }, (_, j) => `<i class="${j < num(ex.level) ? "on" : ""}"></i>`).join("");
     const a = document.createElement("article");
     a.id = ex.id;
     a.innerHTML = `
       ${i ? "<hr>" : ""}
-      <div class="kicker"><span class="dots" aria-hidden="true">${dots}</span>Niveau ${num(ex.level)} · ${NAMES[ex.level]}${ex.real ? '<span class="real">Fra en rigtig opgave</span>' : ""}</div>
+      <div class="kicker">${NAMES[ex.level]}${ex.real ? '<span class="real">Fra en rigtig opgave</span>' : ""}</div>
       <h2>${ex.name}</h2>
       <p class="rule">${ex.rule}</p>
       <figure>
