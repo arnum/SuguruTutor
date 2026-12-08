@@ -20,7 +20,8 @@ function loadPuzzle(p, saved, opts = {}) {
   peerSets = boardModel(G, p.region).peers.map((x) => new Set(x));
   entries = saved ? saved.entries : new Array(n).fill(0);
   notes = saved ? saved.notes : new Array(n).fill(0);
-  chainLoad(saved && saved.chain); // the chain tool's colours and links (chains.js)
+  chainLoad(saved && saved.chain); // the colours (chains.js)
+  supLoad(saved && saved.sup); // a Suppose in progress (suppose.js)
   undoStack = [];
   selected = -1;
   reveal = false;
@@ -31,6 +32,7 @@ function loadPuzzle(p, saved, opts = {}) {
   solved = saved ? !!saved.solved : false;
   clockAcc = saved ? saved.elapsed : 0;
   clockSince = null;
+  clockStop = saved && saved.stop ? saved.stop : null; // a stop of the clock that went on across a restart (core.js)
   meta =
     saved && saved.meta
       ? saved.meta
@@ -59,7 +61,7 @@ function loadPuzzle(p, saved, opts = {}) {
 }
 function saveCurrent() {
   if (!P) return;
-  store.set("current", { puzzle: P, entries, notes, chain: chainEmpty() ? undefined : chainState, elapsed: elapsed(), solved, meta });
+  store.set("current", { puzzle: P, entries, notes, chain: chainEmpty() ? undefined : chainState, sup: supSave(), elapsed: elapsed(), solved, meta, stop: clockStop || undefined });
 }
 function recordGame(won) {
   if (!P || !meta) return;
@@ -78,6 +80,9 @@ function recordGame(won) {
     npk: P.grade && P.grade.np ? P.grade.np.peak : null, // and its peak and load
     npl: P.grade && P.grade.np ? P.grade.np.load : null,
     pen: meta.pen || 0, // number of pencil notes written in the game (0 = played without pencil)
+    col: meta.col || undefined, // colours put on (chains.js): the aid "colours" (core.js aidOf)
+    sups: meta.sups || undefined, // times Suppose was used (suppose.js): the aid "Suppose"
+    sg: meta.sups && P.grade && P.grade.sg != null ? P.grade.sg : undefined, // the grade with Suppose (grade.js)
     penOn: noPen() || meta.trial ? undefined : 1, // the setting "with pencil": the game counts as with pencil, notes or not
     peak: P.grade ? P.grade.peak : null,
     load: P.grade ? P.grade.load : null,
@@ -126,8 +131,6 @@ function recordGame(won) {
   games = games.filter((g) => g.id !== rec.id);
   games.push(rec);
   saveGames();
-  // the mode moves once the route analysis is done (analysis.js startRoute); a game without moves to analyse, now
-  if (!meta.moves.some((m) => m.v && !m.u && !m.h)) modeAfterGame(rec);
   return rec;
 }
 

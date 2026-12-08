@@ -20,7 +20,7 @@ const DATA_KEYS = {
   archive: { mine: true, reset: true, about: "your older games, compressed (exported with history)" },
   current: { mine: true, about: "the game in progress" },
   statrec: { mine: true, reset: true, about: "the statistics' record, read from the games (a cache)" },
-  play: { mine: true, exp: "play", merge: "fill", reset: true, about: "the modes' distances from your Skill (Learn: per technique)" },
+  play: { mine: true, exp: "play", merge: "fill", reset: true, about: "before 3 Dec. 2026: the modes' distances from your Skill (now fixed; emptied by step 6)" },
   drills: { mine: true, exp: "drills", merge: "drills", about: "practice ratings, rounds and logs, per drill" },
   drillstash: { mine: true, about: "practice boards made ahead (a cache)" },
   practicelog: { mine: true, exp: "practiceLog", merge: "list", about: "every practice board (for tuning par)" },
@@ -106,7 +106,7 @@ function wipeGuest() {
 // ---------- The data's version, and the steps from older versions (used at start, and on an import's data)
 // d has the export's shape: { history, drills, practiceLog, campaign, trials, training }; at start also { current, ui,
 // settings } (start: true), for the steps that touch this device's own keys. Each step moves d from v - 1 to v.
-const DATA_V = 5;
+const DATA_V = 6;
 const upL = (L) => (typeof L === "number" && L >= 4 ? L + 1 : L); // numeric: the codes before 26 Nov. 2026, renumbered
 const upLv = (x) => (typeof x === "number" && Math.floor(x / 100) >= 4 ? x + 100 : x);
 const upKeys = (o) => {
@@ -185,6 +185,10 @@ const DATA_STEPS = {
     if (d.play) d.play = {};
     if (d.drills && DATA_HOOKS.drills) d.drills = DATA_HOOKS.drills.upgrade(d.drills);
     if (d.start && d.current && d.current.meta) strip(d.current.meta);
+  },
+  // 3 Dec. 2026: the modes are fixed distances from your Skill (newgame.js MODE), so the stored distances go
+  6: (d) => {
+    if (d.play) d.play = {};
   },
 };
 function dataUpgrade(d, from) {

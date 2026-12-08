@@ -5,6 +5,75 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-07a
+
+### Added
+- **Suppose:** "what if this cell is 4?" as a tool beside the pencil. Tap Suppose, then a cell and its number: the
+  board gets a frame in the assumption's colour and you play on in that layer (the pencil and its help work as usual).
+  You end it yourself: **It fails** (the cell loses the number), **Keep** (its numbers become real) or **Drop**; **Other
+  way** tries a second number from the board as it was, with the first way's numbers as small marks, and **Keep
+  shared** keeps what both ways give. Undo past the assumption drops it. A guess is not forbidden, but it is on the
+  record: each use is logged at its place, and the route analysis and Go through your game mark it like a hint. Not in
+  the timed trial.
+- **The pencil's help is a setting** (Settings → Help while playing): placing a number takes it from the pencil marks
+  of the cells around it. Off, the pencil is just a pencil. On by default, as before.
+- **Each stop of the clock is logged** (a pause, the app in the background or the phone locked, leaving the game), at
+  its place and with its length. The move whose search it cut is not judged as an ordinary search, and the route
+  analysis and Go through your game show where it was: a break in the chain of thought.
+
+### Changed
+- **The solved page is quiet:** "Good job!", your time against your normal, in a mode the next game's target, and the
+  next puzzle. Beyond that it speaks only when there is something to say: a pattern you missed that cost 30 s or more
+  (on its board), or your first find of a technique on your own. Errors alone are not worth a second look. The route
+  analysis, Go through your game, the board and the seal's details are one tap away. Before, the same report came
+  after every game and turned into noise.
+- **The time's line reads one way:** always "Faster than 70 % of your normal" (before, "slower than" on the other side,
+  which read as a second scale), and your normal is drawn as its shape, thick where most of your times fall and thin
+  at the tails, with your time as a mark on it. Before, a band with two end points said nothing of how the times
+  spread.
+- **The route analysis is the map:** its chart is now a race, your time so far against the expected time along the
+  plan (the puzzle's easiest route as it stood at the start), with two strips under it, your moves and the plan's
+  steps, coloured by technique family from the singles (light) to the what-ifs (dark). An error on the board is shaded
+  and the plan faded there; stops of the clock and uses of Suppose are marked. A tap on a move opens it in Go through
+  your game. Before, each move's technique level over time, which said little when most moves were at the bottom.
+  "Time per technique" went (the statistics have it); the lapses stay.
+- **Go through your game is the GPS:** its verdict on your move comes from the hint at that board ("You used pairs;
+  the hint's way was a hidden single"), no longer from the route analysis. The two answer different questions.
+- **Chains became Colours:** two highlighters and one gesture. Tap a pencil mark once for A, twice for B, a third time
+  to clear it; tap a cell away from its marks to colour the cell. Choosing a number is optional. The colours mean what
+  you say they mean: the app adds no logic to them (it no longer shows a coloured cell's number in the others of its
+  colour). The guide is rewritten for the colours and Suppose.
+- **The aids have a scale:** no aid, colours, pencil, Suppose, hint. A game is marked by the most it used ("with
+  pencil", "with Suppose" beside its grade), and the charts draw each game's dot by its aid (a disc, a diamond, a
+  square, a triangle; hollow with a hint), with a filter on "Difficulty over time" to compare games with the same aid.
+  Only a hint makes a game "with help".
+- **A grade per aid:** colours keep the grade without pencil (they no longer count as pencil), the pencil has the grade
+  with pencil, and Suppose its own: each chain or what-if step moves halfway towards the same step priced as the
+  technique a rung lower. Halfway is a guess until there are games played with Suppose.
+- **Skill's band is back along the line** in the Skill chart, as a ribbon: how sure Skill was at each game, not only
+  now. "Below the band" judges each game against the band as it was then, not today's. To keep it fast, a rebuild
+  works out the band for every fifth of the latest 80 games (the chart joins them) and each new game gets its own: a
+  rebuild of your 337 games takes about 0.25 s instead of 0.1 s (a band on every game would be 3.2 s), and a game
+  11 ms more.
+- **The statistics' reference time is refitted on your export of 3 Dec.** (337 games, 9151 moves, from 243): your Skill
+  6.28 → 6.32, Focus over your last 50 games 104 → 103, their Performance 6.11 → 6.18. Longer what-ifs now count as
+  taking longer (the length term 0.05 → 0.16). The record is rebuilt once (model version 2026-12-06a, with the band above). Both test
+  suites pass (`sim.js` 34/34, `realpath.js` 16/16). Skill reads speed as well in a busy room as in a quiet one: the
+  0.70 of 28 Nov. was the noise of one run (now three seeds, 1.06). Sudoku's copy of the reference follows.
+- **The modes are fixed distances from your Skill:** Relax a grade under it, Challenge half a grade over it, Learn the
+  technique's band + 0.3. Skill does the adapting, so the modes rise and fall with it. Before, each mode moved its
+  distance after every game, and no rule for that could settle: whether a game went at your normal pace does not
+  depend on how hard the puzzle was (your normal is for that grade), so a pace rule only climbs and the stall rule only
+  sank (your Relax had reached −1.9 of −2). The stored distances are emptied once (data step 6). A rule that does
+  follow difficulty (a game's slowest searches against what the board expects) waits for more data.
+- **The solved page says the next game's target** in Relax, Challenge and Learn: "The next one: Master 7.1" (Learn:
+  with its technique, and how often you found it). The time's bar shows in Relax too.
+
+### Removed
+- **The links** of the chain tool (strong and weak lines between marks): they made the tool hard to use. Saved games
+  with links drop them.
+- **From the solved page:** Well done, the route line and the practice suggestion (home, Statistics and Learn have it).
+
 ## 2026-12-03a
 
 ### Added

@@ -7,7 +7,7 @@
 // screens round them (grades to one decimal, Focus to a whole %).
 
 const SM = {
-  V: "2026-12-02b", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
+  V: "2026-12-06a", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
   N_NORMAL: 15, // your normal: the median of your last N readings on a board size
   FOCUS_MIN: 3, // Focus waits for this many readings of your own: before that there is no usual to compare with
   SESSION_GAP: 1800, // seconds without play that end a session; the normal is held still during a session
@@ -38,6 +38,12 @@ const SM = {
   Z90: 1.645,
   DRAWS: 301, // draws for the expected time (its median)
   SAMPLES: 200, // draws for Skill's band
+  // Skill's band per game (6 Dec. 2026): worked out for each new game, and in a rebuild for every BAND_EVERY-th of the
+  // last BAND_LAST games (what the Skill chart shows) and the newest; the chart joins them into a ribbon. A band for
+  // every game was 95 % of a rebuild (2.7 s of 2.8 s for 243 games), so on 2 Dec. only the current Skill had one; now a
+  // rebuild of 337 games takes about 0.25 s instead of 0.1 s, and each new game 11 ms more.
+  BAND_LAST: 80, // a little more than the chart's 60, as games without a Performance (4×4, unsolved) count too
+  BAND_EVERY: 5,
   PER_GRADE: (typeof STAT_REF !== "undefined" && STAT_REF.perGrade) || 1.7, // one grade of speed: how much longer the
   // hard steps take per grade, measured on exports at the profile's size (tools/stats/fit_reference.py)
 };
@@ -115,7 +121,9 @@ function smSteps(g) {
         U,
         miss: m.cls === "hint" || m.cls === "guess" || !!m.chk || !!m.hint,
         marked: m.cls === "hint" || !!m.hint,
-        away: !!m.away, // you were away (route.js judgeMoves): in the time, not in Focus or Skill
+        // you were away (route.js judgeMoves; a stop of the clock cut the search), or the search held a Suppose: in the
+        // time, not in Focus or Skill
+        away: !!m.away || !!m.supd,
         t: (m.dt || 0) / 1000 + pend,
         own: (m.dt || 0) / 1000,
         wrong,
@@ -548,7 +556,8 @@ function smPlace(draws, sec) {
 }
 
 // The seal for a game, from the record before it; then the record is updated with the game.
-function statAddGame(R, g) {
+// band: work out Skill's band for this game's seal too (skillLo, skillHi; about 10 ms)
+function statAddGame(R, g, band = false) {
   const f = smFacts(g);
   if (f.start - R.lastEnd > SM.SESSION_GAP) R.sessStart = f.start;
   let seal = null;
@@ -558,7 +567,7 @@ function statAddGame(R, g) {
     // sess: the session's start (seconds), so the statistics can mark sessions
     seal = { v: SM.V, focus: fo ? fo.focus : null, focusLo: fo ? fo.lo : null, focusHi: fo ? fo.hi : null, nBasic: f.nBasic, sess: R.sessStart };
     if (smFitted() && cells >= SM.MIN_CELLS) {
-      const sk = smSkill(R, false), // the value only: the band is for the current Skill (smSkillNow)
+      const sk = smSkill(R, band), // the band only where asked for: it is most of the cost
         ex = smExpected(R, f, sk.spotting),
         parts = sk.speedParts;
       // a step got past with help costs the time spent plus your median find time for it (Performance only)
@@ -570,6 +579,8 @@ function statAddGame(R, g) {
         perfLo: pg(ex.lo),
         perfHi: pg(ex.hi),
         skill: sk.grade,
+        skillLo: sk.lo,
+        skillHi: sk.hi,
         rep: sk.repertoire,
         speed: sk.speed,
         expected: ex.median,
@@ -605,12 +616,16 @@ function statAddCued(R, L, sec, ref, source) {
   if (sec >= 0) smPush(T.att, (sec / ref) * (SM.CUE[source] || 1), SM.WIN_FIND);
 }
 
+// Which games of a rebuild get a band: every BAND_EVERY-th of the last BAND_LAST, counted from the newest
+const smBandAt = (i, n) => i >= n - SM.BAND_LAST && (n - 1 - i) % SM.BAND_EVERY === 0;
 // Rebuild the record from the games (oldest first); returns the record and each game's seal by id
 function statRebuild(list) {
   const R = statRecNew(),
-    seals = {};
-  for (const g of list.slice().sort((a, b) => Date.parse(a.end) - Date.parse(b.end))) {
-    const s = statAddGame(R, g);
+    seals = {},
+    all = list.slice().sort((a, b) => Date.parse(a.end) - Date.parse(b.end));
+  for (let i = 0; i < all.length; i++) {
+    const g = all[i],
+      s = statAddGame(R, g, smBandAt(i, all.length));
     if (s) seals[g.id] = s;
   }
   return { R, seals };

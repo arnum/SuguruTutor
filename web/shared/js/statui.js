@@ -32,10 +32,11 @@ function statWhen(fn) {
 }
 // One game into the record; its seal into the game. An older seal stays where the game's moves are gone and the new one
 // would say less (a rebuild after a model change reads such games from their summary only).
-function statFeed(R, g, rebuild) {
+// band: Skill's band in the seal too (statmodel.js smBandAt: each new game, and part of the latest in a rebuild)
+function statFeed(R, g, rebuild, band = true) {
   let s = null;
   try {
-    s = statAddGame(R, g);
+    s = statAddGame(R, g, band);
   } catch (e) {
     return g.seal || null;
   }
@@ -51,15 +52,20 @@ function statBuild() {
   ST.busy = true;
   const R = statRecNew();
   let list = statAll().filter((g) => g.end).sort(byEnd),
-    i = 0;
+    i = 0,
+    late = false; // games that ended while the build ran: each gets its band
   const step = () => {
     const t0 = Date.now();
-    while (i < list.length && Date.now() - t0 < 30) statFeed(R, list[i++], true);
+    while (i < list.length && Date.now() - t0 < 30) {
+      statFeed(R, list[i], true, late || smBandAt(i, list.length));
+      i++;
+    }
     if (i < list.length) return setTimeout(step, 0);
     const more = statAll().filter((g) => g.end && Date.parse(g.end) / 1000 > R.lastEnd).sort(byEnd); // ended meanwhile
     if (more.length) {
       list = more;
       i = 0;
+      late = true;
       return setTimeout(step, 0);
     }
     ST.busy = false;
@@ -241,11 +247,33 @@ function expectedBefore(lv, rows, cols, grade) {
   const ex = curveExpected(lv, rows * cols);
   return ex ? Object.assign(ex, { place: (sec) => curvePlace(ex, sec) }) : null;
 }
-// A place in words: "faster than 70 % of your normal" or "slower than 80 % of your normal"
+// A place in words, always the same way round (7 Dec. 2026; before, "faster than 70 %" on one side and "slower than 80 %"
+// on the other, which read as two scales): "Faster than 70 % of your normal", "Faster than 8 % of your normal"
 function placeText(p) {
   if (p == null || !isFinite(p)) return "";
-  const n = Math.round(100 * (p >= 0.5 ? p : 1 - p));
-  return p >= 0.5 ? tr("Faster than {n} % of your normal.", { n }) : tr("Slower than {n} % of your normal.", { n });
+  return tr("Faster than {n} % of your normal.", { n: Math.round(100 * p) });
+}
+// Your normal's spread as a shape (7 Dec. 2026: before, a band with two end points, which said nothing of how the times
+// spread inside it): thick where most of your normal times fall, thin at the tails, like a flip-flop seen from above. A
+// lopsided log-normal through the median and the 10 % and 90 % points (the forecast's own draws are not kept).
+function normalShape(ex, at, H) {
+  const m = Math.log(ex.median),
+    sl = Math.max(0.05, (m - Math.log(ex.lo)) / 1.2816),
+    sh = Math.max(0.05, (Math.log(ex.hi) - m) / 1.2816),
+    dens = (x) => {
+      const z = (Math.log(x) - m) / (x < ex.median ? sl : sh);
+      return Math.exp(-0.5 * z * z);
+    };
+  const from = Math.max(1, ex.lo * 0.45),
+    to = ex.hi * 1.7,
+    pts = [];
+  for (let k = 0; k <= 48; k++) {
+    const x = from * Math.pow(to / from, k / 48);
+    pts.push([at(x), dens(x)]);
+  }
+  const top = pts.map(([px, d]) => `${px.toFixed(2)},${(H / 2 - (H / 2 - 1) * d).toFixed(2)}`),
+    bot = pts.map(([px, d]) => `${px.toFixed(2)},${(H / 2 + (H / 2 - 1) * d).toFixed(2)}`).reverse();
+  return `<polygon points="${top.concat(bot).join(" ")}" fill="var(--ink)" opacity="0.16"/>`;
 }
 // After a game: your time against your normal in one quiet line: the time, a thin bar with your normal's band and a tick
 // at its middle, and the place in words under it. A timed trial passes its limit instead (no band, the tick is the limit).
@@ -260,11 +288,27 @@ function timeMeterHtml(ms, ex, o = {}) {
     align = tick > 62 ? "translateX(-100%)" : tick < 38 ? "none" : "translateX(-50%)";
   const place = o.label ? "" : placeText(ex.place != null && typeof ex.place !== "function" ? ex.place : ex.place ? ex.place(t) : null);
   const tip = fmt(ms) + " · " + label + " " + estFmt(ref) + (place ? " · " + place : "");
-  const band = ex.lo && ex.hi ? `<span class="tm-band" style="left:${at(ex.lo).toFixed(1)}%;width:${(at(ex.hi) - at(ex.lo)).toFixed(1)}%"></span>` : "";
+  // with a spread: your normal as a shape and your time as a mark on it
+  if (ex.lo && ex.hi) {
+    const max2 = Math.max(t, ex.hi * 1.7) * 1.04,
+      at2 = (x) => Math.min(100, (100 * x) / max2),
+      tick2 = at2(ref),
+      align2 = tick2 > 62 ? "translateX(-100%)" : tick2 < 38 ? "none" : "translateX(-50%)",
+      H = 18;
+    return (
+      `<div class="tmeter shape" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">` +
+      `<b class="tm-t">${fmt(ms)}</b>` +
+      `<span class="tm-bar"><svg class="tm-svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${normalShape(ex, at2, H)}` +
+      `<line x1="${tick2.toFixed(2)}" x2="${tick2.toFixed(2)}" y1="1" y2="${H - 1}" stroke="var(--ink)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.6"/>` +
+      `<line x1="${at2(t).toFixed(2)}" x2="${at2(t).toFixed(2)}" y1="0" y2="${H}" stroke="var(--you)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>` +
+      `<span class="tm-lab" style="left:${tick2.toFixed(1)}%;transform:${align2}">${esc(label)} ${estFmt(ref)}</span></span></div>` +
+      (place ? `<p class="tm-place">${esc(place)}</p>` : "")
+    );
+  }
   return (
     `<div class="tmeter" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">` +
     `<b class="tm-t">${fmt(ms)}</b>` +
-    `<span class="tm-bar"><span class="tm-track"><span class="tm-fill" style="width:${at(t).toFixed(1)}%"></span>${band}` +
+    `<span class="tm-bar"><span class="tm-track"><span class="tm-fill" style="width:${at(t).toFixed(1)}%"></span>` +
     `<span class="tm-ref" style="left:${tick.toFixed(1)}%"></span></span>` +
     `<span class="tm-lab" style="left:${tick.toFixed(1)}%;transform:${align}">${esc(label)} ${estFmt(ref)}</span></span></div>` +
     (place ? `<p class="tm-place">${esc(place)}</p>` : "")
@@ -289,6 +333,45 @@ function focusNoteHtml(g) {
 
 // ---------- Charts
 const CW = 320;
+// A game's dot by its aid (7 Dec. 2026; core.js aidOf): no aid a disc, colours a diamond, pencil a square, Suppose a
+// triangle; with a hint the same shape hollow. So games with the same aid can be compared in every chart.
+function aidDot(cx, cy, g, fill, r = 4, edge = "var(--cell)") {
+  const a = aidTools(g),
+    hint = !!(g.hints || g.revealed),
+    f = hint ? "var(--cell)" : fill,
+    st = hint ? fill : edge,
+    w = hint ? 1.8 : 1.5,
+    p = (d) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  cx = +cx;
+  cy = +cy;
+  if (a === AID.COLOURS) {
+    const k = r * 1.3;
+    return p(`M${cx} ${(cy - k).toFixed(1)}L${(cx + k).toFixed(1)} ${cy}L${cx} ${(cy + k).toFixed(1)}L${(cx - k).toFixed(1)} ${cy}Z`);
+  }
+  if (a === AID.PENCIL) {
+    const k = r * 0.92;
+    return `<rect x="${(cx - k).toFixed(1)}" y="${(cy - k).toFixed(1)}" width="${(2 * k).toFixed(1)}" height="${(2 * k).toFixed(1)}" rx="1" fill="${f}" stroke="${st}" stroke-width="${w}"/>`;
+  }
+  if (a === AID.SUPPOSE) {
+    const k = r * 1.25;
+    return p(`M${cx} ${(cy - k).toFixed(1)}L${(cx + k * 0.95).toFixed(1)} ${(cy + k * 0.72).toFixed(1)}L${(cx - k * 0.95).toFixed(1)} ${(cy + k * 0.72).toFixed(1)}Z`);
+  }
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" stroke="${st}" stroke-width="${w}"/>`;
+}
+// The legend for the aids in a list of games (nothing when all were played without one)
+function aidLegend(list, col = "var(--ink)") {
+  const has = new Set(list.map(aidTools)),
+    hint = list.some((g) => g.hints || g.revealed);
+  if (has.size <= 1 && !has.has(AID.COLOURS) && !has.has(AID.PENCIL) && !has.has(AID.SUPPOSE) && !hint) return "";
+  const item = (a, label, h) =>
+    `<span><svg viewBox="-7 -7 14 14" width="13" height="13" aria-hidden="true">${aidDot(0, 0, { col: a === AID.COLOURS, pen: a === AID.PENCIL ? PEN_MIN : 0, sups: a === AID.SUPPOSE ? 1 : 0, hints: h ? 1 : 0 }, col, 4.2)}</svg> ${esc(label)}</span>`;
+  return (
+    [AID.NONE, AID.COLOURS, AID.PENCIL, AID.SUPPOSE]
+      .filter((a) => has.has(a))
+      .map((a) => item(a, aidName(a)))
+      .join("") + (hint ? item(AID.NONE, tr("with hints (hollow)"), true) : "")
+  );
+}
 function yTicks(lo, hi, max = 5) {
   const span = hi - lo,
     step = span > 6 ? 2 : span > 2.5 ? 1 : 0.5,
@@ -296,8 +379,9 @@ function yTicks(lo, hi, max = 5) {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 10) / 10);
   return out.length > max ? out.filter((_, i) => i % 2 === 0) : out;
 }
-// Skill as a line, its band where it is now (how sure the current Skill is; 2 Dec. 2026: no longer per game, which
-// cost most of a rebuild), each game's Performance as a dot (orange: below the band, a weaker game than your level)
+// Skill as a line with its band as a ribbon (how sure Skill was at each game: the seals that have a band, joined, and the
+// current one at the end; 6 Dec. 2026), each game's Performance as a dot (orange: below the band at that game, a weaker
+// game than your level)
 function skillChart(list, now) {
   const H = 170,
     X0 = 26,
@@ -305,8 +389,29 @@ function skillChart(list, now) {
     T = 10,
     B = 20;
   const pts = list.map((g) => g.seal);
-  const vals = pts.flatMap((s) => [s.perf, s.skill]).concat(now ? [now.lo, now.hi] : []).filter((v) => v != null && isFinite(v)),
-    half = now && now.lo != null ? (now.hi - now.lo) / 2 : 0.5; // the band's half-width, for "below the band"
+  const vals = pts.flatMap((s) => [s.perf, s.skill]).concat(now ? [now.lo, now.hi] : []).filter((v) => v != null && isFinite(v));
+  // the band at each game: from the seals that have one, joined straight between them; before the first, none
+  const known = pts.map((s, i) => (s.skillLo != null && s.skillHi != null ? [i, s.skillLo, s.skillHi] : null)).filter(Boolean);
+  if (now && now.lo != null) known.push([pts.length, now.lo, now.hi]);
+  const bandAt = (i) => {
+    if (!known.length || i < known[0][0]) return null;
+    for (let k = 0; k < known.length; k++) {
+      const [j, l, h] = known[k];
+      if (j === i) return [l, h];
+      if (j > i) {
+        const [j0, l0, h0] = known[k - 1],
+          f = (i - j0) / (j - j0);
+        return [l0 + (l - l0) * f, h0 + (h - h0) * f];
+      }
+    }
+    return [known[known.length - 1][1], known[known.length - 1][2]];
+  };
+  // below the band at that game (before the first band: below the current band's width around that game's Skill)
+  const half0 = now && now.lo != null ? (now.hi - now.lo) / 2 : 0.5,
+    below = (i, q) => {
+      const b = bandAt(i);
+      return b ? q.perf < b[0] : q.perf < q.skill - half0;
+    };
   const lo = Math.floor(Math.min(...vals) - 0.2),
     hi = Math.ceil(Math.max(...vals) + 0.2);
   const n = pts.length + (now ? 1 : 0),
@@ -317,7 +422,14 @@ function skillChart(list, now) {
   yTicks(lo, hi).forEach((v) => {
     s += `<line x1="${X0}" x2="${CW - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dec(v, v % 1 ? 1 : 0)}</text>`;
   });
-  if (now && now.lo != null) s += `<line x1="${x(pts.length)}" x2="${x(pts.length)}" y1="${y(now.lo)}" y2="${y(now.hi)}" stroke="var(--you)" stroke-width="8" stroke-linecap="round" opacity="0.2"/>`;
+  if (known.length >= 2) {
+    const idx = [];
+    for (let i = known[0][0]; i <= known[known.length - 1][0]; i++) idx.push(i);
+    const top = idx.map((i) => `${x(i)},${y(bandAt(i)[1])}`),
+      bot = idx.map((i) => `${x(i)},${y(bandAt(i)[0])}`).reverse();
+    s += `<polygon points="${top.concat(bot).join(" ")}" fill="var(--you)" opacity="0.13"/>`;
+  } else if (now && now.lo != null)
+    s += `<line x1="${x(pts.length)}" x2="${x(pts.length)}" y1="${y(now.lo)}" y2="${y(now.hi)}" stroke="var(--you)" stroke-width="8" stroke-linecap="round" opacity="0.2"/>`;
   s += `<polyline points="${line.map((p) => p[0] + "," + y(p[1])).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round"/>`;
   list.forEach((g, i) => {
     const q = g.seal,
@@ -325,9 +437,7 @@ function skillChart(list, now) {
         `${dShort(g.end)} · ${esc(BAND[gBand(g)])} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${fmt(g.ms)}: ` +
         tr("Performance {p}, Skill {s}", { p: gr1(q.perf), s: gr1(q.skill) }) +
         (g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : "");
-    s +=
-      `<circle cx="${x(i)}" cy="${y(q.perf)}" r="3.6" fill="${q.perf < q.skill - half ? "var(--warn)" : "var(--ink)"}" stroke="var(--cell)" stroke-width="1.5"/>` +
-      `<circle cx="${x(i)}" cy="${y(q.perf)}" r="11" fill="transparent" data-tip="${esc(tip)}"/>`;
+    s += aidDot(x(i), y(q.perf), g, below(i, q) ? "var(--warn)" : "var(--ink)", 3.6) + `<circle cx="${x(i)}" cy="${y(q.perf)}" r="11" fill="transparent" data-tip="${esc(tip + (aidText(g) ? " · " + aidText(g) : ""))}"/>`;
   });
   const last = line[line.length - 1];
   s += `<text x="${last[0] + 6}" y="${y(last[1]) + 4}" font-size="11" font-weight="700" fill="var(--ink)">${gr1(last[1])}</text>`;
@@ -338,6 +448,7 @@ function skillChart(list, now) {
     lgi(`<i style="background:var(--you);opacity:.2"></i>`, tr("how sure")) +
     lgi(`<i style="background:var(--ink);border-radius:50%"></i>`, tr("a game's Performance")) +
     lgi(`<i style="background:var(--warn);border-radius:50%"></i>`, tr("below the band")) +
+    aidLegend(list) +
     `</div>`;
   return s;
 }

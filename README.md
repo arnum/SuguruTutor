@@ -38,6 +38,8 @@ web/
     js/grade.js    difficulty: effort per step, peak and load
     js/route.js    route analysis of the player's moves
     js/replay.js   going through a finished game move by move, with the hint the game would have given at each
+    js/chains.js   the colours: two highlighters for pencil marks and cells
+    js/suppose.js  Suppose: try a number in a layer you end yourself (it fails, keep, both ways, drop)
     js/drillgen.js finding practice positions (runs in the worker); js/drill.js the practice screens;
                    js/games.js the practice games (Cascade, What changed?, Sweep, Count them, Quick call)
     js/campaign.js the campaign: one step per technique, boards without hints, kept out of the statistics
@@ -149,8 +151,10 @@ The sources are UTF-8. The build script compiles with `-encoding UTF-8`, so æ, 
 
 The number measures effort, not which technique is used. A human solution is simulated, and each step gets an effort
 from recognition, memory, length and overview. The puzzle's number is **peak** (the heaviest step) plus an addition for
-**load** (how many heavy steps there are). There are three numbers per puzzle: with pencil, without pencil and "as you
-used to play" for old games where it is not known. The grade can go above 10; level 9 covers everything from 9 up.
+**load** (how many heavy steps there are). There are four numbers per puzzle: with pencil, without pencil, with Suppose
+(the chains and what-ifs move halfway towards the technique a rung lower) and "as you used to play" for old games where
+it is not known. A game counts by the grade for the most it used of the board's tools: none or colours, the pencil,
+Suppose. Only a hint makes a game "with help". The grade can go above 10; level 9 covers everything from 9 up.
 
 The weights are in `tools/grade/weights.json` (Suguru) and `tools/grade/sudoku.json` (Sudoku).
 `python3 tools/grade/gen.py` writes them into `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` and

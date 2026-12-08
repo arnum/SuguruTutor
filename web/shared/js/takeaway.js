@@ -128,6 +128,43 @@ const momentSwitch = (mode, L) =>
     easy: [tr("What you found"), TT.beyond(L) ? tr("Just as easy then") : tr("Easy numbers then")],
     err: [tr("What you placed"), tr("The right number")],
   })[mode] || null;
+// ---------- The solved page's one thing to say (7 Dec. 2026: quiet unless there is something to say; before, the same
+// report after every game, noise after a couple of games). Worth saying: a pattern you missed that cost real time (a
+// lesson or a long search while easy numbers were ready, QUIET_COST seconds or more), and your first find of a technique
+// beyond the singles without help. An error is not, by itself: usually a slip. More is one tap away (the route analysis,
+// Go through your game).
+const QUIET_COST = 30;
+// Your first find of a technique without help: the earliest such move in this game whose technique no earlier game had
+// (found or met: the moves, or for older games their summary)
+function firstFind(g) {
+  if (!g.moves) return null;
+  const found = g.moves.map((m, i) => [m, i]).filter(([m]) => judged(m) && m.cls !== "wrong" && m.cls !== "guess" && TT.beyond(moveLevel(m)) && moveLevel(m) !== TT.GUESS);
+  if (!found.length) return null;
+  const met = new Set();
+  for (const x of games) {
+    if (x.id === g.id || !(x.end < g.end)) continue;
+    if (x.moves) x.moves.forEach((m) => m.cls !== "wrong" && moveLevel(m) && met.add(moveLevel(m)));
+    else ((x.route && x.route.ctx) || []).forEach((c) => met.add(c[0]));
+  }
+  const f = found.find(([m]) => !met.has(moveLevel(m)));
+  return f ? { L: moveLevel(f[0]), i: f[1] } : null;
+}
+function quietNote(g) {
+  const t = takeaway(g);
+  if (!t) return null;
+  const miss = t.moments.find((m) => m.mode !== "err" && m.cost >= QUIET_COST) || null,
+    first = firstFind(g);
+  return miss || first ? { miss, first } : null;
+}
+function quietHtml(g) {
+  const q = quietNote(g);
+  if (!q) return "";
+  let s = "";
+  if (q.first)
+    s += `<p class="qfirst"><b>${tr("A first")}</b> ${tr("You found {tech} on your own for the first time.", { tech: TT.lower(q.first.L) })} <button class="link" type="button" data-replay="${q.first.i}">${tr("See it")}</button></p>`;
+  if (q.miss) s += momentsHtml(g, [q.miss], tr("Worth a look"));
+  return `<div class="quiet">${s}</div>`;
+}
 // The board comes first: up to three moments, each on its board, with what happened in one line. On a phone one board at a
 // time (the lesson first; tap the board or the switch for your own move); on a wide screen both side by side.
 // A clean game shows the board as it ended.
@@ -137,10 +174,15 @@ function afterGameHtml(g) {
   const good = `<p class="mgood"><b>${tr("Well done")}</b> ${t.good}</p>`;
   // nothing worth a second look: a line, without a heading or the board again ("See board" has it)
   if (!t.moments.length) return `<div class="moment clean"><p class="mtext">${tr("Nothing worth a second look this time.")}</p>${good}</div>`;
-  const n = t.moments.length;
+  return momentsHtml(g, t.moments, null, good);
+}
+// The moments on their boards (a pager when more than one); head: a heading over them, tail: a line under them
+function momentsHtml(g, moments, head, tail = "") {
+  const n = moments.length;
   return (
     `<div class="moments">` +
-    t.moments
+    (head ? `<p class="mhead2"><b>${esc(head)}</b></p>` : "") +
+    moments
       .map((m, k) => {
         const sw = momentSwitch(m.mode, m.L);
         return (
@@ -158,7 +200,7 @@ function afterGameHtml(g) {
     (n > 1
       ? `<div class="mpager"><button type="button" data-step="-1" aria-label="${esc(tr("Previous"))}">‹</button><span class="mcount">1 / ${n}</span><button type="button" data-step="1" aria-label="${esc(tr("Next"))}">›</button></div>`
       : "") +
-    good +
+    tail +
     `</div>`
   );
 }

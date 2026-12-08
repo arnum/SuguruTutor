@@ -20,6 +20,10 @@ playing with the TV on, the kids around) moves it by its share; one evening bare
 - **C4** One grade of what you can solve equals one grade of speed (`PER_GRADE`, measured).
 - **C5** No trend with the puzzle's grade or the board size, in Focus or in Performance − Skill.
 
+`needs.js` counts, from every Suguru export, what each tuning item in TODO.md still needs (finds per technique,
+campaign boards, trials per size, games per size, hinted games); the summary at the top of the TODO's Tuning section is
+copied from it.
+
 They are tested three ways: `sim.js` (simulated players, abstract moves), `realpath.js` (simulated players solving real
 generated puzzles, their raw moves and hints going through the app's own route analysis), and `conditions.js` (every
 export).
@@ -42,22 +46,22 @@ export).
   hard step in under 0.6 × your normal) feeds the after-game note. Changing `MJ` bumps `MJ.V`, and the route version
   (`routeVer()`) makes the app analyse the games again.
 
-## The reference time of a move (`STAT_REF`, `fit_reference.py`, Suguru, 243 games, refitted 28 Nov 2026 on the games analysed again)
+## The reference time of a move (`STAT_REF`, `fit_reference.py`, Suguru, 337 games, refitted 4 Dec 2026 on the export of 3 Dec)
 On the log of seconds: `lv[level]` + places (2; 3 or more; and `pMoreBasic` × log(places ÷ 3) for the basics: with many
 moves available each is found sooner) + `fill`, `fill2` (basics: slowest about half way) + size × log(cells ÷ 36) +
 `len` × log(1 + length) (chains, what-ifs) + `gradeBasic` / `gradeHard` × (grade − 4). The first move of each game is
 left out; after a first fit, moves more than 8 times their prediction (interruptions) are left out and the fit repeated.
 Levels with fewer than 12 moves: the nearest fitted level below plus a line in log(rung)'s slope (rungs from the
 technique table). The reference is the fitted typical time × `expert` 0.5.
-`spread` 0.73 is the robust spread of one move (log); `spreadHard` 1.28 that of a hard step alone (a find takes 3 to 5
-times longer or shorter by itself), for the uncertainty of Skill's speed and the expected time's draws. `hardMid` 0.23:
+`spread` 0.73 is the robust spread of one move (log); `spreadHard` 1.22 that of a hard step alone (a find takes 3 to 5
+times longer or shorter by itself), for the uncertainty of Skill's speed and the expected time's draws. `hardMid` 0.22:
 the fitted player's hard steps against the fit, interruptions included, read as Skill reads finds (the middle-half
 mean of the logs). `readStart` (`readstart.js`, run by the fit with the new reference): the fitted player's typical
 game reading, read by `statmodel.js` itself (median over the exports' games at grade 4; `focus` with the wrong-number
 seconds, `time` without, `sd` its robust spread between games), where a player's normal starts.
-- **`gradeGame`** 0.14 (0.07 before the analyses were redone): at the game level, a game's basics take longer per grade beyond the moves (longer searches
+- **`gradeGame`** 0.13 (0.07 before the analyses were redone): at the game level, a game's basics take longer per grade beyond the moves (longer searches
   before an easy move in a harder puzzle). Focus's normal is moved to the game's grade by it (C5).
-- **`perGrade`** 1.82 (80 games): how much longer the hard steps take per grade at 6×6. One grade of
+- **`perGrade`** 1.94 (114 games; 1.82 on 80 before): how much longer the hard steps take per grade at 6×6. One grade of
   speed (a convention, measured; whole games grow less, ×1.32, because the basics barely do).
 Sudoku has no exports yet: its `statref.js` is a copy of Suguru's (`fit_reference.py --sudoku`, without the units Sudoku
 lacks or that mean another technique there), so Sudoku shows Focus only.
@@ -176,27 +180,32 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   grade scale. The drills and practice games have their own rating (drill.js): a Glicko rating on each board ladder,
   each board judged against the normal time for its step.
 
-## Where it stands (28 Nov 2026, the games analysed again with today's solver, the reference refitted)
-- Exports (seven files, 243 games after merging): C1 Performance − Skill median −0.06 (after the first 40 games; −0.11
-  in the first 40); C5 Performance − Skill per grade −0.01 (SE 0.06), Focus per grade −3 % (SE 3 %); with the old
-  reference on the new analyses they were −0.12 and −11 %, which the refit took out. By size Performance − Skill 5×5
-  +0.10, 6×6 −0.04, 7×7 −0.26: 22 of the 32 7×7 games are one evening (14 Nov), read against a borrowed normal (fewer
-  than 5 7×7 readings then), so this can't yet be told from that evening. Your Skill 6.2 (90 % 5.3 to 7.1): repertoire
-  6.4, speed −0.3 (`replay.js`).
+## Where it stands (4 Dec 2026, the reference refitted on the export of 3 Dec)
+- Exports (eight files, 337 games after merging; `conditions.js`): C1 Performance − Skill median −0.09 (after the first
+  40 games; −0.11 in the first 40); C5 Performance − Skill per grade −0.02 (SE 0.05), Focus per grade 0 % (SE 3 %). By
+  size Performance − Skill 5×5 −0.02, 6×6 −0.07, 7×7 −0.19 (−0.08 without the evening of 14 Nov). The refit moved your
+  Skill from 6.28 to 6.32 (repertoire 6.48, speed −0.20 → −0.16), Focus over your last 50 games 104 → 103, their
+  Performance 6.11 → 6.18. The length term grew (`len` 0.05 → 0.16): longer what-ifs take longer.
+- Earlier (28 Nov, 243 games): C1 −0.06, C5 −0.01 and −3 %; 7×7 −0.26 (then mostly the one evening).
+- Skill's band in the seals (6 Dec.): each new game, and in a rebuild every fifth of the latest 80 (`SM.BAND_LAST`,
+  `SM.BAND_EVERY`), so the Skill chart can draw a ribbon. Your 337 games rebuild in about 0.25 s with them, 0.1 s
+  without, 3.2 s with a band on every game (node on a laptop; a phone is about 4 times slower).
 - The review's checks on the exports (before the games were analysed again): seals identical whether or not the stored moves were marked (0 of 243 differ);
   a new player's first session (your games replayed as one) reads Focus median 97; your games in 12 shuffled orders
   end at Skill 6.28 ± 0.07 (your real order 6.26), change by a median 0.09 over 50 games (90 %: 0.28).
-- `sim.js` (about 25 minutes): 29/29 (28 Nov., again after the refit). Its players' hard techniques and their
+- `sim.js` (about 10 minutes): 34/34 (4 Dec., after the refit). Its players' hard techniques and their
   spotting by family come from the technique table: before, a list written before the mixed triple left it out, so a
   player who spots everything never found one (the repertoire check caught it). The board-size check is on the mean of
   three seeds, as one seed wanders ±0.2 grade. Measured, not limits: a TV habit in a third of the games costs Skill
   0.18 grade; a busy room 0.19, steady over time; a player who doesn't change wanders by 0.13 grade (sd of 100-game
   means); hard steps growing more steeply with the board than the reference (+0.3 in the exponent) put 5×5 between 0.06
   and 0.27 grade above 7×7 (one seed each run, so within that wander).
-- `realpath.js` (about 15 minutes; `POOL_CACHE` keeps the 252 generated puzzles): 15/16 since the refit. In a busy room
-  (interruptions in 40 % of the games) 10 % faster hard steps show 0.70 of the quiet room's gain, below the 0.8 wanted;
-  on the same puzzles the old reference gave 0.81 (0.80 with the old profile). The refit's smaller `hardMid` (0.23
-  against 0.29) is the likely cause; see Tuning in TODO.md.
+- `realpath.js` (about 25 minutes; `POOL_CACHE` keeps the 252 generated puzzles): 16/16 (4 Dec.). In a busy room
+  (interruptions in 40 % of the games) 10 % faster hard steps show 1.06 of the quiet room's gain, summed over three
+  seeds. One run's ratio of two gains of about 0.15 grade swings by ±0.2 (0.86, 1.05 and 1.22 on single seeds and
+  pools), so the 0.70 of 28 Nov. was one such run, not a fault of the reading: the busy-room check now sums three seeds.
+  (Its last check had also stopped running when the seals stopped keeping Skill's band; it now takes the band from the
+  record after 10 games.)
 - In the app (headless Chrome, your merged history): the first reading of 243 games takes 5 to 9 s (after a build that
   changes the grading, 11 s: 4 s to regrade them first, as the statistics wait for that); a solved game gets
   its seal and is kept in the stored record, which a reload reads back without rebuilding.

@@ -125,18 +125,26 @@
 
   <p class="msg" id="msg" aria-live="polite"></p>
   <div class="trainbar" id="trainBar" hidden><span id="trainText"></span><button type="button" class="primary" id="trainNext">Next board</button></div>
-  <div class="chainbar" id="chainBar" hidden role="toolbar" aria-label="Colours and links">
-    <button type="button" data-tool="A" aria-pressed="false" aria-label="Colour A"><i class="cmark a" aria-hidden="true"></i>A</button>
-    <button type="button" data-tool="B" aria-pressed="false" aria-label="Colour B"><i class="cmark b" aria-hidden="true"></i>B</button>
-    <button type="button" data-tool="S" aria-pressed="false" aria-label="Strong link: only two places, or only two options"><i class="cline" aria-hidden="true"></i>Strong</button>
-    <button type="button" data-tool="W" aria-pressed="false" aria-label="Weak link: they see each other"><i class="cline w" aria-hidden="true"></i>Weak</button>
+  <div class="chainbar" id="chainBar" hidden role="toolbar" aria-label="Colours">
+    <span class="chint" id="chainHint"></span>
     <button type="button" id="chainClear" class="cclear">Clear</button>
-    <button type="button" id="chainHelp" class="chelp" aria-label="How the pencil and chains work">?</button>
+    <button type="button" id="chainHelp" class="chelp" aria-label="How the pencil, the colours and Suppose work">?</button>
+  </div>
+  <div class="supbar" id="supBar" hidden role="toolbar" aria-label="Suppose">
+    <p class="supwhat" id="supWhat"></p>
+    <div class="supbtns">
+      <button type="button" id="supFail">It fails</button>
+      <button type="button" id="supKeep">Keep</button>
+      <button type="button" id="supShared">Keep shared</button>
+      <button type="button" id="supOther">Other way</button>
+      <button type="button" id="supDrop">Drop</button>
+    </div>
   </div>
   <div class="pad" id="pad"></div>
   <div class="tools">
     <button type="button" id="noteBtn" aria-pressed="false"><svg class="i" data-ic="pen" viewBox="0 0 24 24"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/></svg>Pencil</button>
-    <button type="button" id="chainBtn" aria-pressed="false" aria-label="Colours and links for chains"><svg class="i" data-ic="chains" viewBox="0 0 24 24"><circle cx="6.5" cy="7" r="3.2"/><circle cx="17.5" cy="17" r="3.2"/><path d="M9.2 9.2l5.6 5.6"/></svg>Chains</button>
+    <button type="button" id="chainBtn" aria-pressed="false" aria-label="Colours: mark pencil marks and cells A or B"><svg class="i" data-ic="colours" viewBox="0 0 24 24"><circle cx="7.5" cy="12" r="4.5"/><rect x="13" y="7.5" width="9" height="9" rx="2"/></svg>Colours</button>
+    <button type="button" id="supBtn" aria-pressed="false" aria-label="Suppose: what if a cell is a number?"><svg class="i" data-ic="suppose" viewBox="0 0 24 24"><path d="M12 21v-6.5M12 14.5L6.5 9M12 14.5L17.5 9"/><circle cx="5.5" cy="6.5" r="2.5"/><circle cx="18.5" cy="6.5" r="2.5"/></svg>Suppose</button>
     <button type="button" id="eraseBtn"><svg class="i" data-ic="erase" viewBox="0 0 24 24"><path d="M20 20H8l-4-4a1.5 1.5 0 0 1 0-2.1L13.9 4a1.5 1.5 0 0 1 2.1 0l4 4a1.5 1.5 0 0 1 0 2.1L11 19M7 11l6 6"/></svg>Erase</button>
     <button type="button" id="undoBtn"><svg class="i" data-ic="undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
     <button type="button" id="hintBtn"><svg class="i" data-ic="hint" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2.2h5c.1-1 .5-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Hint</button>
@@ -175,8 +183,8 @@
 </section>
 
 <!-- ============ PENCIL AND CHAINS (toolguide.js) ============ -->
-<section class="view" id="v-tools" aria-label="Pencil and chains">
-  <div class="bar"><button class="iconbtn" type="button" data-back aria-label="Back"><svg class="i" data-ic="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h2>Pencil and chains</h2><span></span></div>
+<section class="view" id="v-tools" aria-label="Pencil, colours and Suppose">
+  <div class="bar"><button class="iconbtn" type="button" data-back aria-label="Back"><svg class="i" data-ic="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><h2>Pencil, colours and Suppose</h2><span></span></div>
   <div id="toolsBody" class="tgbody"></div>
 </section>
 
@@ -238,6 +246,7 @@
 <script src="../shared/js/trial.js"></script>
 <script src="../shared/js/train.js"></script>
 <script src="../shared/js/chains.js"></script>
+<script src="../shared/js/suppose.js"></script>
 <script src="../shared/js/toolguide.js"></script>
 <script src="../shared/js/debug.js"></script>
 <script src="../shared/js/settings.js"></script>

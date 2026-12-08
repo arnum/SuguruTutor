@@ -117,7 +117,9 @@ function run(pl, n, o = {}) {
     const p = cand[Math.floor(r() * cand.length)];
     const g = play(o.change && i >= o.change.at ? o.change.pl : pl, p, i, (o.seed || 3) * 7919 + i, 0);
     const seal = A.statAddGame(R, g);
-    out.push({ seal, skill: A.smSkill(R).grade, g, R });
+    const sk = A.smSkill(R, i === 9); // the band once, after 10 games (seals keep only Skill's value since 2 Dec.)
+    out.push({ seal, skill: sk.grade, g, R });
+    if (i === 9) out.band10 = sk;
   }
   out.R = R;
   return out;
@@ -181,13 +183,25 @@ check("C1: Performance − Skill, median (no hints)", perfMinusSkill(B1), Math.a
   const by = [5, 6].map((z) => med(rows.filter((x) => x.g.rows === z).map((x) => x.seal.focus)));
   check("C5 (pipeline): Focus by size 5×5 / 6×6", by.join(" / "), Math.abs(by[0] - by[1]) <= 6, "within 6");
 }
-// a busy room: an interruption every 2.5 minutes; getting faster still shows
+// a busy room: an interruption every 2.5 minutes; getting faster still shows. One run's ratio of two gains of about
+// 0.15 grade swings by ±0.2 (4 Dec. 2026: 0.86, 1.05 and 1.22 on three seeds and pools), so the gains are summed over
+// three seeds before they are compared
 {
-  const Bz = run(base({ interrupt: 0.4 }), N), Fz = run(base({ interrupt: 0.4, ratio: () => 2 / 1.1 }), N);
-  const F = run(base({ ratio: () => 2 / 1.1 }), N);
-  const gq = lastSkill(F) - lastSkill(B), gz = lastSkill(Fz) - lastSkill(Bz);
-  check("busy room: gain from 10 % faster vs quiet room", gz / gq, gz / gq >= 0.8, ">= 0.8");
-  check("busy room: Performance − Skill, median", perfMinusSkill(Bz), Math.abs(perfMinusSkill(Bz)) <= 0.1, "0 ± 0.1 grade");
+  let gq = 0,
+    gz = 0,
+    pz = [];
+  for (const seed of [3, 5, 7]) {
+    const o = { seed };
+    const Bq = seed === 3 ? B : run(base(), N, o),
+      Fq = run(base({ ratio: () => 2 / 1.1 }), N, o),
+      Bz = run(base({ interrupt: 0.4 }), N, o),
+      Fz = run(base({ interrupt: 0.4, ratio: () => 2 / 1.1 }), N, o);
+    gq += lastSkill(Fq) - lastSkill(Bq);
+    gz += lastSkill(Fz) - lastSkill(Bz);
+    pz.push(perfMinusSkill(Bz));
+  }
+  check("busy room: gain from 10 % faster vs quiet room (three seeds)", gz / gq, gz / gq >= 0.8, ">= 0.8");
+  check("busy room: Performance − Skill, median", med(pz), Math.abs(med(pz)) <= 0.1, "0 ± 0.1 grade");
 }
 // a TV evening (5 games 15 % slower, one interruption a minute) in a settled player: Skill barely moves
 {
@@ -201,8 +215,8 @@ check("C1: Performance − Skill, median (no hints)", perfMinusSkill(B1), Math.a
 }
 // a new player: after 10 games, Skill's band already holds where the same player settles (its last 100 games)
 {
-  const s10 = B.slice(9).find((x) => x.seal && x.seal.skillLo != null).seal, later = lastSkill(B);
-  check("a new player after 10 games: the band holds the settled Skill", `${later.toFixed(2)} in [${s10.skillLo.toFixed(2)}, ${s10.skillHi.toFixed(2)}]`, s10.skillLo <= later && later <= s10.skillHi, "inside the band");
+  const s10 = B.band10, later = lastSkill(B);
+  check("a new player after 10 games: the band holds the settled Skill", `${later.toFixed(2)} in [${s10.lo.toFixed(2)}, ${s10.hi.toFixed(2)}]`, s10.lo <= later && later <= s10.hi, "inside the band");
 }
 
 for (const r of results) console.log(r[0], "|", r[1], "|", r[2], "|", r[3]);

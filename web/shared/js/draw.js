@@ -31,12 +31,11 @@
 //     focus      cells that play a part: the rest is dimmed
 //     corner     {cell: colour}: a small corner (whose number it was)
 //     dashed     a cell whose number gets a dashed circle (the hint's cell on the game board)
-//     ucol       {cell*16+d: 1 | 2}: the player's chain colours on options (A: a disc, B: a square; chains.js); d 0: on
-//                the cell (A: a frame, B: a dashed frame), cells of one colour hold the same number: once one has it,
-//                the empty others show it
-//     ulinks     [{a, da, b, db, w}]: the player's links between options (da/db 0: the cell), w: weak (dashed)
-//     ufrom      {c, d}: the first end of a link being drawn
-//     noteDigit  the number the chain tool works on: the other pencil marks are drawn faintly
+//     ucol       {cell*16+d: 1 | 2}: the player's colours on pencil marks (A: a disc, B: a square; chains.js); d 0: on
+//                the cell (A: a frame, B: a dashed frame)
+//     noteDigit  the number chosen with Colours on: the other pencil marks are drawn faintly
+//     supRing    {cell: colour}: a Suppose's assumed number, ringed in its colour (suppose.js)
+//     side       {cell: [v, colour]}: a small number in the cell's top-left corner (the first way of a Suppose both ways)
 //     ring       {c, warn}: the selected cell's frame (warn: about to be overwritten)
 //     answer     a cell: the answer of a hint, a ring in your colour
 //     flash      the numbers flash in (solved)
@@ -79,13 +78,8 @@ function boardParts(b, v = {}) {
     badges = v.badges || {},
     focus = v.focus && v.focus.length ? asSet(v.focus) : null,
     ucol = v.ucol || {},
-    same = {}, // the number a colour's cells share, once one of them has it (and they do not disagree)
-    ulinked = new Set((v.ulinks || []).flatMap((l) => [l.da ? l.a * 16 + l.da : -1, l.db ? l.b * 16 + l.db : -1])); // options a link ends at
-  for (const k of [1, 2]) {
-    const got = new Set();
-    for (let i = 0; i < n; i++) if (ucol[i * 16] === k && values[i]) got.add(values[i]);
-    if (got.size === 1) same[k] = [...got][0];
-  }
+    supRing = v.supRing || {},
+    side = v.side || {};
   let cells = "",
     texts = "";
   if (v.labels !== false) {
@@ -115,6 +109,7 @@ function boardParts(b, v = {}) {
       texts += num(x + 50, y + 52, 56, 500, color[i] || "var(--you)", val, v.flash ? ` class="solved-flash"` : "");
       if (crossed.has(i)) texts += `<line x1="${x + 22}" y1="${y + 80}" x2="${x + 78}" y2="${y + 20}" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"/>`;
       if (i === v.dashed) texts += ringAt(x, y, 40, "var(--you)", 3, "6 6");
+      if (supRing[i]) texts += ringAt(x, y, 40, supRing[i], 5);
     } else if (head[i] !== undefined) texts += ringAt(x, y, 36, "var(--why)", 3, "5 6") + num(x + 50, y + 53, 48, 700, "var(--why)", head[i]);
     else if (marks.has(i)) {
       const m = marks.get(i);
@@ -142,13 +137,12 @@ function boardParts(b, v = {}) {
         if (st) texts += `<line x1="${x + px - 13}" y1="${y + py + 11}" x2="${x + px + 13}" y2="${y + py - 11}" stroke="var(--bad)" stroke-width="3.5" stroke-linecap="round"/>`;
       }
     } else if (b.reveal && b.reveal[i]) texts += num(x + 50, y + 52, 44, 400, "var(--mute)", b.reveal[i], ` opacity="0.7"`);
-    else if (same[ucol[i * 16]]) texts += num(x + 50, y + 52, 40, 500, ucol[i * 16] === 1 ? "var(--cellA)" : "var(--cellB)", same[ucol[i * 16]], ` opacity="0.8"`); // shown, not placed
     else if ((b.notes && b.notes[i]) || v.ucol) {
-      // pencil marks, and the chain tool's colours on options (a coloured option shows even without a pencil mark)
+      // pencil marks, and the colours on them (a coloured number shows even without its pencil mark)
       for (let d = 1; d <= 9; d++) {
         if (!pos[d]) continue;
         const k = ucol[i * 16 + d],
-          has = (b.notes && b.notes[i] & (1 << d)) || ulinked.has(i * 16 + d); // a link's end shows its option
+          has = b.notes && b.notes[i] & (1 << d);
         if (!has && !k) continue;
         const [px, py] = pos[d];
         if (k === 1) texts += `<circle cx="${x + px}" cy="${y + py}" r="17" fill="var(--colA)"/>`;
@@ -160,6 +154,7 @@ function boardParts(b, v = {}) {
       }
     }
     if (corner[i]) texts += `<path d="M${x + S - 30} ${y + 2}h28v28z" fill="${corner[i]}"/>`;
+    if (side[i]) texts += `<rect x="${x + 3}" y="${y + 3}" width="30" height="32" rx="8" fill="var(--cell)" stroke="${side[i][1]}" stroke-width="2"/>` + num(x + 18, y + 20, 24, 700, side[i][1], side[i][0]);
     if (ucol[i * 16]) texts += `<rect x="${x + 5}" y="${y + 5}" width="${S - 10}" height="${S - 10}" rx="12" fill="none" stroke="var(--cell${ucol[i * 16] === 1 ? "A" : "B"})" stroke-width="5"${ucol[i * 16] === 2 ? ` stroke-dasharray="12 8"` : ""}/>`;
     if (badges[i] != null) texts += `<circle cx="${x + 19}" cy="${y + 19}" r="14" fill="var(--ink)"/>` + num(x + 19, y + 20, 18, 700, "var(--paper)", badges[i]);
   }
@@ -232,35 +227,6 @@ function boardParts(b, v = {}) {
     lines +=
       `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" pointer-events="none"/>` +
       `<path d="M${(ex + hx * 12).toFixed(1)} ${(ey + hy * 12).toFixed(1)}L${(ex - hx * 10 - hy * 10).toFixed(1)} ${(ey - hy * 10 + hx * 10).toFixed(1)}L${(ex - hx * 10 + hy * 10).toFixed(1)} ${(ey - hy * 10 - hx * 10).toFixed(1)}Z" fill="${col}" pointer-events="none"/>`;
-  }
-  // the player's links (chains.js): straight lines between options or cells, solid for strong, dashed for weak
-  const uPt = (c, d) => {
-    const p = d && pos[d] ? pos[d] : [50, 50];
-    return [(c % cols) * S + p[0], Math.floor(c / cols) * S + p[1]];
-  };
-  for (const l of v.ulinks || []) {
-    const [x1, y1] = uPt(l.a, l.da),
-      [x2, y2] = uPt(l.b, l.db),
-      len = Math.hypot(x2 - x1, y2 - y1) || 1,
-      inCell = l.a === l.b, // a cell's two options: a short line between them
-      cut = (d) => (inCell ? 11 : d ? 17 : 30), // stop at the option's disc or the cell's number
-      ux = (x2 - x1) / len,
-      uy = (y2 - y1) / len;
-    if (len < (inCell ? 20 : 36)) continue;
-    // slightly bent, like the hints' arrows, so a link along a row does not run through the numbers between its ends;
-    // a cell's two options get a small arc over the cell
-    const sx = x1 + ux * cut(l.da),
-      sy = y1 + uy * cut(l.da),
-      ex = x2 - ux * cut(l.db),
-      ey = y2 - uy * cut(l.db),
-      bend = inCell ? 16 : Math.min(30, len * 0.15),
-      qx = (sx + ex) / 2 - uy * bend,
-      qy = (sy + ey) / 2 + ux * bend;
-    lines += `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${qx.toFixed(1)} ${qy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="var(--ulink)" stroke-width="5" stroke-linecap="round"${l.w ? ` stroke-dasharray="4 11"` : ""} pointer-events="none"/>`;
-  }
-  if (v.ufrom) {
-    const [fx, fy] = uPt(v.ufrom.c, v.ufrom.d);
-    lines += `<circle cx="${fx}" cy="${fy}" r="${v.ufrom.d ? 20 : 40}" fill="none" stroke="var(--ulink)" stroke-width="4" stroke-dasharray="6 6" pointer-events="none"/>`;
   }
   // the reach of the numbers that do the work: a soft band from each to the cell it rules out, under the numbers
   let reach = "";

@@ -13,17 +13,17 @@ function sizeIcon(s) {
   return `<svg viewBox="0 0 34 34" aria-hidden="true"><path d="${d}" stroke="var(--grid)" stroke-width="0.8"/><rect x="${ox}" y="${oy}" width="${w}" height="${h}" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
 // ---------- Play modes (each its own aim since 2 Dec. 2026): choose everything yourself (Manual), or let the app pick.
-// The modes are different kinds of game, each with its own sign of too easy and too hard, not one dial at three settings
-// (a runner judges an easy run by whether they can still talk, intervals by finishing the set, a race by the clock):
-//   Relax: flow. Starts a grade under your Skill (MODE.relax). Too hard is getting stuck: a long stall (the move judgement,
-//     route.js), a hint, giving up. A game without any moves it down a little, a smooth one up a little. No clock.
-//   Challenge: a stretch in technique. Starts half a grade over your Skill, never under it. A hint or giving up moves it
-//     down; a solve without help at your normal pace or faster (its place in your spread, statui.js) moves it up.
-//   Learn: one technique, what to practise next (statui.js whatToPractise), at the grade band where it is typical (the
-//     technique table), as the hardest step on the board, so the rest stays easy. It moves on that technique's moments.
-// Each mode keeps a distance from your Skill (Learn: within the technique's band), in your own data ("play"), so the modes
-// rise with your Skill. Without a Skill (Sudoku until it has its own reference, 4×4, the first games): your usual grade on
-// the board size, the median of your latest 20 solves without hints.
+//   Relax: flow, a grade under your Skill. Challenge: a stretch, half a grade over it. Learn: one technique, what to
+//   practise next (statui.js whatToPractise), at the grade band where it is typical plus 0.3 (the technique table), as
+//   the hardest step on the board, so the rest stays easy.
+// Fixed distances (3 Dec. 2026): Skill does the adapting, so the modes rise and fall with it. Before, each mode stepped
+// its distance after every game, and no step rule could settle: whether a game went at your normal pace is measured
+// against your normal for that grade, so it does not depend on how hard the puzzle was (a thermostat measuring the room
+// against the setting it turns). The pace rule climbed to its upper limit, the stall rule sank to its lower one (your
+// export of 3 Dec.: Relax at −1.9). A signal that does grow with difficulty is a game's slowest searches against what the
+// board expects (TODO, "The modes"); it waits for more data.
+// Without a Skill (Sudoku until it has its own reference, 4×4, the first games): your usual grade on the board size, the
+// median of your latest 20 solves without hints.
 // The ways to start a game. The timed trial is one of them (2 Dec. 2026; before, it had its own row on the home screen):
 // its board size and grade are its own, and its record has a screen of its own (trial.js).
 const MODES = ["manual", "relax", "challenge", "learn", "trial"];
@@ -53,18 +53,16 @@ function skillNow(s) {
     return null;
   }
 }
-// The modes' aims: where each starts from your Skill (d), how far it may move (lo, hi), and its steps
+// The modes' distances from your Skill (Learn: from the technique's band)
 const MODE = {
-  relax: { d: -1, lo: -2, hi: 0, up: 0.1, down: 0.2, out: 0.3 },
-  challenge: { d: 0.5, lo: 0, hi: 1.5, up: 0.2, down: 0.3 },
-  learn: { d: 0.3, lo: 0, hi: 0.9, up: 0.1, down: 0.2 }, // within the technique's band: band + d
+  relax: { d: -1 },
+  challenge: { d: 0.5 },
+  learn: { d: 0.3 },
 };
-const modeKept = (mode) => store.get("play", {})[mode] || {};
 function modePlan(mode) {
   const s = SIZES[ui.sizeIdx],
     top = microTop(s),
-    A = MODE[mode],
-    kept = A ? modeKept(mode) : {};
+    A = MODE[mode];
   let t,
     must = 0,
     why,
@@ -75,13 +73,13 @@ function modePlan(mode) {
     from = sk != null ? tr("your Skill {g}", { g: dec(sk) }) : u ? (u.same ? tr("your usual {g} on this size", { g: dec(u.g) }) : tr("your usual {g}", { g: dec(u.g) })) : "";
   const dist = (d) => (d >= 0 ? "+ " : "− ") + dec(Math.abs(d));
   if (mode === "relax" || mode === "challenge") {
-    const d = kept.d != null ? kept.d : A.d;
+    const d = A.d;
     t = base + d;
     why = from ? tr("{from} {d}.", { from: cap(from), d: dist(d) }) : tr("A first guess, until you have played a few games.");
     more =
       mode === "relax"
-        ? tr("For flow: down a little when you get stuck, take a hint or give up; up a little when it goes smoothly. The clock does not count.")
-        : tr("For a stretch: up after a solve without help at your normal pace or faster, down after a hint or giving up. Never under your Skill.");
+        ? tr("For flow: a grade under your Skill. It follows your Skill, so it rises as you get better.")
+        : tr("For a stretch: half a grade over your Skill. It follows your Skill, so it rises as you get better.");
   } else if (mode === "learn" && top < 2) {
     // nothing beyond singles fits on this board (a 4×4 Sudoku): no technique to require
     t = base;
@@ -90,10 +88,10 @@ function modePlan(mode) {
     const w = withScope(s.r * s.c <= 16 ? "micro" : "main", whatToPractise),
       L = w && TT.beyond(w.L) ? w.L : TT.code("pairs");
     must = L;
-    const d = kept[L] != null ? kept[L] : A.d;
+    const d = A.d;
     t = TT.band(L) + d;
     why = tr("{tech}, at its band {b}, as the hardest step.", { tech: cap(TT.lower(L)), b: TT.band(L) }) + (w && w.why === "skill" ? " " + tr("Where your Skill has most to gain.") : "");
-    more = tr("It moves on that technique's moments: up when you find it without help, the same when a hint shows it, down after a hint elsewhere or giving up.");
+    more = tr("The technique comes from your statistics, so it changes as you get better at it.");
   }
   t = Math.round(Math.max(1, t) * 10) / 10;
   const near = t > top; // the board size cannot reach it: the nearest it can have
@@ -105,7 +103,7 @@ function modeLine(pl) {
   return (
     `<b>${modeName(pl.mode)} ${dec(pl.t)}: ${esc(BAND[pl.level])} · ${s.c}×${s.r}${pl.must ? " · " + esc(TT.lower(pl.must)) : ""}</b> ${esc(pl.why)}` +
     (pl.near ? " " + esc(tr("The nearest this board size can have.")) : "") +
-    (pl.more ? " " + tldr(esc(tr("Moves after each game.")), esc(pl.more), "inline") : "")
+    (pl.more ? " " + tldr(esc(tr("Follows your Skill.")), esc(pl.more), "inline") : "")
   );
 }
 // Start a game in the chosen mode: the grade within ±0.2 of the plan
@@ -137,65 +135,57 @@ function startMode(mode = ui.mode) {
     },
   );
 }
-// After a game in a mode, once its route analysis is done (analysis.js startRoute): the mode's distance for the next one,
-// by the mode's own sign of too easy and too hard. Without moves (an old game, a revealed board): giving up only.
-// What a game in a mode came to by the mode's own aim (2 Dec. 2026): the line its solved page leads with, and the step
-// its distance moves. Relax: flow (the clock is no aim there); Challenge: Performance against Skill, at your normal pace
-// or faster; Learn: the technique's moments in the game. null outside the modes, or without the route analysis.
+// What a game in a mode came to by the mode's own aim (2 Dec. 2026): the line its solved page leads with. Relax: flow
+// (the pace and any stall, as information); Challenge: Performance against Skill; Learn: the technique's moments in the
+// game. null outside the modes, or without the route analysis.
 function modeOutcome(g) {
   const A = MODE[g.mode];
   if (!A || !g.moves) return null;
   const list = g.moves,
-    helped = !g.solved || g.hints > 0 || g.revealed,
-    next = (st) => (st > 0 ? tr("The next one is a little harder.") : st < 0 ? tr("The next one is a little easier.") : tr("The next one is as hard."));
+    helped = !g.solved || g.hints > 0 || g.revealed;
   if (g.mode === "relax") {
+    const ex = expectedAfter(g),
+      place = ex && ex.place != null ? ex.place : null;
     const stuck = list.map((m, i) => [m, i]).filter(([m]) => judged(m) && m.stuck),
-      step = helped ? -A.out : stuck.length ? -A.down : A.up;
-    const longest = stuck.reduce((a, x) => (!a || x[0].dt > a[0].dt ? x : a), null);
-    const lead = helped
-      ? tr("With help this time.")
+      longest = stuck.reduce((a, x) => (!a || x[0].dt > a[0].dt ? x : a), null);
+    const pace = helped ? tr("With help this time.") : place == null ? "" : place >= 0.5 ? tr("At your normal pace or faster.") : tr("Slower than your normal.");
+    const stall = helped
+      ? ""
       : stuck.length
         ? stuck.length === 1
           ? tr("You got stuck once, at move {k} ({t}).", { k: longest[1] + 1, t: fmt(longest[0].dt) })
           : tr("You got stuck {n} times, longest at move {k} ({t}).", { n: stuck.length, k: longest[1] + 1, t: fmt(longest[0].dt) })
-        : tr("It went smoothly: you never got stuck.");
-    return { step, lead: lead + " " + next(step) };
+        : tr("You never got stuck.");
+    return { lead: [pace, stall].filter(Boolean).join(" ") };
   }
   if (g.mode === "challenge") {
     const ex = expectedAfter(g),
       s = g.seal || {},
-      step = helped ? -A.down : ex && ex.place != null && ex.place >= 0.5 ? A.up : 0;
+      atPace = ex && ex.place != null && ex.place >= 0.5;
     const vs = s.perf != null && s.skill != null ? tr("Performance {p} against your Skill {s}.", { p: dec(s.perf), s: dec(s.skill) }) + " " : "",
       hard = g.tech != null ? tr("The hardest step: {tech}.", { tech: TT.lower(g.tech) }) + " " : "";
-    const why = helped ? tr("With help this time.") : step > 0 ? tr("At your normal pace or faster.") : tr("Slower than your normal.");
-    return { step, lead: vs + hard + why + " " + next(step) };
+    const why = helped ? tr("With help this time.") : atPace ? tr("At your normal pace or faster.") : tr("Slower than your normal.");
+    return { lead: vs + hard + why };
   }
   if (g.mode === "learn" && g.modeL) {
     // the technique's moments: the moves the board needed it for
     const L = g.modeL,
       at = list.filter((m) => m.cls !== "wrong" && m.avail === L),
-      found = at.filter((m) => judged(m) && !m.stuck && !m.hint && m.cls !== "hint").length,
-      hintOn = at.some((m) => m.cls === "hint" || m.hint),
-      hintElse = list.some((m) => (m.cls === "hint" || m.hint) && m.avail !== L),
-      step = !g.solved || g.revealed || hintElse ? -A.down : hintOn ? 0 : found ? A.up : 0;
+      found = at.filter((m) => judged(m) && !m.stuck && !m.hint && m.cls !== "hint").length;
     const lead = !at.length
       ? tr("{tech} was not needed this time.", { tech: cap(TT.lower(L)) })
       : tr("{tech}: you found it {f} of {n} times without help.", { tech: cap(TT.lower(L)), f: found, n: at.length });
-    return { step, key: L, lead: lead + " " + next(step) };
+    return { lead };
   }
   return null;
 }
-// The mode's distance moves by the outcome (stored per mode; Learn per technique)
-function modeAfterGame(g) {
-  const A = MODE[g.mode],
-    o = A && modeOutcome(g);
-  if (!o) return;
-  const all = store.get("play", {}),
-    kept = Object.assign({}, all[g.mode]),
-    k = o.key != null ? o.key : "d",
-    d = kept[k] != null ? kept[k] : A.d;
-  kept[k] = Math.round(Math.min(A.hi, Math.max(A.lo, d + o.step)) * 100) / 100;
-  store.set("play", Object.assign({}, all, { [g.mode]: kept }));
+// The next game's target in a mode (the solved page, always shown): "The next one: Hard 5.4." (Learn: with its technique).
+// It is drawn from Skill as it stands after this game, once the statistics have it (the page is drawn again then).
+function modeNextText(g) {
+  if (!MODE[g.mode]) return null;
+  const pl = modePlan(g.mode),
+    target = `${BAND[pl.level]} ${dec(pl.t)}` + (pl.must ? " " + tr("with {tech}", { tech: TT.lower(pl.must) }) : "");
+  return tr("The next one: {target}.", { target });
 }
 // The New game screen: how to play first; in a mode the grade, nuance, type and technique are picked for you
 function renderModes() {

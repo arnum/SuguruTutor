@@ -27,12 +27,18 @@
   --tgt: #f5e9bd; /* the cells the step takes options from ("the yellow cells") */
   --outline: #7a4fc9; /* the region or house it is about (an outline) */
   --why: #0e7c93; /* the reasoning: the numbers that do the work (a ring), what is assumed, what follows (arrows) */
-  --cellA: #2c8fd0; /* colour A of the chain tool, on a cell (a frame) */
-  --cellB: #b8338f; /* colour B of the chain tool, on a cell (a frame) */
-  --colA: rgba(44, 143, 208, 0.3); /* colour A on an option (a disc) */
-  --colB: rgba(184, 51, 143, 0.28); /* colour B on an option (a square) */
+  --cellA: #2c8fd0; /* colour A of the colours (the highlighters), on a cell (a frame) */
+  --cellB: #b8338f; /* colour B of the colours (the highlighters), on a cell (a frame) */
+  --colA: rgba(44, 143, 208, 0.3); /* colour A on a pencil mark (a disc) */
+  --colB: rgba(184, 51, 143, 0.28); /* colour B on a pencil mark (a square) */
   --colInk: #17191e; /* a coloured option's number */
-  --ulink: #4b5563; /* your own links */
+  --supA: #c25a00; /* Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose */
+  --supB: #5f7a00; /* Suppose: the other way (both ways) */
+  --fam1: #dfe3e8; /* technique family on a strip, the lightest: the singles */
+  --fam2: #b3bfcc; /* technique family: neighbour elimination */
+  --fam3: #8394a8; /* technique family: pairs and triples */
+  --fam4: #536479; /* technique family: chains */
+  --fam5: #26323f; /* technique family, the darkest: the what-ifs */
   --rt0: #f8ece4; /* region tint 1 (Suguru): tells regions apart, no meaning */
   --rtg0: #e9d8cc; /* region tint 1, given cell */
   --rt1: #e7f1e6; /* region tint 2 (Suguru): tells regions apart, no meaning */
@@ -84,7 +90,13 @@
     --colA: rgba(47, 134, 208, 0.45);
     --colB: rgba(215, 122, 196, 0.45);
     --colInk: #ffffff;
-    --ulink: #b4bac6;
+    --supA: #ff9a4a;
+    --supB: #b9d45c;
+    --fam1: #323844;
+    --fam2: #4f5a6b;
+    --fam3: #74839a;
+    --fam4: #9eadc2;
+    --fam5: #d0d9e6;
     --rt0: #30251f;
     --rtg0: #45372e;
     --rt1: #1f3024;
@@ -131,7 +143,13 @@
   --colA: rgba(47, 134, 208, 0.45);
   --colB: rgba(215, 122, 196, 0.45);
   --colInk: #ffffff;
-  --ulink: #b4bac6;
+  --supA: #ff9a4a;
+  --supB: #b9d45c;
+  --fam1: #323844;
+  --fam2: #4f5a6b;
+  --fam3: #74839a;
+  --fam4: #9eadc2;
+  --fam5: #d0d9e6;
   --rt0: #30251f;
   --rtg0: #45372e;
   --rt1: #1f3024;
@@ -924,12 +942,75 @@ svg#grid {
 .tools button:disabled {
   opacity: 0.35;
 }
-/* the chain tool's bar (chains.js): colour A, colour B, strong link, weak link, Clear */
+/* the colours' bar (chains.js): what A and B look like, Clear, and the guide */
 .chainbar {
   display: grid;
-  grid-template-columns: repeat(4, 1fr) auto auto;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
   gap: 6px;
   margin: 2px 0 4px;
+}
+.chainbar .chint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.chainbar .chint span {
+  font-weight: 400;
+  color: var(--mute);
+}
+/* Suppose's bar (suppose.js): what is assumed, and how it ends */
+.supbar {
+  margin: 2px 0 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--supc, var(--supA));
+  background: var(--cell);
+}
+.supbar[hidden] {
+  display: none;
+}
+.supbar .supwhat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 7px;
+  font-size: 13px;
+}
+.supdot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.supbar .supbtns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+.supbar button {
+  min-height: 36px;
+  border: 1px solid var(--grid);
+  background: var(--cell);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.supbar button[hidden] {
+  display: none;
+}
+/* the board while a Suppose is on: a frame in the assumption's colour */
+.supon #grid {
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px var(--supc, var(--supA));
+}
+.pad.suparm button:not(:disabled) {
+  box-shadow: inset 0 0 0 1.5px var(--supA);
 }
 .chainbar button {
   display: flex;
@@ -1049,15 +1130,7 @@ svg#grid {
 .cmark.b.cell {
   box-shadow: inset 0 0 0 2.5px var(--cellB);
 }
-.cline {
-  width: 18px;
-  height: 0;
-  border-top: 3px solid var(--ulink);
-}
-.cline.w {
-  border-top-style: dashed;
-}
-/* the numbers choose the number to colour or link */
+/* the numbers choose the number to colour */
 .pad.chain button {
   font-family: var(--font-body);
   font-weight: 600;
@@ -3842,13 +3915,18 @@ body.guest .dock {
   border-radius: 3px;
   background: var(--grid);
 }
-/* your normal's band (8 in 10 of your games), over the fill so it shows on both sides of your time */
-.tmeter .tm-band {
+/* your normal as a shape, your time as a mark on it (7 Dec. 2026; before, a band with two end points) */
+.tmeter.shape .tm-svg {
   position: absolute;
-  top: -3px;
-  bottom: -3px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ink) 13%, transparent);
+  left: 0;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 18px;
+  overflow: visible;
+}
+.tmeter.shape .tm-lab {
+  top: 21px;
 }
 .tmeter .tm-fill {
   position: absolute;
@@ -4261,4 +4339,68 @@ table.data td.few {
   font-size: 13px;
   color: var(--mute);
   font-variant-numeric: tabular-nums;
+}
+
+/* The solved page, quiet (7 Dec. 2026): the time, the next target, the next puzzle; a note only when there is one */
+.quiet {
+  margin: 10px 0 4px;
+}
+.quiet .qfirst {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.quiet .qfirst .link {
+  font-size: 14px;
+}
+.moments .mhead2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.solved .smore {
+  margin-top: 8px;
+}
+.solved .smore:empty {
+  display: none;
+}
+.solved .smore button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.solved .smore svg.i {
+  width: 18px;
+  height: 18px;
+}
+/* The route analysis's race (analysis.js routeChart): the legend's lines; a stop of the clock in Go through your game */
+.racelg {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px 12px;
+}
+.racelg .lline {
+  width: 16px;
+  height: 0;
+  border-radius: 0;
+  background: none;
+  border-top: 2px solid var(--you);
+}
+.racelg .lline.dash {
+  border-top: 1.5px dashed var(--mute);
+}
+.racelg .lline.pz {
+  width: 0;
+  height: 12px;
+  border-top: 0;
+  border-left: 1.5px dashed var(--ink);
+}
+.rppz {
+  display: inline-block;
+  flex: none;
+  width: 2px;
+  height: 14px;
+  margin: 0 2px;
+  border-left: 2px dotted var(--ink);
+  background: none !important;
+  opacity: 0.6;
 }

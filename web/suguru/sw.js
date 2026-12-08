@@ -51,6 +51,7 @@ const SHELL = [
   "../shared/js/trial.js",
   "../shared/js/train.js",
   "../shared/js/chains.js",
+  "../shared/js/suppose.js",
   "../shared/js/toolguide.js",
   "../shared/js/debug.js",
   "../shared/js/settings.js",

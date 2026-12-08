@@ -36,6 +36,11 @@ They decide every change and every new feature.
 - When a review or a proposal is asked for, the user comments before anything goes into TODO.md, unless they say to
   add it.
 - After each finished task, send TODO.md.
+- **A new export from the user** goes with all the earlier ones (keep every Suguru export; they are merged as in the
+  app). Run `node tools/stats/needs.js` on all of them and bring "What tuning still needs" at the top of TODO.md's
+  Tuning section up to date: the export date and game count in its heading, the "Has" column, and any item that now
+  has enough moves on to being done. Then do the checks the items name for each new export (`conditions.js`, board
+  size).
 - **The user's email address is private:** never put it in files, commits, artifacts or anything sent to a service.
 
 ## Conventions
@@ -66,7 +71,10 @@ Building is on hold until the user asks for a build; collect changes under `## N
 
 ## Words used
 - **Grade:** a puzzle's difficulty as effort (1 to 9 and up; `5.1`). **Band:** its whole part, with a band word
-  ("Very hard"). With and without pencil.
+  ("Very hard"). With and without pencil, and with Suppose.
+- **The aids,** from least to most: no aid, **colours** (two highlighters, no logic), **pencil**, **Suppose** (try a
+  number in a layer you end yourself), **hint**. A game is marked by the most it used and counts by that aid's grade;
+  only a hint makes it "with help" (a hint gives away a number, the others are your own tools on the board).
 - **Technique (unit)** and **method:** a unit is what a player learns and what a level means (pairs, chains); a method
   is one way of doing it (a naked or a hidden pair). Both live in the technique table.
 - **The tutor:** the one solver; its hints, its ladder (`rate`, which the generator uses) and the cheapest route
@@ -84,3 +92,5 @@ Building is on hold until the user asks for a build; collect changes under `## N
   starts where a chosen technique is the next step.
 - **The route analysis:** your moves replayed against the tutor after the game; **moments** are the boards it shows,
   the **seal** the game's summary mark. Each move is judged once there (route.js `judgeMoves`: away, stuck, quick).
+  It is **the map**: your route against **the plan** (the puzzle's easiest route from the start). **Go through your
+  game** is **the GPS**: at each move the easiest way from where you were (the hint). They may differ.

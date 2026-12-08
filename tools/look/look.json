@@ -197,7 +197,7 @@
   {
    "name": "cellA",
    "layer": "chain",
-   "means": "colour A of the chain tool, on a cell (a frame)",
+   "means": "colour A of the colours (the highlighters), on a cell (a frame)",
    "light": "#2c8fd0",
    "dark": "#2f86d0",
    "mark": true
@@ -205,7 +205,7 @@
   {
    "name": "cellB",
    "layer": "chain",
-   "means": "colour B of the chain tool, on a cell (a frame)",
+   "means": "colour B of the colours (the highlighters), on a cell (a frame)",
    "light": "#b8338f",
    "dark": "#d77ac4",
    "mark": true
@@ -213,7 +213,7 @@
   {
    "name": "colA",
    "layer": "chain",
-   "means": "colour A on an option (a disc)",
+   "means": "colour A on a pencil mark (a disc)",
    "light": "rgba(44, 143, 208, 0.3)",
    "dark": "rgba(47, 134, 208, 0.45)",
    "tint": "cellA"
@@ -221,7 +221,7 @@
   {
    "name": "colB",
    "layer": "chain",
-   "means": "colour B on an option (a square)",
+   "means": "colour B on a pencil mark (a square)",
    "light": "rgba(184, 51, 143, 0.28)",
    "dark": "rgba(215, 122, 196, 0.45)",
    "tint": "cellB"
@@ -234,11 +234,55 @@
    "dark": "#ffffff"
   },
   {
-   "name": "ulink",
-   "layer": "chain",
-   "means": "your own links",
-   "light": "#4b5563",
-   "dark": "#b4bac6"
+   "name": "supA",
+   "layer": "suppose",
+   "mark": true,
+   "means": "Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose",
+   "light": "#c25a00",
+   "dark": "#ff9a4a"
+  },
+  {
+   "name": "supB",
+   "layer": "suppose",
+   "mark": true,
+   "means": "Suppose: the other way (both ways)",
+   "light": "#5f7a00",
+   "dark": "#b9d45c"
+  },
+  {
+   "name": "fam1",
+   "layer": "family",
+   "means": "technique family on a strip, the lightest: the singles",
+   "light": "#dfe3e8",
+   "dark": "#323844"
+  },
+  {
+   "name": "fam2",
+   "layer": "family",
+   "means": "technique family: neighbour elimination",
+   "light": "#b3bfcc",
+   "dark": "#4f5a6b"
+  },
+  {
+   "name": "fam3",
+   "layer": "family",
+   "means": "technique family: pairs and triples",
+   "light": "#8394a8",
+   "dark": "#74839a"
+  },
+  {
+   "name": "fam4",
+   "layer": "family",
+   "means": "technique family: chains",
+   "light": "#536479",
+   "dark": "#9eadc2"
+  },
+  {
+   "name": "fam5",
+   "layer": "family",
+   "means": "technique family, the darkest: the what-ifs",
+   "light": "#26323f",
+   "dark": "#d0d9e6"
   },
   {
    "name": "rt0",
@@ -439,9 +483,14 @@
    "svg": "<path d=\"M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7\"/>"
   },
   {
-   "name": "chains",
-   "means": "colours and links for chains",
-   "svg": "<circle cx=\"6.5\" cy=\"7\" r=\"3.2\"/><circle cx=\"17.5\" cy=\"17\" r=\"3.2\"/><path d=\"M9.2 9.2l5.6 5.6\"/>"
+   "name": "colours",
+   "means": "the colours (two highlighters for pencil marks and cells)",
+   "svg": "<circle cx=\"7.5\" cy=\"12\" r=\"4.5\"/><rect x=\"13\" y=\"7.5\" width=\"9\" height=\"9\" rx=\"2\"/>"
+  },
+  {
+   "name": "suppose",
+   "means": "Suppose: what if this cell is that number? (a layer you can drop)",
+   "svg": "<path d=\"M12 21v-6.5M12 14.5L6.5 9M12 14.5L17.5 9\"/><circle cx=\"5.5\" cy=\"6.5\" r=\"2.5\"/><circle cx=\"18.5\" cy=\"6.5\" r=\"2.5\"/>"
   },
   {
    "name": "erase",

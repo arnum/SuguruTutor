@@ -62,6 +62,14 @@ function renderStats() {
   body.querySelectorAll("#statTabs button").forEach((b) => (b.onclick = () => open(b.dataset.k)));
   // the indices and links that open a tab
   body.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => open(b.dataset.tab)));
+  body.querySelectorAll("#aidSeg button").forEach(
+    (b) =>
+      (b.onclick = () => {
+        ui.aidF = +b.dataset.a;
+        saveUi();
+        renderStats();
+      }),
+  );
   body.querySelectorAll("#statScope button").forEach(
     (b) =>
       (b.onclick = () => {
@@ -157,12 +165,27 @@ function statGamesTab() {
     recent = games.slice(-15).reverse();
   return (
     weeksHtml() +
-    (last.length >= 2 ? `<div class="panelcard"><h3>${tr("Difficulty over time")}</h3>${trendChart(last)}</div>` : "") +
+    (last.length >= 2 ? `<div class="panelcard"><h3>${tr("Difficulty over time")}</h3>${aidFilterHtml(won)}${aidFiltered(won).length ? trendChart(aidFiltered(won).slice(-30)) : `<p class="sub">${tr("No solved games with this aid yet.")}</p>`}</div>` : "") +
     gradeSizeHtml() +
     routePanel() +
     (recent.length
       ? `<div class="panelcard"><h3>${tr("Recent games")}</h3><p>${tr("Tap a game for its route, or to play it again.")}</p><div class="games">` + recent.map(gameRow).join("") + `</div></div>`
       : "")
+  );
+}
+// Compare games with the same aid (7 Dec. 2026): a filter over "Difficulty over time" when more than one aid was used
+const aidFiltered = (list) => (ui.aidF == null || ui.aidF < 0 ? list : list.filter((g) => aidTools(g) === ui.aidF));
+function aidFilterHtml(list) {
+  const has = [AID.NONE, AID.COLOURS, AID.PENCIL, AID.SUPPOSE].filter((a) => list.some((g) => aidTools(g) === a));
+  if (has.length < 2) {
+    ui.aidF = -1;
+    return "";
+  }
+  if (!has.includes(ui.aidF)) ui.aidF = -1;
+  return (
+    `<div class="seg aidseg" id="aidSeg" role="group" aria-label="${esc(tr("Which aid"))}">` +
+    [[-1, tr("All")], ...has.map((a) => [a, aidName(a)])].map(([a, t]) => `<button type="button" data-a="${a}" aria-pressed="${a === (ui.aidF ?? -1)}">${esc(t)}</button>`).join("") +
+    `</div>`
   );
 }
 // One line in a game list (latest games and the day's games)
@@ -175,7 +198,7 @@ function gameRow(g) {
     g.hints ? (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : "",
     !g.solved ? (g.revealed ? tr("Solution shown") : tr("Given up")) : "",
     g.dbg && g.dbg.length ? tr("note") : "",
-    penUsed(g) === true && g.np != null && Math.abs(g.np - g.value) >= 0.1 ? tr("with pencil") : "",
+    aidText(g), // the aid it was played with (core.js)
   ].filter(Boolean);
   return (
     `<button class="game ${g.solved ? "" : "lost"}" type="button" data-code="${esc(g.code)}" data-id="${esc(g.id)}"><span class="v">${dec(gradeFor(g))}</span>` +
@@ -304,11 +327,12 @@ function trendChart(list) {
   list.forEach((g, i) => {
     const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
     const tip = `${d}: ${BAND[gBand(g)]} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${fmt(g.ms)}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}${g.peak != null ? " · " + plText(g) : ""}`;
-    s +=
-      `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="4.5" fill="${g.hints ? "var(--cell)" : "var(--you)"}" stroke="${g.hints ? "var(--you)" : "var(--cell)"}" stroke-width="2"/>` +
-      `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="13" fill="transparent" data-tip="${esc(tip)}"/>`;
+    s += aidDot(x(i), y(gradeFor(g)), g, "var(--you)", 4.5) + `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="13" fill="transparent" data-tip="${esc(tip + (aidText(g) ? " · " + aidText(g) : ""))}"/>`;
   });
-  s += `</svg><div class="legendrow"><i style="background:var(--you);border-radius:50%"></i> ${tr("without hints")} &nbsp; <i style="box-shadow:inset 0 0 0 2px var(--you);border-radius:50%"></i> ${tr("with hints")}</div>`;
+  const lg = aidLegend(list, "var(--you)");
+  s += lg
+    ? `</svg><div class="legendrow lg2">${lg}</div>`
+    : `</svg><div class="legendrow"><i style="background:var(--you);border-radius:50%"></i> ${tr("without hints")} &nbsp; <i style="box-shadow:inset 0 0 0 2px var(--you);border-radius:50%"></i> ${tr("with hints")}</div>`;
   return s;
 }
 // Long explanations fold away, so the numbers and findings come first:

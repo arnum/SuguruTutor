@@ -38,6 +38,8 @@ web/
     js/grade.js    sværhedsgrad: indsats pr. skridt, top og mængde
     js/route.js    ruteanalyse af spillerens træk
     js/replay.js   gennemgang af et færdigt spil træk for træk, med det hint spillet ville have givet ved hvert
+    js/chains.js   farverne: to overstregningstuscher til blyantsmærker og felter
+    js/suppose.js  Antag: prøv et tal i et lag, du selv afslutter (holder ikke, behold, begge veje, forkast)
     js/drillgen.js finder træningspositioner (kører i workeren); js/drill.js træningsskærmene;
                    js/games.js træningsspillene (Kaskade, Hvad ændrede sig?, Ryd op, Tæl dem, Lynsvar)
     js/campaign.js kampagnen: ét trin per teknik, plader uden hints, holdt uden for statistikken
@@ -149,8 +151,10 @@ Kilderne er UTF-8. Byggescriptet oversætter med `-encoding UTF-8`, så æ, ø o
 
 Tallet måler indsats, ikke hvilken teknik der bruges. En menneskelig løsning simuleres, og hvert skridt får en indsats
 ud fra genkendelse, hukommelse, længde og overblik. Opgavens tal er **top** (det tungeste skridt) plus et tillæg for
-**mængde** (hvor mange tunge skridt der er). Der er tre tal pr. opgave: med blyant, uden blyant og "som du plejede"
-for gamle spil, hvor det ikke vides. Graden kan gå over 10; niveau 9 dækker alt fra 9 og op.
+**mængde** (hvor mange tunge skridt der er). Der er fire tal pr. opgave: med blyant, uden blyant, med Antag (kæderne og
+hvis-så rykker halvvejs mod teknikken et trin lavere) og "som du plejede" for gamle spil, hvor det ikke vides. Et spil
+tæller med graden for det mest, det brugte af pladens redskaber: intet eller farver, blyanten, Antag. Kun et hint gør et
+spil til "med hjælp". Graden kan gå over 10; niveau 9 dækker alt fra 9 og op.
 
 Vægtene står i `tools/grade/weights.json` (Suguru) og `tools/grade/sudoku.json` (Sudoku).
 `python3 tools/grade/gen.py` skriver dem ind i `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` og

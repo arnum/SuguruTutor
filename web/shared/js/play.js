@@ -4,13 +4,13 @@ function pushUndo() {
   undoStack.push({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot() });
   if (undoStack.length > 300) undoStack.shift();
 }
-// a note written (a pencil mark, or a colour or link of the chain tool): counted, and the grade with or without pencil is
-// settled when the game ends (gradeFor)
+// a pencil mark written: counted, and the grade with or without pencil is settled when the game ends (gradeFor; the
+// colours are counted on their own, chains.js)
 function penAdded() {
   meta.pen = (meta.pen || 0) + 1;
 }
 function input(d) {
-  if (chainOn() && !solved) return chainPad(d); // the chain tool: the numbers choose the number to colour or link (chains.js)
+  if (chainOn() && !solved) return chainPad(d); // Colours: the numbers choose the number to colour (chains.js)
   if (selected < 0 || P.givens[selected] || solved || d > digitMax(selected)) return;
   const cur = entries[selected];
   if (noteMode) {
@@ -26,6 +26,11 @@ function input(d) {
     if (notes[selected] & (1 << d)) penAdded();
     afterChange();
     return;
+  }
+  // Suppose armed: this number is the assumption (suppose.js)
+  if (supArmed) {
+    if (cur) return setMsg(tr("Suppose goes in an empty cell."), "warn");
+    return supStart(selected, d);
   }
   if (cur === d) {
     if (pendingOverwrite) {
@@ -46,14 +51,17 @@ function input(d) {
   hintCell = -1;
   pendingOverwrite = null;
   // a training board: did this number need the technique? (train.js) The numbers known before the move are needed.
-  const tKnown = meta.train && meta.train.part && !meta.train.used && d === P.solution[selected] ? trainKnown() : null;
+  const tKnown = !sup && meta.train && meta.train.part && !meta.train.used && d === P.solution[selected] ? trainKnown() : null;
   entries[selected] = d;
-  // pn: how many cells had pencil notes when the number was placed
+  // pn: how many cells had pencil notes when the number was placed. Inside a Suppose a number is not a move (the use is
+  // logged when it ends, suppose.js).
   const pn = notes.reduce((a, x) => a + (x ? 1 : 0), 0);
-  meta.moves.push(pn ? { c: selected, v: d, t: elapsed(), pn } : { c: selected, v: d, t: elapsed() });
-  for (const j of peerSets[selected]) notes[j] &= ~(1 << d);
+  if (sup) sup.n++;
+  else meta.moves.push(pn ? { c: selected, v: d, t: elapsed(), pn } : { c: selected, v: d, t: elapsed() });
+  // the pencil's help (a setting since 7 Dec. 2026): the number goes from the pencil marks of the cells around it
+  if (penHelp()) for (const j of peerSets[selected]) notes[j] &= ~(1 << d);
   chainPlaced(selected, d);
-  if (trialWrong(selected, d)) return;
+  if (!sup && trialWrong(selected, d)) return;
   const tNote = tKnown ? trainCheck(selected, d, tKnown) : "";
   afterChange();
   if (tNote && !solved) setMsg(tNote, "");
@@ -61,7 +69,7 @@ function input(d) {
 function erase() {
   if (selected < 0 || P.givens[selected] || solved) return;
   if (!entries[selected] && !notes[selected]) return;
-  if (entries[selected]) meta.moves.push({ c: selected, v: 0, t: elapsed() });
+  if (entries[selected] && !sup) meta.moves.push({ c: selected, v: 0, t: elapsed() });
   pushUndo();
   entries[selected] = 0;
   notes[selected] = 0;
@@ -71,12 +79,14 @@ function erase() {
   afterChange();
 }
 function undo() {
+  if (sup && !solved && undoStack.length <= sup.u) return supEnd("drop"); // past the assumption: the layer goes
   const h = undoStack.pop();
   if (!h || solved) return;
   const t = elapsed();
-  h.entries.forEach((v, i) => {
-    if (v !== entries[i]) meta.moves.push({ c: i, v, t, u: 1 });
-  });
+  if (!sup)
+    h.entries.forEach((v, i) => {
+      if (v !== entries[i]) meta.moves.push({ c: i, v, t, u: 1 });
+    });
   entries = h.entries;
   notes = h.notes;
   chainRestore(h.chain);
@@ -103,6 +113,7 @@ function afterChange() {
       done = false;
       break;
     }
+  if (done && sup) return supEnd("keep"); // solved inside a Suppose: it was right, so it is kept
   if (done && !solved && meta && meta.trial) {
     renderGrid();
     trialEnd("solved");
@@ -163,7 +174,7 @@ fastTap(svg, (e) => {
   if (!P) return;
   const i = cellAt(e);
   if (i < 0) return;
-  if (chainOn() && !solved) return chainTap(+i); // the chain tool: a tap colours or links (chains.js)
+  if (chainOn() && !solved) return chainTap(+i, e); // Colours: a tap cycles a mark's or the cell's colour (chains.js)
   selected = +i === selected ? -1 : +i;
   if (pendingOverwrite) {
     pendingOverwrite = null;
@@ -197,7 +208,8 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
   } else if ((e.key === "n" || e.key === "N") && !(meta && meta.trial)) {
     noteMode = !noteMode;
-    if (noteMode && chainOn()) chainSetTool(null);
+    if (noteMode && chainOn()) chainToggle();
+    if (noteMode && supArmed) supArmed = false;
     renderPad();
   } else if ((e.ctrlKey || e.metaKey) && e.key === "z") {
     undo();
@@ -207,7 +219,8 @@ document.addEventListener("keydown", (e) => {
 fastTap($("noteBtn"), () => {
   if (solved || (meta && meta.trial)) return;
   noteMode = !noteMode;
-  if (noteMode && chainOn()) chainSetTool(null); // the pencil and the chain tool are one or the other
+  if (noteMode && chainOn()) chainToggle(); // the pencil and the colours are one or the other
+  if (noteMode && supArmed) supArmed = false;
   renderPad();
 });
 fastTap($("eraseBtn"), erase);
@@ -219,6 +232,7 @@ $("menuBtn").onclick = showMenu;
 // ---------- Hint
 $("hintBtn").onclick = () => {
   if (solved) return;
+  if (sup) return setMsg(tr("End the Suppose first: It fails, Keep or Drop."), "warn");
   if (meta && (meta.camp || meta.trial)) return;
   const wrongIdx = entries.findIndex((v, i) => v && v !== P.solution[i]);
   if (wrongIdx >= 0) {
@@ -424,7 +438,7 @@ function showMenu() {
       (meta.trial || solved ? "" : menuItem("mPause", IC.pause, tr("Pause"), tr("the time stops"))) +
       `</div><div class="menu">` +
       menuItem("mInfo", IC.info, tr("About the puzzle and its difficulty")) +
-      (meta.trial ? "" : menuItem("mTools", IC.pen, tr("Pencil and chains"), tr("how they work"))) +
+      (meta.trial ? "" : menuItem("mTools", IC.pen, tr("Pencil, colours and Suppose"), tr("how they work"))) +
       menuItem("mShare", IC.share, tr("Share puzzle"), FRAMED ? tr("copy code") : "") +
       `</div><div class="menu">` +
       menuItem("mAgain", IC.plus, ui.mode === "manual" ? tr("New puzzle with the same settings") : tr("New puzzle in the same mode"), newSameLabel()) +
@@ -512,6 +526,7 @@ function logCheck(wrong) {
 function checkErrors() {
   if (solved) return;
   if (meta && (meta.camp || meta.trial)) return;
+  if (sup) supEnd("drop"); // the check is for the board, not the assumption
   checked = true;
   const wrong = entries.filter((v, i) => v && v !== P.solution[i]).length;
   logCheck(wrong);
@@ -525,6 +540,7 @@ function checkErrors() {
 function toggleReveal() {
   if (meta && meta.camp && !solved && !reveal) return campGiveUp();
   if (meta && meta.trial && !solved && !reveal) return trialGiveUp();
+  if (sup && !reveal) supEnd("drop");
   reveal = !reveal;
   if (reveal && !solved) meta.revealed = true;
   renderGrid();
@@ -536,6 +552,7 @@ function restart() {
     toast(tr("There is nothing to clear."));
     return;
   }
+  if (sup) supEnd("drop");
   pushUndo();
   const t = elapsed();
   entries.forEach((v, i) => {
@@ -793,14 +810,20 @@ function profileHtml(g0) {
   );
 }
 
-// The solved page: one report of the game (2 Dec. 2026). While the route analysis runs it shows what is known; when the
-// analysis and the statistics are done (analysis.js), it is drawn again in one go, never filled in piece by piece. In a
-// mode it leads with the mode's own aim (newgame.js modeOutcome); the streak is on the daily card, not here.
+// The solved page (7 Dec. 2026: quiet unless there is something to say; before, one full report after every game, which
+// after a couple of games was noise between you and the next one). Always: the seal, the time against your normal, in a
+// mode the next game's target, and the next puzzle. Beyond that only what is worth saying (takeaway.js quietHtml: a
+// pattern you missed that cost real time, a first find of a technique) and a break after two low-Focus games. Everything
+// else is one tap away: the route analysis (the map), Go through your game (the GPS), the board, the seal's details.
+// While the route analysis runs it shows what is known; when the analysis and the statistics are done (analysis.js), it
+// is drawn again in one go.
 function showSolved(rec) {
   if (view !== "game") return;
   const gNow = games.find((g) => g.id === rec.id),
     done = !!(gNow && gNow.moves && !gNow.routePending),
-    out = done ? modeOutcome(gNow) : null;
+    // Learn's lead is its aim (did you find the technique?); Relax and Challenge say their next target only
+    out = done && gNow.mode === "learn" ? modeOutcome(gNow) : null,
+    next = gNow && !gNow.routePending ? modeNextText(gNow) : null;
   let record = "";
   if (rec.solved && !rec.hints) {
     const prev = games.filter(
@@ -811,41 +834,36 @@ function showSolved(rec) {
     else if (!prev.length)
       record = `<span class="record">${tr("First solve on {size}, grade {g} without hints", { size: rec.cols + "×" + rec.rows, g: gBand(rec) })}</span>`;
   }
-  // the grade once, as it was played (with a pencil mark when you pencilled)
+  // the grade once, as it was played, with the aid it was played with (core.js aidText)
   const facts = [
-    esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)) + (penUsed(rec) === true ? " ✎" : ""),
+    esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)),
+    aidText(rec),
     rec.cols + "×" + rec.rows,
     rec.daily ? tr("Daily puzzle") : "",
     rec.solved ? "" : fmt(rec.ms), // a solved game's time has its own line below, with the bar once the seal has come
-    rec.hints ? (rec.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: rec.hints })) : tr("no hints"),
+    rec.hints ? (rec.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: rec.hints })) : "",
   ].filter(Boolean);
+  const canReplay = done && gNow.code && gNow.moves.length;
   openSheet(
-    // the 解 stamp until the route analysis is done; then the seal (statui.js) takes its place, with the time's bar
-    `<div class="solved v2" data-id="${esc(rec.id)}"><div class="shead"><div id="sStamp">${gNow && gNow.seal && !gNow.routePending ? sealHtml(gNow.seal, { id: "sealBtn" }) : `<div class="smallstamp" aria-hidden="true">解</div>`}</div>` +
-      `<div><h2>${rec.solved ? tr("Solved!") : tr("Filled in")}</h2><p class="sub">${facts.join(" · ")}</p></div></div>${record}` +
-      (out ? `<p class="modelead">${esc(out.lead)}</p>` : "") +
-      // the time's bar, but not in Relax, where the clock is no aim
-      (rec.solved && rec.mode !== "relax" ? `<div id="sMeter">${sealMeterHtml(gNow && !gNow.routePending ? gNow : rec)}</div>` : "") +
+    // the 解 stamp until the route analysis is done; then the seal (statui.js) takes its place
+    `<div class="solved v3" data-id="${esc(rec.id)}"><div class="shead"><div id="sStamp">${gNow && gNow.seal && !gNow.routePending ? sealHtml(gNow.seal, { id: "sealBtn" }) : `<div class="smallstamp" aria-hidden="true">解</div>`}</div>` +
+      `<div><h2>${rec.solved ? (rec.hints || rec.revealed ? tr("Solved!") : tr("Good job!")) : tr("Filled in")}</h2><p class="sub">${facts.join(" · ")}</p></div></div>${record}` +
+      (rec.solved ? `<div id="sMeter">${sealMeterHtml(gNow && !gNow.routePending ? gNow : rec)}</div>` : "") +
       (rec.solved ? "" : `<p class="sub">${tr("The solution was shown along the way, so it doesn't count as solved.")}</p>`) +
-      `<div id="takeaway">${
-        gNow && gNow.moves && !gNow.routePending
-          ? afterGameHtml(gNow)
-          : gNow && gNow.routePending
-            ? `<p class="sub mwait">${tr("Finding the moments worth a second look …")}</p>`
-            : ""
-      }</div>` +
-      // your own game, move by move, with the hint at each (3 Dec. 2026)
-      (done && gNow.code && gNow.moves.length
-        ? `<button class="secondary rpbtn" type="button" id="sReplay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC.replay}</svg>${tr("Go through your game")}</button>`
+      (out || next ? `<p class="modelead">${esc([out && out.lead, next].filter(Boolean).join(" "))}</p>` : "") +
+      `<div id="takeaway">${done ? quietHtml(gNow) + focusNoteHtml(gNow) : gNow && gNow.routePending ? `<p class="sub mwait">${tr("Analysing your solving route …")}</p>` : ""}</div>` +
+      `<div class="actions sbtns"><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button></div>` +
+      // one tap away: the map, the GPS, the board
+      `<div class="actions row2 smore">` +
+      (done ? `<button class="secondary" type="button" id="routeLine">${tr("Route analysis")}</button>` : "") +
+      (canReplay
+        ? `<button class="secondary" type="button" id="sReplay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC.replay}</svg>${tr("Go through your game")}</button>`
         : "") +
-      `<div class="actions sbtns"><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button><span id="sPractice"></span></div>` +
-      `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
-      `<div id="focusLine">${gNow && !gNow.routePending ? focusNoteHtml(gNow) : ""}</div>` +
+      `</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="sStats">${tr("Statistics")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
       if (done) {
         bindAfterGame(b, gNow);
-        fillPractice(b, gNow);
         const sb = b.querySelector("#sealBtn");
         if (sb) sb.onclick = () => sealSheet(gNow, () => showSolved(gNow));
       }
@@ -853,22 +871,28 @@ function showSolved(rec) {
         closeSheet();
         newSame();
       };
-      b.querySelector("#routeLine").onclick = () => {
+      const replayAt = (i) => {
         const g = games.find((x) => x.id === rec.id);
-        if (g && g.moves) {
-          closeSheet();
-          setTimeout(() => showRoute(g, () => showSolved(rec)), 280);
-        }
+        if (!g || !g.moves) return;
+        closeSheet();
+        setTimeout(() => showReplay(g, () => showSolved(rec), Math.max(0, i)), 280);
       };
+      const rl = b.querySelector("#routeLine");
+      if (rl)
+        rl.onclick = () => {
+          const g = games.find((x) => x.id === rec.id);
+          if (g && g.moves) {
+            closeSheet();
+            setTimeout(() => showRoute(g, () => showSolved(rec)), 280);
+          }
+        };
       const rp = b.querySelector("#sReplay");
       if (rp)
         rp.onclick = () => {
           const g = games.find((x) => x.id === rec.id);
-          if (!g || !g.moves) return;
-          const i = g.moves.findIndex((m) => replayMark(m));
-          closeSheet();
-          setTimeout(() => showReplay(g, () => showSolved(rec), Math.max(0, i)), 280);
+          replayAt(g && g.moves ? g.moves.findIndex((m) => replayMark(m)) : 0);
         };
+      b.querySelectorAll("[data-replay]").forEach((x) => (x.onclick = () => replayAt(+x.dataset.replay)));
       b.querySelector("#sFinal").onclick = () => {
         const g = games.find((x) => x.id === rec.id);
         if (g) showFinal(g, () => showSolved(rec));

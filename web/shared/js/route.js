@@ -17,7 +17,21 @@ function analyzeRoute(SE, p, moves, onProgress, typ) {
   const total = moves.filter((m) => m.v && !m.u).length;
   let chk = null; // "Check for errors"/errors shown by the hint button since the last number
   let hintPend = null; // a hint that counted, waiting for the number it was for
+  // Stops of the clock (core.js syncClock) and uses of Suppose (suppose.js) since the last number: they belong to the
+  // next number's search. pzs: [[game time, ms stopped, kind], ...]; sps: [{ c, v, c2, v2, t0, t, end, n }, ...]
+  let pzs = null,
+    sps = null;
   moves.forEach((m) => {
+    if (m.p) {
+      (pzs = pzs || []).push([m.t, m.p, m.k || "p"]);
+      return;
+    }
+    if (m.sp) {
+      const e = { c: m.c, v: m.v, t0: m.t0, t: m.t, end: m.end, n: m.n || 0 };
+      if (m.c2 != null) Object.assign(e, { c2: m.c2, v2: m.v2 });
+      (sps = sps || []).push(e);
+      return;
+    }
     if (m.hint) {
       hintPend = { L: m.hint, c: m.hc, t: m.t };
       return;
@@ -45,6 +59,14 @@ function analyzeRoute(SE, p, moves, onProgress, typ) {
         rec.chk = chk.n;
         rec.chkT = chk.t;
         chk = null;
+      }
+      if (pzs) (rec.pzs = pzs), (pzs = null);
+      // a Suppose during the search: the number kept from it is marked like a hint (sup); one found after it was not an
+      // ordinary search (supd: its time holds the Suppose)
+      if (sps) {
+        rec.sps = sps;
+        sps = null;
+        if (!m.s) rec.supd = 1;
       }
       // Correct numbers that were erased again: the stored moves show them, but they were not on the board
       const er = [];
@@ -83,8 +105,10 @@ function analyzeRoute(SE, p, moves, onProgress, typ) {
                   ? "guess"
                   : "harder";
         }
-        // inserted by the hint: rated like any move (so the needed technique, avail, is known), then marked as a hint
+        // inserted by the hint: rated like any move (so the needed technique, avail, is known), then marked as a hint;
+        // kept from a Suppose: marked like a hint too (sup)
         if (m.h) rec.cls = "hint";
+        if (m.s) (rec.cls = "hint"), (rec.sup = 1);
       }
       settleError(rec);
       if (rec.cls === "wrong") onBoard.set(m.c, out.length);
@@ -224,7 +248,10 @@ function markEpisodes(list) {
 //   quick a hard step at under MJ.QUICK times your normal for its technique (the note on your quickest hard step).
 // m.nrm keeps the normal it was judged against (seconds), for the screens to say so. typ: your normal seconds per
 // technique (analysis.js typicalTimes); the basics' fall back on this game's own easy moves.
-const MJ = { V: 1, AWAY: 6, AWAY_S: 60, STUCK: 2.5, STUCK_S: 30, STUCK_GAME: 3, STUCK_S0: 45, QUICK: 0.6 };
+//   A stop of the clock of PZ_CUT or more during the search (pzs: a pause, the app in the background, leaving the game)
+//   breaks the chain of thought: the move is judged as away (7 Dec. 2026).
+const MJ = { V: 1, AWAY: 6, AWAY_S: 60, STUCK: 2.5, STUCK_S: 30, STUCK_GAME: 3, STUCK_S0: 45, QUICK: 0.6, PZ_CUT: 5000 };
+const pzCut = (m) => !!(m.pzs && m.pzs.some((x) => x[1] >= MJ.PZ_CUT));
 // The analysis's version: the weights' and the judgement's. A game analysed with another is analysed again (main.js).
 const routeVer = () => GW.fit + "." + MJ.V;
 function judgeMoves(list, typ) {
@@ -240,6 +267,10 @@ function judgeMoves(list, typ) {
     if (m.cls === "wrong" || m.cls === "hint" || !(m.dt > 0) || !m.avail) continue;
     const sec = m.dt / 1000,
       n = normal(m.avail);
+    if (pzCut(m)) {
+      m.away = 1;
+      continue;
+    }
     if (basic(m.avail) && n && sec >= Math.max(MJ.AWAY_S, MJ.AWAY * n)) {
       m.away = 1;
       m.nrm = Math.round(n * 10) / 10;
@@ -258,8 +289,9 @@ function judgeMoves(list, typ) {
 }
 // A long search for an easy number while several were ready (at least 3): a lapse of attention, shown as such
 const isLapse = (m) => !!m.stuck && m.avail === TT.SINGLES && (m.nAvail || 0) >= 3 && !m.early;
-// Moves that count in rating the route: not hints, not follow-on errors, not moves placed on a wrong board, not away
-const judged = (m) => m.cls !== "hint" && !m.amid && !m.unsure && !m.slip && !m.away && !(m.cls === "wrong" && m.follow);
+// Moves that count in rating the route: not hints (nor numbers kept from a Suppose), not follow-on errors, not moves placed
+// on a wrong board, not away (nor cut by a stop of the clock), not the first number after a Suppose
+const judged = (m) => m.cls !== "hint" && !m.amid && !m.unsure && !m.slip && !m.away && !m.supd && !(m.cls === "wrong" && m.follow);
 // The level of the move itself: the route in your head if it was easier, unless the move took too long for that (aheadSlow)
 const ownLevel = (m) => (m.aheadSlow ? m.direct : TT.min(m.direct, m.ahead || TT.GUESS));
 // Which level the move really needed (the one the time is attributed to)
@@ -289,7 +321,10 @@ function routeSummary(list) {
     harder: harder.length,
     wrong: cnt("wrong"),
     guess: cnt("guess"),
-    hints: list.filter((m) => m.cls === "hint").length,
+    hints: list.filter((m) => m.cls === "hint" && !m.sup).length,
+    sup: list.filter((m) => m.sup).length, // numbers kept from a Suppose
+    sups: list.reduce((a, m) => a + (m.sps ? m.sps.length : 0), 0), // uses of Suppose
+    pauses: list.reduce((a, m) => a + (m.pzs ? m.pzs.length : 0), 0), // stops of the clock
     follow: list.filter((m) => m.cls === "wrong" && m.follow).length,
     amid: list.filter((m) => m.amid).length,
     unsure: list.filter((m) => m.unsure).length,

@@ -1,0 +1,6 @@
+java/out/
+*.class
+.DS_Store
+suguru-haefte.html
+suguru-haefte.pdf
+tools/stats/.cache/

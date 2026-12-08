@@ -41,7 +41,7 @@ function renderGrid() {
     if (values[i] && (bad.has(i) || wrong)) color[i] = "var(--bad)";
     if (wrong) crossed.add(i);
     if (chainOn()) {
-      // the chain tool: no selection (a tap colours or links); the number worked on is picked out where it is placed
+      // Colours: no selection (a tap colours); the number chosen is picked out where it is placed
       if (chainD && values[i] === chainD) fill[i] = "var(--same)";
       continue;
     }
@@ -49,9 +49,12 @@ function renderGrid() {
     if (!hv && settings.same && selVal && values[i] === selVal) fill[i] = "var(--same)";
     if (i === selected) fill[i] = "var(--sel)";
   }
+  // a Suppose: its numbers in its colour (a rule break stays red), the assumption ringed (suppose.js)
+  const sl = !hv && supLayer();
+  if (sl) for (const i in sl.color) if (!color[i]) color[i] = sl.color[i];
   const parts = boardParts(
     { rows: G.rows, cols: G.cols, region: P.region, givens: P.givens, values, color, crossed, notes, reveal: reveal ? P.solution : null, maxR: P.maxRegion },
-    Object.assign(viewLayers(hv), hv ? {} : chainLayer(), {
+    Object.assign(viewLayers(hv), hv ? {} : chainLayer(), sl ? { supRing: sl.ring, side: sl.side } : {}, {
       fill,
       dashed: hintCell,
       ring: selected >= 0 && !chainOn() ? { c: selected, warn: !!(pendingOverwrite && pendingOverwrite.cell === selected) } : null,
@@ -73,6 +76,7 @@ function renderPad() {
   pad.style.setProperty("--padl", top > 6 ? Math.ceil(top / 2) : top); // in landscape 1-9 go in two rows (see app.css)
   pad.classList.toggle("notes", noteMode);
   pad.classList.toggle("chain", chainOn());
+  pad.classList.toggle("suparm", supArmed);
   const max = selected >= 0 ? digitMax(selected) : top,
     locked = selected < 0 || !!P.givens[selected] || solved;
   for (let d = 1; d <= top; d++) {
@@ -106,6 +110,8 @@ function renderPad() {
     ? ""
     : chainOn()
     ? chainPadHint()
+    : supArmed && !(sup && !sup.wait)
+    ? supPadHint()
     : !beginner()
       ? ""
       : selected < 0
@@ -118,11 +124,13 @@ function renderPad() {
             ? tr("The cell has {v}.", { v: entries[selected] }) + (settings.confirm ? " " + tr("Tap a different number twice to change it.") : "")
             : GAME.cellRange(max);
   $("noteBtn").setAttribute("aria-pressed", noteMode);
-  renderChain(); // the chain tool's button and bar (chains.js)
+  renderChain(); // the colours' button and bar (chains.js)
+  renderSup(); // Suppose's button and bar (suppose.js)
   ["noteBtn", "chainBtn", "eraseBtn", "undoBtn", "hintBtn"].forEach((id) => ($(id).disabled = solved));
-  if (chainOn()) $("eraseBtn").disabled = true; // the chain tool has its own Clear
+  if (chainOn()) $("eraseBtn").disabled = true; // the colours have their own Clear
+  if (sup) $("hintBtn").disabled = true; // no hint inside an assumption
   $("hintBtn").hidden = !!(meta && (meta.camp || meta.trial)); // the campaign and the timed trials have no hints
-  $("noteBtn").hidden = $("chainBtn").hidden = !!(meta && meta.trial); // ... and a trial has no pencil, nor colours
+  $("noteBtn").hidden = $("chainBtn").hidden = !!(meta && meta.trial); // ... and a trial has no pencil, nor colours, nor Suppose
   $("eraseBtn").hidden = $("undoBtn").hidden = !!(meta && meta.trial && meta.trial.fl === "hard"); // hardcore: nothing to correct
 }
 // What the game is, under the band and grade: the mode (and its technique where that is the point: Learn, training and

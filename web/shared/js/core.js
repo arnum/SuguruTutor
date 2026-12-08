@@ -7,6 +7,9 @@ const bandOf = (v) => Math.min(9, Math.max(1, Math.floor(+v || 1)));
 // Two grades: without pencil (grade.np, the default) and with pencil (grade.value). In the settings you choose which one you see and
 // get new puzzles by. For a played game, the grade that matches whether you actually used the pencil is used (see gradeFor).
 const noPen = () => settings.pencil !== "med";
+// The pencil's help (a setting since 7 Dec. 2026; before, always on): placing a number takes it from the pencil marks of
+// the cells around it. Off, the pencil is just a pencil.
+const penHelp = () => settings.penHelp !== false;
 // The grade shown for the game in progress: as the setting. Nothing switches during play (since 2 Dec. 2026; before, the
 // heading switched to the grade with pencil at the third note): whether the game counts as with pencil is settled when it
 // ends (gradeFor). With the setting "with pencil" a game counts as with pencil from the start (decided 25 Nov. 2026).
@@ -24,8 +27,20 @@ const penUsed = (g) => (g.pen == null ? null : g.pen >= PEN_MIN || !!g.penOn);
 const gradeFor = (g) => {
   const u = penUsed(g);
   if (u === null && g.tg != null) return +g.tg;
+  if (g.sups && g.sg != null) return +g.sg; // played with Suppose: its own grade (grade.js)
   return u !== true && g.np != null ? +g.np : +g.value;
 };
+// The aids, from least to most (7 Dec. 2026): no aid, colours, pencil, Suppose, hint. A game is marked by the most it
+// used. Only a hint makes a game "with help" (a hint gives away a number, play.js); the others are your own tools on the
+// board: they help you find the technique, but the finding is yours. The grade follows the aid (gradeFor): colours keep
+// the grade without pencil (they do no work), the pencil has the grade with pencil, and Suppose its own (g.sg).
+const AID = { NONE: 0, COLOURS: 1, PENCIL: 2, SUPPOSE: 3, HINT: 4 };
+// the most the game used of the board's own tools (hints aside)
+const aidTools = (g) => (g.sups ? AID.SUPPOSE : penUsed(g) === true ? AID.PENCIL : g.col ? AID.COLOURS : AID.NONE);
+const aidOf = (g) => (g.hints || g.revealed ? AID.HINT : aidTools(g));
+const aidName = (a) => [tr("no aid"), tr("colours"), tr("pencil"), tr("Suppose"), tr("hint")][a];
+// "with pencil" beside a game's grade (nothing without an aid; a hint is said by its own count)
+const aidText = (g) => [null, tr("with colours"), tr("with pencil"), tr("with Suppose")][aidTools(g)] || "";
 const gBand = (g) => bandOf(gradeFor(g));
 const KINDS = [
   ["alle", tr("All"), tr("mixed")],
@@ -104,7 +119,7 @@ function guestTouch() {
   if (GUEST) store.set("guest", { on: true, last: Date.now() });
 }
 const settings = Object.assign(
-  { theme: "system", timer: true, same: true, peers: true, confirm: true, installHidden: false, debug: false },
+  { theme: "system", timer: true, same: true, peers: true, confirm: true, installHidden: false, debug: false, penHelp: true },
   GAME.settings || {}, // the game's own defaults (Sudoku: the grade with pencil)
   store.get("settings", {}),
 );
@@ -320,12 +335,23 @@ function cellName(i) {
 function elapsed() {
   return clockAcc + (clockSince ? Date.now() - clockSince : 0);
 }
+// Each stop of the clock is logged in the moves when the clock starts again (7 Dec. 2026: a stop breaks the chain of
+// thought, so the move whose search it cut is not judged as an ordinary search, route.js): { p: ms stopped, t: the game
+// time it stopped at, k: "p" a pause you took, "h" the app in the background or the phone locked, "l" you left the game }.
+// Stops under PAUSE_MIN are not logged. clockStop is saved with the game, so a stop across a restart of the app counts.
+const PAUSE_MIN = 2000;
+let clockStop = null;
 function syncClock() {
   const run = view === "game" && P && !solved && !paused && document.visibilityState === "visible" && $("busy").hidden;
-  if (run && !clockSince) clockSince = Date.now();
-  else if (!run && clockSince) {
+  if (run && !clockSince) {
+    clockSince = Date.now();
+    if (clockStop && meta && meta.moves && !meta.trial && clockSince - clockStop.at >= PAUSE_MIN)
+      meta.moves.push({ p: Math.round((clockSince - clockStop.at) / 100) * 100, t: clockStop.t, k: clockStop.k });
+    clockStop = null;
+  } else if (!run && clockSince) {
     clockAcc += Date.now() - clockSince;
     clockSince = null;
+    clockStop = P && !solved ? { at: Date.now(), t: clockAcc, k: paused ? "p" : document.visibilityState !== "visible" ? "h" : "l" } : null;
   }
 }
 

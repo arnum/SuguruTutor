@@ -74,6 +74,8 @@ function renderSettings() {
       .map(([k, name]) => `<button type="button" data-p="${k}" aria-pressed="${(settings.pencil === "med" ? "med" : "uden") === k}">${name}</button>`)
       .join("") +
     `</div></div>` +
+    // the pencil's help (7 Dec. 2026; before, always on)
+    `${sw("penHelp", tr("The pencil's help"), tr("Placing a number takes it from the pencil marks of the cells around it. Off, the pencil is just a pencil."))}` +
     `<div class="set stack"><span>${tr("Errors during play")}</span><small>${GAME.ruleText}</small><div class="seg" id="errSeg">` +
     [
       ["live", tr("Show rule breaks right away")],

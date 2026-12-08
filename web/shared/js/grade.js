@@ -103,10 +103,31 @@ function stepEffort(s, pen = true) {
 }
 // Terms that depend on the pencil (for explaining the difference between the grades)
 const PEN_TERMS = ["memT", "nopenT", "multiT", "trialT", "builtT", "repeatT", "partialT", "lenPT"];
-function gradeFromSteps(steps, pen = true) {
+// The grade with Suppose (7 Dec. 2026): Suppose keeps the bookkeeping on the board, as the pencil makes eliminations
+// cheaper, so the steps it helps with (the what-ifs, and the chains an assumption can stand in for) move SUP_SHARE of the
+// way from their own effort towards the same step's effort priced as the technique a rung lower (its last method, with
+// the step's own features). Never up. The share is a guess until there are games played with Suppose to set it from
+// (TODO.md, Tuning).
+const SUP_SHARE = 0.5;
+function supCut(s, e) {
+  const u = TT.unitOf(s.T),
+    fam = TT.family(u);
+  if (fam !== "chain" && fam !== "whatif") return 0;
+  const lower = TT.prev(u);
+  if (lower === u) return 0;
+  const lm = TT.methods(lower)[TT.methods(lower).length - 1],
+    own = e != null ? e : stepEffort(s, true).e;
+  return SUP_SHARE * Math.max(0, own - stepEffort(Object.assign({}, s, { T: lm }), true).e);
+}
+// pen: true with pencil, false without, null as you used to play; sup: the grade with Suppose (with pencil)
+function gradeFromSteps(steps, pen = true, sup = false) {
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const N = steps.length,
-    ef = steps.map((s) => stepEffort(s, pen === null || pen === false ? pen : true));
+    ef = steps.map((s) => {
+      const x = stepEffort(s, pen === null || pen === false ? pen : true);
+      if (sup) x.e -= supCut(s, x.e);
+      return x;
+    });
   let hi = 0;
   ef.forEach((x, i) => {
     if (x.e > ef[hi].e + 1e-9) hi = i;
@@ -159,9 +180,12 @@ function gradeFromSteps(steps, pen = true) {
   value = Math.max(1, Math.min(GW.cap, Math.round(value * 10) / 10));
   const band = Math.min(9, Math.floor(value)); // level 9 (Diabolical) covers everything from 9 up
   // The grade without pencil (the anchor, see tools/grade/weights.json) as a full grade object, so the explanation can show its own terms
-  const np = pen !== null && pen !== false ? gradeFromSteps(steps, false) : null;
+  const np = pen !== null && pen !== false && !sup ? gradeFromSteps(steps, false) : null;
+  // the grade with Suppose, as a number (the same as with pencil when there is no what-if or chain to help with)
+  const sg = pen === true && !sup ? (steps.some((s) => supCut(s) > 0) ? gradeFromSteps(steps, true, true).value : value) : undefined;
   return {
     np,
+    sg,
     value,
     level: band,
     band,

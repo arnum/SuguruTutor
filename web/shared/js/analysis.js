@@ -57,7 +57,6 @@ function startRoute(rec) {
       keepWhy(g);
       // the game into the statistics' record; its seal onto the solved page (statui.js)
       statOnGame(g, () => {
-        modeAfterGame(g); // the mode's step reads the judgement and the place (newgame.js)
         // the solved page, drawn again in one go now that the report is complete
         const sh = document.querySelector(`#sheet:not([hidden]) .solved[data-id="${g.id}"]`);
         if (sh && view === "game") showSolved(g);
@@ -220,83 +219,52 @@ function baseline(excludeId, micro) {
   for (const L in all) if (all[L].length >= 3) out[L] = { med: median(all[L]), n: all[L].length };
   return out;
 }
-function routeChart(list, p) {
-  const W = 330,
-    H = 180,
-    X0 = 24,
-    R = 8,
-    T = 10,
-    B = 24,
-    n = list.length;
-  // heights are places in the technique table's order (TT), counted from 1; 0 = no technique (an error, a guess)
-  const pos = TT.num;
-  const lvOf = (m) => (m.cls === "wrong" || m.cls === "guess" ? 0 : pos(m.cls === "hint" ? m.avail || TT.SINGLES : moveLevel(m)));
-  const top = Math.min(TT.list().length, Math.max(3, ...list.map(lvOf), ...list.map((m) => pos(m.avail || TT.SINGLES))) + 1);
-  const tmax = Math.max(1000, ...list.map((m) => m.t));
-  const x = (t) => X0 + ((W - X0 - R) * t) / tmax;
-  const y = (v) => T + (H - T - B) * (1 - (v - 1) / Math.max(1, top - 1));
-  const col = {
-    easy: "var(--you)",
-    ahead: "var(--you)",
-    harder: "var(--warn)",
-    wrong: "var(--bad)",
-    guess: "var(--bad)",
-    hint: "var(--mute)",
-  };
-  let s = `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr("Your moves over time: level and how long you searched")}">`;
-  const step = top > 7 ? 2 : 1;
-  for (let v = 1; v <= top; v += step)
-    s +=
-      `<line x1="${X0}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
-      `<text x="${X0 - 7}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${v}</text>`;
-  [0, 0.5, 1].forEach(
-    (f) =>
-      (s += `<text x="${x(f * tmax)}" y="${H - 6}" font-size="10" text-anchor="${f === 0 ? "start" : f === 1 ? "end" : "middle"}" fill="var(--mute)">${fmt(f * tmax)}</text>`),
-  );
-  // The easiest possible level as a staircase over time
-  let path = "";
-  list.forEach((m, i) => {
-    const a = pos(m.avail || TT.SINGLES);
-    path += i ? `H${x(m.t - m.dt)}V${y(a)}` : `M${x(0)} ${y(a)}`;
-  });
-  path += `H${x(tmax)}`;
-  s += `<path d="${path}V${y(1) + 6}H${x(0)}Z" fill="var(--chip)" opacity="0.9"/><path d="${path}" fill="none" stroke="var(--mute)" stroke-width="1" opacity="0.5"/>`;
-  // Periods when an error stood on the board (from the main error until it and its follow-on errors are corrected)
-  markErrors(list);
-  list.forEach((m, i) => {
-    if (m.cls !== "wrong" || m.follow || m.slip || m.legacy) return; // old games: it is not known when the error was erased
-    const ends = list.filter((x, j) => j === i || (x.cls === "wrong" && x.cause === i)).map((x) => (x.fixT === undefined ? tmax : x.fixT));
-    const x0 = x(m.t), x1 = x(Math.max(...ends));
-    s += `<rect x="${x0}" y="${T}" width="${Math.max(2, x1 - x0)}" height="${H - T - B}" fill="var(--bad)" opacity="0.08"/>` +
-      `<line x1="${x0}" x2="${x0}" y1="${T}" y2="${H - B}" stroke="var(--bad)" stroke-width="1" opacity="0.4"/>`;
-  });
-  list.forEach((m) => {
-    if (!m.chk) return;
-    const xc = x(m.chkT);
-    s +=
-      `<path d="M${xc - 5} ${H - B + 9}l5 -7l5 7z" fill="var(--mute)"/>` +
-      `<rect x="${xc - 7}" y="${H - B}" width="14" height="12" fill="transparent" data-tip="${esc(tr("“Check for errors” used here (counts as a hint)"))}"/>`;
-  });
-  list.forEach((m, i) => {
-    const lv = lvOf(m),
-      yy = y(lv ? Math.min(lv, top) : top),
-      x0 = x(m.t - m.dt),
-      x1 = x(m.t);
-    const nm = "abcdefghij"[m.c % p.cols] + (Math.floor(m.c / p.cols) + 1);
-    // The search time as a line leading up to the move
-    const faint = m.amid || m.unsure || m.slip || (m.cls === "wrong" && m.follow);
-    s += `<line x1="${x0}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${faint ? "var(--mute)" : col[m.cls]}" stroke-width="3" stroke-linecap="round" opacity="${faint ? 0.25 : 0.5}"/>`;
-    if (m.amid || m.unsure) s += `<circle cx="${x1}" cy="${yy}" r="3" fill="var(--mute)" opacity="0.55"/>`;
-    else if (m.cls === "wrong" && (m.follow || m.slip))
-      s += `<path d="M${x1 - 3} ${yy - 3}l6 6M${x1 + 3} ${yy - 3}l-6 6" stroke="var(--bad)" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>`;
-    else if (m.cls === "easy") s += `<circle cx="${x1}" cy="${yy}" r="4" fill="var(--you)" stroke="var(--cell)" stroke-width="2"/>`;
-    else if (m.cls === "ahead") s += `<circle cx="${x1}" cy="${yy}" r="4.5" fill="var(--cell)" stroke="var(--you)" stroke-width="2"/>`;
-    else if (m.cls === "harder")
-      s += `<rect x="${x1 - 5}" y="${yy - 5}" width="10" height="10" rx="2" fill="var(--warn)" stroke="var(--cell)" stroke-width="2" transform="rotate(45 ${x1} ${yy})"/>`;
-    else if (m.cls === "hint") s += `<rect x="${x1 - 3.5}" y="${yy - 3.5}" width="7" height="7" rx="1" fill="var(--mute)"/>`;
-    else
-      s += `<path d="M${x1 - 4.5} ${yy - 4.5}l9 9M${x1 + 4.5} ${yy - 4.5}l-9 9" stroke="var(--bad)" stroke-width="2.4" stroke-linecap="round"/>`;
-    const what = m.amid
+// ---------- The route analysis's chart (7 Dec. 2026, chosen from mock-ups of 3 Dec.; before, each move's technique level
+// over time, which said little when most moves were at the bottom, and one long search squeezed the rest). The route
+// analysis is the map: your route against the plan, the puzzle's easiest route as it stood at the start (the grader's
+// route, g.lv). Go through your game is the GPS (replay.js).
+//   The race: your time so far against the expected time so far along the plan (the expected total spread over the plan's
+//   steps by their reference times), by count: your 15th number against the plan's 15th step. The scale stays; no
+//   labels inside (the times are elsewhere on the page).
+//   Two strips, one slot per move: yours and the plan's, coloured by technique family (singles light to what-ifs dark;
+//   wrong red; a hint and a number kept from a Suppose hollow).
+//   An error on the board (a wrong number until its fix) is shaded, and the plan is faded there: your board was not
+//   the plan's. A stop of the clock is a dashed line before the move whose search it cut; a Suppose a ring on your line.
+//   A tap on a move opens it in Go through your game. Games without a plan (older ones) get no plan strip and no
+//   expected line.
+// Technique families on the strips: 1 singles, 2 neighbour elimination, 3 pairs and triples, 4 chains, 5 what-ifs
+function famOf(L) {
+  if (!L) return 0;
+  if (L === TT.GUESS) return 5;
+  const f = TT.family(L);
+  return f === "whatif" ? 5 : f === "chain" ? 4 : L === TT.SINGLES ? 1 : L === TT.code("neighbour") ? 2 : 3;
+}
+const FAM_NAME = () => ["", tr("singles"), TT.lower(TT.code("neighbour")), tr("pairs and triples"), tr("chains"), tr("what-ifs")];
+// The expected time so far after each step of the plan (seconds), or null
+function planCum(g) {
+  const lv = g.lv,
+    ex = g.solved ? expectedAfter(g) : null;
+  if (!lv || !lv.length || !ex || !(ex.median > 0)) return null;
+  const n = lv.length,
+    cells = g.rows * g.cols,
+    w = lv.map((x, k) => {
+      const L = Math.floor(x / 100);
+      try {
+        if (smFitted()) return smRef(L, x % 100, k / n, cells, 2, g.value);
+      } catch (e) {}
+      return (TT.rung(L) || 1) ** 2;
+    }),
+    sum = w.reduce((a, b) => a + b, 0);
+  let acc = 0;
+  return w.map((x) => (acc += (ex.median * x) / sum));
+}
+// One move's tooltip: which move, how long, and how it was judged
+function moveTip(m, i, p) {
+  const nm = "abcdefghij"[m.c % p.cols] + (Math.floor(m.c / p.cols) + 1),
+    lv = m.cls === "wrong" || m.cls === "guess" ? 0 : moveLevel(m);
+  const what = m.sup
+    ? tr("kept from a Suppose")
+    : m.amid
       ? tr("placed while an error was on the board, not judged")
       : m.unsure
         ? tr("placed after an error, not judged")
@@ -307,19 +275,106 @@ function routeChart(list, p) {
             : m.early
               ? tr("needed anyway, done early")
               : ROUTE_CLS[m.cls].long;
-    let tip = tr("Move {k} · {cell} = {v} · found after {time}: {what}", { k: i + 1, cell: nm, v: m.v, time: fmtS(m.dt / 1000), what });
-    if (lv && m.cls !== "hint") tip += ` · ${TT.lower(lv)}`;
-    if (m.avail && (m.cls !== "easy" || m.early) && m.cls !== "hint" && m.cls !== "wrong") tip += " · " + tr("easiest: {tech}", { tech: TT.lower(m.avail) });
-    s += `<rect x="${Math.min(x0, x1 - 6)}" y="${yy - 9}" width="${Math.max(12, x1 - x0 + 6)}" height="18" fill="transparent" data-tip="${esc(tip)}" data-mi="${i}"/>`;
+  let tip = tr("Move {k} · {cell} = {v} · found after {time}: {what}", { k: i + 1, cell: nm, v: m.v, time: fmtS(m.dt / 1000), what });
+  if (lv && m.cls !== "hint") tip += ` · ${TT.lower(lv)}`;
+  if (m.avail && (m.cls !== "easy" || m.early) && m.cls !== "hint" && m.cls !== "wrong") tip += " · " + tr("easiest: {tech}", { tech: TT.lower(m.avail) });
+  if (m.pzs) tip += " · " + tr("the clock stopped for {time}", { time: fmt(m.pzs.reduce((a, x) => a + x[1], 0)) });
+  return tip;
+}
+function routeChart(g, p) {
+  const list = g.moves,
+    lv = g.lv && g.lv.length ? g.lv : null,
+    cum = lv ? planCum(g) : null,
+    N = Math.max(list.length, lv ? lv.length : 0),
+    W = 330,
+    X0 = 40,
+    R = 6,
+    T = 8,
+    RH = 128, // the race
+    SH = 11, // a strip
+    yYou = T + RH + 12,
+    yPlan = yYou + SH + 5,
+    H = (lv ? yPlan + SH : yYou + SH) + 18;
+  markErrors(list);
+  const sw = (W - X0 - R) / Math.max(1, N),
+    x = (i) => X0 + i * sw,
+    tmax = Math.max(1, list.length ? list[list.length - 1].t / 1000 : 1, cum ? cum[cum.length - 1] : 0) * 1.04,
+    y = (sec) => T + RH * (1 - sec / tmax);
+  let s = `<svg class="trend race" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("Your time so far against the expected time along the plan, with your moves and the plan's steps below"))}">`;
+  // the scale: time on the left, moves under the strips
+  const step = [10, 15, 30, 60, 120, 300, 600, 900, 1800].find((st) => tmax / st <= 4.5) || 3600;
+  for (let v = 0; v <= tmax; v += step)
+    s += `<line x1="${X0}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="var(--grid)" stroke-width="1"/><text x="${X0 - 6}" y="${(y(v) + 3.5).toFixed(1)}" font-size="10" text-anchor="end" fill="var(--mute)">${fmt(v * 1000)}</text>`;
+  [0, Math.round(N / 2), N].forEach(
+    (k, j) => (s += `<text x="${x(k).toFixed(1)}" y="${H - 4}" font-size="10" text-anchor="${j === 0 ? "start" : j === 2 ? "end" : "middle"}" fill="var(--mute)">${k}</text>`),
+  );
+  s += `<text x="${X0 - 6}" y="${yYou + SH - 2}" font-size="10" text-anchor="end" fill="var(--mute)">${esc(tr("You"))}</text>`;
+  if (lv) s += `<text x="${X0 - 6}" y="${yPlan + SH - 2}" font-size="10" text-anchor="end" fill="var(--mute)">${esc(tr("Plan"))}</text>`;
+  // errors on the board: from the wrong number to its fix (and its follow-on errors'), by move
+  const faded = new Set();
+  list.forEach((m, i) => {
+    if (m.cls !== "wrong" || m.follow || m.slip || m.legacy) return;
+    const ends = list.filter((z, j) => j === i || (z.cls === "wrong" && z.cause === i)).map((z) => (z.fixT === undefined ? Infinity : z.fixT)),
+      fix = Math.max(...ends);
+    let j = list.findIndex((z, k) => k > i && z.t >= fix);
+    if (j < 0) j = fix === Infinity ? N : list.length;
+    for (let k = i; k < j; k++) faded.add(k);
+    s += `<rect x="${x(i).toFixed(1)}" y="${T}" width="${Math.max(1.5, x(j) - x(i)).toFixed(1)}" height="${(yYou + SH - T).toFixed(1)}" fill="var(--bad)" opacity="0.09"/>`;
   });
+  // the expected time along the plan, and yours
+  if (cum) s += `<polyline points="${X0},${y(0).toFixed(1)} ${cum.map((c, k) => x(k + 1).toFixed(1) + "," + y(c).toFixed(1)).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  s += `<polyline points="${X0},${y(0).toFixed(1)} ${list.map((m, i) => x(i + 1).toFixed(1) + "," + y(m.t / 1000).toFixed(1)).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round"/>`;
+  // the stops of the clock, before the move whose search they cut, and the uses of Suppose, on your line
+  list.forEach((m, i) => {
+    if (m.pzs) s += `<line x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="${T}" y2="${yYou + SH}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2.5" opacity="0.55"/>`;
+    if (m.sps) s += `<circle cx="${x(i + 1).toFixed(1)}" cy="${y(m.t / 1000).toFixed(1)}" r="4" fill="var(--cell)" stroke="var(--supA)" stroke-width="2"/>`;
+  });
+  // the strips
+  const gap = sw > 4 ? 0.8 : 0.3,
+    slot = (i, yy, fam, o = {}) =>
+      o.hollow
+        ? `<rect x="${(x(i) + gap / 2 + 0.6).toFixed(2)}" y="${yy + 0.6}" width="${Math.max(0.6, sw - gap - 1.2).toFixed(2)}" height="${SH - 1.2}" rx="1.5" fill="var(--cell)" stroke="${o.hollow}" stroke-width="1.2"/>`
+        : `<rect x="${(x(i) + gap / 2).toFixed(2)}" y="${yy}" width="${Math.max(0.6, sw - gap).toFixed(2)}" height="${SH}" rx="1.5" fill="${o.fill || `var(--fam${fam})`}"${o.op ? ` opacity="${o.op}"` : ""}/>`;
+  const seen = new Set();
+  list.forEach((m, i) => {
+    if (m.cls === "wrong") return (s += slot(i, yYou, 0, { fill: "var(--bad)", op: m.slip ? 0.5 : 0 }), seen.add("wrong"));
+    if (m.sup) return (s += slot(i, yYou, 0, { hollow: "var(--supA)" }), seen.add("sup"));
+    if (m.cls === "hint") return (s += slot(i, yYou, 0, { hollow: "var(--mute)" }), seen.add("hint"));
+    const f = famOf(moveLevel(m) || m.avail) || 1;
+    seen.add(f);
+    s += slot(i, yYou, f);
+  });
+  if (lv)
+    lv.forEach((code, k) => {
+      const f = famOf(Math.floor(code / 100)) || 1;
+      seen.add(f);
+      s += slot(k, yPlan, f, faded.has(k) ? { op: 0.3 } : {});
+    });
+  // what a tap finds: each move's column (the race and your strip)
+  list.forEach((m, i) => {
+    s += `<rect x="${x(i).toFixed(1)}" y="${T}" width="${Math.max(6, sw).toFixed(1)}" height="${(yYou + SH - T).toFixed(1)}" fill="transparent" data-tip="${esc(moveTip(m, i, p))}" data-mi="${i}"/>`;
+  });
+  list.forEach((m, i) => {
+    if (m.pzs)
+      s += `<rect x="${(x(i) - 4).toFixed(1)}" y="${T}" width="8" height="10" fill="transparent" data-tip="${esc(tr("The clock stopped here for {time}: a break in the chain of thought.", { time: fmt(m.pzs.reduce((a, z) => a + z[1], 0)) }))}"/>`;
+  });
+  const fams = FAM_NAME(),
+    lg = (sw2, t) => `<span>${sw2} ${esc(t)}</span>`;
   s +=
-    `</svg><div class="legendrow" style="flex-wrap:wrap;justify-content:flex-start;gap:4px 12px">` +
-    `<span><i style="background:var(--you);border-radius:50%"></i> ${tr("easiest")}</span>` +
-    `<span><i style="box-shadow:inset 0 0 0 2px var(--you);border-radius:50%"></i> ${tr("thought ahead")}</span>` +
-    `<span><i style="background:var(--warn);transform:rotate(45deg) scale(.85)"></i> ${tr("harder")}</span>` +
-    `<span><b style="color:var(--bad)">×</b> ${tr("error/guess")}</span><span><i style="background:var(--mute)"></i> ${tr("hint")}</span>` +
-    `<span><i style="background:color-mix(in srgb, var(--bad) 14%, transparent)"></i> ${tr("error on the board")}</span>` +
-    `<span><i style="background:var(--chip);box-shadow:inset 0 1px 0 var(--mute)"></i> ${tr("easiest available")}</span></div>`;
+    `</svg><div class="legendrow racelg">` +
+    lg(`<i class="lline"></i>`, tr("your time")) +
+    (cum ? lg(`<i class="lline dash"></i>`, tr("expected")) : "") +
+    [1, 2, 3, 4, 5]
+      .filter((f) => seen.has(f))
+      .map((f) => lg(`<i style="background:var(--fam${f})"></i>`, fams[f]))
+      .join("") +
+    (seen.has("wrong") ? lg(`<i style="background:var(--bad)"></i>`, tr("wrong")) : "") +
+    (seen.has("hint") ? lg(`<i style="box-shadow:inset 0 0 0 1.5px var(--mute)"></i>`, tr("hint")) : "") +
+    (seen.has("sup") || list.some((m) => m.sps) ? lg(`<i style="box-shadow:inset 0 0 0 1.5px var(--supA)"></i>`, tr("Suppose")) : "") +
+    (faded.size ? lg(`<i style="background:color-mix(in srgb, var(--bad) 16%, transparent)"></i>`, tr("error on the board")) : "") +
+    (list.some((m) => m.pzs) ? lg(`<i class="lline pz"></i>`, tr("the clock stopped")) : "") +
+    `</div>` +
+    (lv ? "" : `<p class="caveat">${tr("This game is from before the app kept the plan, so there is no plan to compare with.")}</p>`);
   return s;
 }
 // "Thought ahead": the number could not be seen directly at the easiest level, but follows once other numbers are placed first.
@@ -556,7 +611,6 @@ function showRoute(g, back) {
     r = g.route || routeSummary(list),
     p = { cols: g.cols };
   const nm = (c) => "abcdefghij"[c % g.cols] + (Math.floor(c / g.cols) + 1);
-  const base = baseline(g.id);
   // Error episodes: a main error with follow-on errors and the numbers placed meanwhile
   const episodes = list
     .map((m, i) => Object.assign({ i }, m))
@@ -568,28 +622,8 @@ function showRoute(g, back) {
       const fixed = ends.every((t) => t !== undefined) ? Math.max(...ends) : null;
       return { m, follow, amid, fixed };
     });
-  // Time per technique in this game, compared with your normal time
-  const times = timesOf(g);
-  const tRows = Object.keys(times)
-    .map(Number)
-    .sort(TT.order)
-    .map((L) => {
-      const med = median(times[L]),
-        bl = base[L];
-      let cmp = "";
-      if (bl && times[L].length >= 1) {
-        const d = med / Math.max(1, bl.med);
-        cmp = d >= 1.4 ? tr("slower than usual") : d <= 0.7 ? tr("faster than usual") : "";
-      }
-      return (
-        `<tr><td>${esc(TT.lower(L))}</td><td>${times[L].length}</td><td><b>${fmtS(med)}</b></td><td>${bl ? fmtS(bl.med) : "–"}</td></tr>` +
-        (cmp
-          ? `<tr><td colspan="4" style="border-top:0;padding-top:0;color:var(--mute)">${cmp}</td></tr>`
-          : "")
-      );
-    })
-    .join("");
-
+  // "Time per technique" (a table of median times) went on 7 Dec. 2026: the race shows the time against the plan, and
+  // the times per technique are in the statistics. The lapses stay: they are moments the chart does not name.
   // What you can learn: one lesson per overlooked easy number (see routeLessons). The three most important are shown, the rest under "More".
   const lessons = routeLessons(g),
     tipShown = new Set();
@@ -623,6 +657,13 @@ function showRoute(g, back) {
   if (r.ahead) key.push(r.ahead === 1 ? tr("You thought ahead once and got it right.") : tr("You thought ahead {n} times and got it right.", { n: r.ahead }));
   if (r.guess) key.push(r.guess === 1 ? tr("1 guess that worked out.") : tr("{n} guesses that worked out.", { n: r.guess }));
   if (r.hints) key.push(r.hints === 1 ? tr("1 number placed with a hint.") : tr("{n} numbers placed with a hint.", { n: r.hints }));
+  const nSup = list.reduce((a, m) => a + (m.sps ? m.sps.length : 0), 0),
+    nKept = list.filter((m) => m.sup).length;
+  if (nSup)
+    key.push(
+      (nSup === 1 ? tr("You used Suppose once.") : tr("You used Suppose {n} times.", { n: nSup })) +
+        (nKept ? " " + (nKept === 1 ? tr("1 number kept from it.") : tr("{n} numbers kept from it.", { n: nKept })) : ""),
+    );
 
   // What was wrong with an error, short (without advice): e.g. "It touched g2 = 1."
   const P2e = g.code ? routePuzzle(g) : null;
@@ -661,8 +702,8 @@ function showRoute(g, back) {
       // line, not a big number (3 Dec. 2026)
       (g.code ? `<button class="primary rpbtn" type="button" id="rtReplay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC.replay}</svg>${tr("Go through your game")}</button>` : "") +
       `<ul class="keypts"><li>${r.n ? tr("{a} of {n} moves were one of the easiest available.", { a: r.easy, n: r.n }) : tr("No moves to judge.")}</li>${key.map((t) => `<li>${t}</li>`).join("")}</ul>` +
-      routeChart(list, p) +
-      (g.code ? `<p class="caveat rptap">${tr("Tap a move in the chart to see it on the board.")}</p>` : "") +
+      routeChart(g, p) +
+      (g.code ? `<p class="caveat rptap">${tr("Tap a move to open it in Go through your game.")}</p>` : "") +
       `<div class="rsecs">` +
       (episodes.length ? section(tr("Errors"), episodes.length, `<ul class="notable lessons">${episodes.map((e) => `<li>${epText(e)}</li>`).join("")}</ul>`, true) : "") +
       (lessons.length
@@ -682,19 +723,12 @@ function showRoute(g, back) {
             true,
           )
         : "") +
-      (tRows
-        ? section(
-            tr("Time per technique"),
-            "",
-            `<table class="data"><tr><th>${tr("The move needed")}</th><th>${tr("Moves")}</th><th>${tr("Median")}</th><th>${tr("Usual")}</th></tr>${tRows}</table>` +
-              (Object.keys(base).length ? "" : `<p class="caveat">${tr("“Usual” fills in once you have solved a few more puzzles.")}</p>`),
-          )
-        : "") +
       (nLapse ? section(tr("Lapses in concentration"), nLapse, lapses) : "") +
       tldr(
-        esc(tr("Long lines: where you searched.")),
+        esc(tr("Your time against the plan's.")),
         [
-          tr("Each line is the time from the previous number until you placed this one. Long lines are where you searched."),
+          tr("The solid line is your time so far, the dashed one the expected time along the plan: the puzzle's easiest route as it stood at the start. Where the solid line runs above the dashed one, you were slower than expected. Below them, your moves and the plan's steps, one slot each, coloured by technique."),
+          tr("Go through your game answers another question: at each of your moves, the easiest way from where you were (the hint)."),
           tr("The analysis only knows the numbers you wrote and when. Time is measured from the previous number, so if you found two numbers at once, the second looks quick, and time spent on pencil notes is included. A “harder” move may also have been found another way."),
           tr("An error counts once, even if it leads to more wrong numbers. Numbers placed while a wrong number is on the board are not judged, because they were found from a wrong position."),
         ]
@@ -1305,7 +1339,12 @@ function showFinal(g, back) {
 function gameSheet(g) {
   openSheet(
     `<h2>${esc(BAND[gBand(g)])} ${dec(gradeFor(g))} · ${g.cols}×${g.rows}</h2>` +
-      (g.np != null && Math.abs(g.np - g.value) >= 0.1
+      (g.sups && g.sg != null
+        ? `<p class="sub">${tr("Played with Suppose: its own grade. With pencil: {a}. Without pencil: {b}.", { a: dec(g.value), b: dec(g.np != null ? g.np : g.value) })}</p>`
+        : g.col && penUsed(g) !== true
+          ? `<p class="sub">${tr("Played with colours, which keep the grade without pencil.")}</p>`
+          : "") +
+      (!g.sups && g.np != null && Math.abs(g.np - g.value) >= 0.1
         ? `<p class="sub">${penUsed(g) === true ? (g.pen < PEN_MIN ? tr("Counted with pencil (your setting). Without pencil: {v}.", { v: dec(g.np) }) : tr("Played with pencil. Without pencil: {v}.", { v: dec(g.np) })) : penUsed(g) === false ? tr("Played without pencil. With pencil: {v}.", { v: dec(g.value) }) : tr("With pencil: {a}. Without pencil: {b}.", { a: dec(g.value), b: dec(g.np) })}</p>`
         : "") +
       `<p style="color:var(--mute)">${new Date(g.end).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${g.solved ? tr("solved in {time}", { time: fmt(g.ms) }) : tr("not solved")}${g.solved && g.lv && expectedAfter(g) ? " · " + tr("expected {t}", { t: estFmt(expectedAfter(g).median) }) : ""}</p>` +

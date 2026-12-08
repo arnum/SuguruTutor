@@ -41,8 +41,10 @@ const IC = {
   stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   // the guide
   guide: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16M8 7h7"/>',
-  // colours and links for chains
-  chains: '<circle cx="6.5" cy="7" r="3.2"/><circle cx="17.5" cy="17" r="3.2"/><path d="M9.2 9.2l5.6 5.6"/>',
+  // the colours (two highlighters for pencil marks and cells)
+  colours: '<circle cx="7.5" cy="12" r="4.5"/><rect x="13" y="7.5" width="9" height="9" rx="2"/>',
+  // Suppose: what if this cell is that number? (a layer you can drop)
+  suppose: '<path d="M12 21v-6.5M12 14.5L6.5 9M12 14.5L17.5 9"/><circle cx="5.5" cy="6.5" r="2.5"/><circle cx="18.5" cy="6.5" r="2.5"/>',
   // erase a cell
   erase: '<path d="M20 20H8l-4-4a1.5 1.5 0 0 1 0-2.1L13.9 4a1.5 1.5 0 0 1 2.1 0l4 4a1.5 1.5 0 0 1 0 2.1L11 19M7 11l6 6"/>',
   // undo

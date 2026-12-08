@@ -61,6 +61,7 @@ function regradeOld() {
           g.scale = 2;
           g.fit = GW.fit;
           g.np = gr.np ? gr.np.value : g.value;
+          if (g.sups) g.sg = gr.sg; // played with Suppose: its own grade (grade.js)
           g.npk = gr.np ? gr.np.peak : g.peak;
           g.npl = gr.np ? gr.np.load : g.load;
           if (g.pen == null) {
@@ -122,7 +123,9 @@ function reanalyseOld(done) {
       const raw = [];
       g.moves.forEach((m) => {
         if (m.hint) raw.push({ hint: m.hint, hc: m.c, t: m.hintT != null ? m.hintT : m.t });
-        raw.push({ c: m.c, v: m.v, t: m.t, h: m.cls === "hint" ? 1 : 0 });
+        (m.pzs || []).forEach(([t, p, k]) => raw.push({ p, t, k }));
+        (m.sps || []).forEach((e) => raw.push(Object.assign({ sp: 1 }, e)));
+        raw.push(m.sup ? { c: m.c, v: m.v, t: m.t, s: 1 } : { c: m.c, v: m.v, t: m.t, h: m.cls === "hint" ? 1 : 0 });
       });
       return { type: "route", puzzle: puzzleFromCode(g.code), moves: raw, typ };
     } catch (e) {
