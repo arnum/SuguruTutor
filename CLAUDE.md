@@ -1,7 +1,5 @@
 # Working on Suguru and Sudoku
 
-If [HANDOVER.md](HANDOVER.md) is here, read it first: the move of this work from a claude.ai chat (9 Dec. 2026).
-
 Read this first. [README.md](README.md) describes the apps and their structure, [TODO.md](TODO.md) the open work,
 [TUNING.md](TUNING.md) the numbers still to be set from data, [CHANGELOG.md](CHANGELOG.md) what has been done and why. The tools have their own
 READMEs: `tools/grade/README.md` (the grade, the technique table) and `tools/stats/README.md` (the statistics model).
@@ -49,6 +47,9 @@ They decide every change and every new feature.
 - **The user's email address is private:** never put it in files, commits, artifacts or anything sent to a service.
 
 ## Conventions
+- **Git:** commit only when the user asks; a push to `main` publishes (see Releasing). The folder is a Windows folder
+  that Claude Code's Linux side sees as root's, so git there needs `-c safe.directory=*` (the user's own git on
+  Windows does not).
 - **Languages:** English in the code, the changelog, the TODO and the READMEs; `README.da.md` and
   `tools/grade/README.da.md` are Danish versions to keep in step. The apps' texts are English in `tr("…")`, with the
   Danish in `web/shared/js/lang/da.js` (the technique table's texts too). `python3 tools/lang_sync.py NEW.json` adds
@@ -76,7 +77,8 @@ Building is on hold until the user asks for a build; collect changes under `## N
    `f5ae61d0-9e3c-45db-9945-cd8a6ba08248`): `web/shared/**` and `web/<game>/**` without `sw.js`, as a patch, removing
    files that were deleted. The artifact's root `index.html` is a small page of its own that opens the game; it does
    not change. This needs the claude.ai artifact tools (get_artifact, list_files, publish_files); a session without
-   them stops after step 3 and says so. A push to `main` on GitHub also publishes `web/` as GitHub Pages
+   them stops after step 3 and says so; the user can then upload `suguru-repo.zip` to a claude.ai chat that has them
+   and publish from there. A push to `main` on GitHub also publishes `web/` as GitHub Pages
    (`.github/workflows/pages.yml`), once the checks pass.
 
 ## Words used

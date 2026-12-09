@@ -74,8 +74,16 @@ rene kerne og en kort kørsel af begge apps i en browser uden skærm; udgivelsen
 **Prøv lokalt:** `python3 -m http.server 8000 --directory web` og åbn `http://localhost:8000` (forsiden),
 `http://localhost:8000/suguru/` eller `http://localhost:8000/sudoku/`.
 
+**Hvad værktøjerne kræver:** `python3` og `node`. Til kørslen i en browser uden skærm i `tools/check.py` Playwright til
+Python (`pip install playwright`) og en Chrome eller Chromium: sæt `CHROME=/sti/til/chrome`, hav
+`/usr/bin/google-chrome`, eller kør `playwright install chromium` (`--static` springer browseren over). En JDK til
+`java/` og til HoDoKu-tjekket (`tools/grade/hodoku/`; HoDoKus egen `hodoku.jar` er et program fra tredjepart, lokalt
+og ikke med i git).
+
 **Udgivelse:** `.github/workflows/pages.yml` udgiver `web/` til GitHub Pages ved hvert push til `main`.
-Det kræver én indstilling: *Settings → Pages → Source: GitHub Actions*.
+Det kræver én indstilling: *Settings → Pages → Source: GitHub Actions*. De to apps gemmer spillene i browseren, pr.
+adresse, så kopien på Pages starter uden spil: importér en eksport dér (*Indstillinger → Data → Importér statistik*)
+for at få dem med.
 
 **Version:** begge apps har én version, buildet: datoen og et bogstav pr. udgivelse den dag (`2026-11-24c`). Det sættes
 ét sted, `web/shared/js/build.js`; ret det én gang ved hver udgivelse. Hver app registrerer sin service worker som

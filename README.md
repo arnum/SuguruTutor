@@ -74,8 +74,15 @@ registry, the pure core, and a short headless run of both apps; the deploy runs 
 **Try it locally:** `python3 -m http.server 8000 --directory web` and open `http://localhost:8000` (the front page),
 `http://localhost:8000/suguru/` or `http://localhost:8000/sudoku/`.
 
+**What the tools need:** `python3` and `node`. For the headless run in `tools/check.py`, Playwright for Python
+(`pip install playwright`) and a Chrome or Chromium: set `CHROME=/path/to/chrome`, have `/usr/bin/google-chrome`, or
+run `playwright install chromium` (`--static` skips the browser). A JDK for `java/` and for the HoDoKu check
+(`tools/grade/hodoku/`; HoDoKu's own `hodoku.jar` is a third-party program, local and not in git).
+
 **Publishing:** `.github/workflows/pages.yml` publishes `web/` to GitHub Pages on every push to `main`.
-It needs one setting: *Settings → Pages → Source: GitHub Actions*.
+It needs one setting: *Settings → Pages → Source: GitHub Actions*. The apps keep their games in the browser, per
+address, so the Pages copy starts with no games: import an export there (*Settings → Data → Import statistics*) to
+bring them along.
 
 **Version:** both apps have one version, the build: the date and a letter per release that day (`2026-11-24c`). It is
 set in one place, `web/shared/js/build.js`; change it once for every release. Each app registers its service worker as

@@ -5,7 +5,8 @@ today and what would settle it. Brought up to date with every new export (CLAUDE
 numbers is in [TODO.md](TODO.md).
 
 ## What tuning still needs (exports to 8 Dec.: 9 files, 405 games)
-Counted by `node tools/stats/needs.js` on every Suguru export.
+Counted by `node tools/stats/needs.js` on every Suguru export. No Sudoku export has been sent yet; Sudoku's numbers
+wait for one (in the Sudoku app: Settings → Data → Export statistics).
 
 | Item | Needs | Has | How it comes |
 |---|---|---|---|
