@@ -8,7 +8,7 @@
 // reset, and after the games are regraded (main.js: it waits for the regrade, which gives them their new grades and steps).
 // A game's seal is stored in the game (g.seal), so it survives the archive, which drops the moves.
 const statFP = () => [SM.V, GW.fit, STAT_REF.perGrade, (STAT_REF.readStart || {}).focus, STAT_PROFILE.made, smFitted() ? "f" : "u"].join("|");
-const ST = { R: undefined, busy: false, wait: [], redraw: false, again: false };
+const ST = { R: undefined, busy: false, wait: [], redraw: false, again: false, draws: null };
 const statAll = () => SCOPE_ALL || games;
 const byEnd = (a, b) => (a.end < b.end ? -1 : a.end > b.end ? 1 : 0);
 function statRec() {
@@ -94,12 +94,15 @@ function statAfterRegrade() {
   statBuild();
 }
 // After a game's route analysis (analysis.js): the game into the record, then done(seal)
+// The forecast's draws stay in memory for this game (ST.draws), so its solved page can draw your normal's real shape.
+// The games are saved once, after the solved page is drawn (saveGamesSoon; 9 Dec. 2026: before, twice in a row here).
 function statOnGame(g, done) {
   statWhen(() => {
     if (Date.parse(g.end) / 1000 > ST.R.lastEnd) {
       statFeed(ST.R, g);
+      if (SM_DRAWS) ST.draws = { id: g.id, d: SM_DRAWS };
       statKeep();
-      saveGames();
+      saveGamesSoon();
     }
     if (done) done(g.seal || null);
   });
@@ -253,27 +256,34 @@ function placeText(p) {
   if (p == null || !isFinite(p)) return "";
   return tr("Faster than {n} % of your normal.", { n: Math.round(100 * p) });
 }
-// Your normal's spread as a shape (7 Dec. 2026: before, a band with two end points, which said nothing of how the times
-// spread inside it): thick where most of your normal times fall, thin at the tails, like a flip-flop seen from above. A
-// lopsided log-normal through the median and the 10 % and 90 % points (the forecast's own draws are not kept).
-function normalShape(ex, at, H) {
-  const m = Math.log(ex.median),
-    sl = Math.max(0.05, (m - Math.log(ex.lo)) / 1.2816),
-    sh = Math.max(0.05, (Math.log(ex.hi) - m) / 1.2816),
-    dens = (x) => {
-      const z = (Math.log(x) - m) / (x < ex.median ? sl : sh);
-      return Math.exp(-0.5 * z * z);
-    };
-  const from = Math.max(1, ex.lo * 0.45),
-    to = ex.hi * 1.7,
+// Your normal as its real shape (9 Dec. 2026; on 7 Dec. a smooth shape through three numbers, which put the thick part
+// in the middle and cut the slow tail short): the forecast's own draws for the game just played (ST.draws, statmodel.js
+// smExpected), smoothed on the log scale and drawn on the bar's time axis. Thick where most of them fall, usually on
+// the fast side of the middle; the long thin tail is the games where you would miss a technique. Only the solved page
+// has the draws; everywhere else the time is told in words (timeMeterHtml).
+function realShape(draws, at, H, to) {
+  const lx = draws.map((x) => Math.log(Math.max(1, x))).sort((a, b) => a - b),
+    n = lx.length,
+    mu = lx.reduce((a, b) => a + b, 0) / n,
+    sd = Math.sqrt(lx.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, n - 1)),
+    iqr = lx[Math.floor(0.75 * (n - 1))] - lx[Math.floor(0.25 * (n - 1))],
+    h = Math.max(0.03, 0.9 * Math.min(sd, iqr > 0 ? iqr / 1.34 : sd) * Math.pow(n, -0.2)), // Silverman's rule
+    from = Math.max(1, Math.exp(lx[0] - 2.5 * h)),
     pts = [];
-  for (let k = 0; k <= 48; k++) {
-    const x = from * Math.pow(to / from, k / 48);
-    pts.push([at(x), dens(x)]);
+  for (let k = 0; k <= 90; k++) {
+    const x = from + ((to - from) * k) / 90,
+      l = Math.log(x);
+    let d = 0;
+    for (const v of lx) {
+      const z = (l - v) / h;
+      if (z * z < 40) d += Math.exp(-0.5 * z * z);
+    }
+    pts.push([at(x), d / x]); // a density per second, so the axis is the time itself
   }
-  const top = pts.map(([px, d]) => `${px.toFixed(2)},${(H / 2 - (H / 2 - 1) * d).toFixed(2)}`),
-    bot = pts.map(([px, d]) => `${px.toFixed(2)},${(H / 2 + (H / 2 - 1) * d).toFixed(2)}`).reverse();
-  return `<polygon points="${top.concat(bot).join(" ")}" fill="var(--ink)" opacity="0.16"/>`;
+  const top = Math.max(...pts.map((p) => p[1])) || 1,
+    up = pts.map(([px, d]) => `${px.toFixed(2)},${(H / 2 - ((H / 2 - 1) * d) / top).toFixed(2)}`),
+    dn = pts.map(([px, d]) => `${px.toFixed(2)},${(H / 2 + ((H / 2 - 1) * d) / top).toFixed(2)}`).reverse();
+  return `<polygon points="${up.concat(dn).join(" ")}" fill="var(--ink)" opacity="0.2"/>`;
 }
 // After a game: your time against your normal in one quiet line: the time, a thin bar with your normal's band and a tick
 // at its middle, and the place in words under it. A timed trial passes its limit instead (no band, the tick is the limit).
@@ -288,23 +298,38 @@ function timeMeterHtml(ms, ex, o = {}) {
     align = tick > 62 ? "translateX(-100%)" : tick < 38 ? "none" : "translateX(-50%)";
   const place = o.label ? "" : placeText(ex.place != null && typeof ex.place !== "function" ? ex.place : ex.place ? ex.place(t) : null);
   const tip = fmt(ms) + " · " + label + " " + estFmt(ref) + (place ? " · " + place : "");
-  // with a spread: your normal as a shape and your time as a mark on it
-  if (ex.lo && ex.hi) {
-    const max2 = Math.max(t, ex.hi * 1.7) * 1.04,
+  // the solved page (o.shape): your normal as its real shape (the forecast's draws), your time as a mark on it, the
+  // expected time named under its tick
+  if (o.shape && ex.draws && ex.draws.length >= 20) {
+    const d = ex.draws,
+      far = d[Math.floor(0.98 * (d.length - 1))], // the axis ends at the slowest 1 in 50: the tail runs on past the edge
+      max2 = Math.max(t, far) * 1.06,
       at2 = (x) => Math.min(100, (100 * x) / max2),
       tick2 = at2(ref),
       align2 = tick2 > 62 ? "translateX(-100%)" : tick2 < 38 ? "none" : "translateX(-50%)",
-      H = 18;
+      H = 22;
     return (
       `<div class="tmeter shape" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">` +
       `<b class="tm-t">${fmt(ms)}</b>` +
-      `<span class="tm-bar"><svg class="tm-svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${normalShape(ex, at2, H)}` +
-      `<line x1="${tick2.toFixed(2)}" x2="${tick2.toFixed(2)}" y1="1" y2="${H - 1}" stroke="var(--ink)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.6"/>` +
+      `<span class="tm-bar"><svg class="tm-svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${realShape(d, at2, H, max2)}` +
+      `<line x1="${tick2.toFixed(2)}" x2="${tick2.toFixed(2)}" y1="3" y2="${H - 3}" stroke="var(--ink)" stroke-width="1.2" vector-effect="non-scaling-stroke" opacity="0.65"/>` +
       `<line x1="${at2(t).toFixed(2)}" x2="${at2(t).toFixed(2)}" y1="0" y2="${H}" stroke="var(--you)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>` +
-      `<span class="tm-lab" style="left:${tick2.toFixed(1)}%;transform:${align2}">${esc(label)} ${estFmt(ref)}</span></span></div>` +
+      `<span class="tm-lab" style="left:${tick2.toFixed(1)}%;transform:${align2}">${esc(tr("expected"))} ${estFmt(ref)}</span></span></div>` +
       (place ? `<p class="tm-place">${esc(place)}</p>` : "")
     );
   }
+  // elsewhere (the campaign, training, a game opened later): the time in words, with the expected time and the range
+  // 8 in 10 of your normal fall in
+  if (!o.label)
+    return (
+      `<div class="tmeter words" role="img" aria-label="${esc(tip)}">` +
+      `<b class="tm-t">${fmt(ms)}</b>` +
+      `<p class="tm-words">${esc(tr("Expected {t}.", { t: estFmt(ref) }))}` +
+      (ex.lo && ex.hi ? " " + esc(tr("Your normal: 8 in 10 between {a} and {b}.", { a: estFmt(ex.lo), b: estFmt(ex.hi) })) : "") +
+      (place ? "<br>" + esc(place) : "") +
+      `</p></div>`
+    );
+  // the timed trial: the time against its limit (a bar; there is no spread to show)
   return (
     `<div class="tmeter" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">` +
     `<b class="tm-t">${fmt(ms)}</b>` +
@@ -314,10 +339,12 @@ function timeMeterHtml(ms, ex, o = {}) {
     (place ? `<p class="tm-place">${esc(place)}</p>` : "")
   );
 }
-// The time under the title: at once the time alone, with the bar against your normal once the seal has come
+// The time under the title: at once the time alone; once the seal has come, against your normal: its real shape while
+// the forecast's draws are in memory (the game just played), otherwise in words
 function sealMeterHtml(g) {
-  const ex = g.seal && g.solved ? expectedAfter(g) : null;
-  return ex ? timeMeterHtml(g.ms, ex) : `<div class="tmeter"><b class="tm-t">${fmt(g.ms)}</b></div>`;
+  let ex = g.seal && g.solved ? expectedAfter(g) : null;
+  if (ex && ST.draws && ST.draws.id === g.id) ex = Object.assign({}, ex, { draws: ST.draws.d });
+  return ex ? timeMeterHtml(g.ms, ex, { shape: true }) : `<div class="tmeter"><b class="tm-t">${fmt(g.ms)}</b></div>`;
 }
 // Below its band two games in a row in a session: time for a break
 function focusNoteHtml(g) {

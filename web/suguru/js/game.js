@@ -14,6 +14,12 @@ const SIZES = [
 // ---------- Texts and rules the shared code looks up here
 const CHECK_TIP = tr("Check the eight neighbours before placing a number: the same number must not touch, not even diagonally.");
 const GAME = {
+  // the timed trial's board by level (3 Dec. 2026: higher levels on larger boards): [from level, rows, cols]
+  trialSizes: [
+    [0, 6, 6],
+    [5, 7, 7],
+    [7, 8, 8],
+  ],
   guide: true, // the strategy guide: guide.html (English) / guide-da.html (Danish)
   tintLabel: tr("Colour the regions"),
   peersLabel: tr("Highlight neighbours and region"),

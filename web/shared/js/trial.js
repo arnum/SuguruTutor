@@ -1,9 +1,11 @@
 // Timed trial (25 Nov. 2026): boards against the clock, without pencil, kept apart from the statistics in a store of their own.
 // Two flavours, each with its own level:
 //  - soft: erase and correct as you like;
-//  - hardcore: the first wrong number ends the board.
-// The board is always 6×6 (Sudoku: 9×9). The difficulty follows your results: solved in time, the next is harder; time
-// out or give up, it is easier; a wrong number (hardcore) leaves it as it is. The time limit is measured against a fixed
+//  - hardcore: the first wrong number ends the board, and counts as a loss (3 Dec. 2026; before, it left the level as it
+//    was).
+// The board's size follows the level (3 Dec. 2026; before, always 6×6): GAME.trialSizes, in Suguru 6×6 below level 5,
+// 7×7 from 5, 8×8 from 7; Sudoku stays on 9×9. The difficulty follows your results: solved in time, the next is harder;
+// time out, give up or (hardcore) a wrong number, it is easier. The time limit is measured against a fixed
 // point, the same for everybody (the old time curve's starting values), not your own normal: a limit from your own
 // normal would be equally reachable on any board, and the level would mean nothing. Your level is on the grade scale
 // (since 2 Dec. 2026; before, an index where 100 = grade 3): the grade you solve in time about half the time, under the
@@ -85,11 +87,13 @@ function trialKeep(rec) {
   t.boards = t.boards.filter((b) => b.id !== rec.id).concat([rec]);
   trialSave(t);
 }
-const trialSizeText = () => trialSize().c + "×" + trialSize().r;
-function trialSize() {
-  const t = GAME.trialSize; // the game's own (Sudoku: 9×9, not its small 6×6)
-  return (t && SIZES.find((s) => s.r === t[0] && s.c === t[1])) || SIZES.find((s) => s.r === 6 && s.c === 6) || SIZES.find((s) => s.r * s.c > 16) || SIZES[0];
+// The board for a level: the largest step of GAME.trialSizes at or below it (a size the game has)
+function trialSize(T) {
+  const steps = (GAME.trialSizes || [[0, 6, 6]]).filter(([, r, c]) => SIZES.some((s) => s.r === r && s.c === c)),
+    st = steps.filter(([from]) => T == null || T >= from).pop() || steps[0];
+  return (st && SIZES.find((s) => s.r === st[1] && s.c === st[2])) || SIZES.find((s) => s.r * s.c > 16) || SIZES[0];
 }
+const trialSizeText = (T) => trialSize(T).c + "×" + trialSize(T).r;
 
 // ---------- A board
 function trialStart(fl) {
@@ -98,7 +102,7 @@ function trialStart(fl) {
   const T = t[fl].T, // your rating: a board there is solved in time about half the time
     band = Math.max(1, Math.min(9, Math.floor(T))),
     d = Math.round((T - band) * 10),
-    s = trialSize();
+    s = trialSize(T);
   replaceGame(() =>
     generate(
       {
@@ -176,8 +180,9 @@ function trialRecord(rec) {
   const g = gradeFor(rec),
     aged = trialAged(f, +new Date(rec.end)),
     T0 = aged.T;
-  // a wrong number (hardcore) ends the board but is not a game: the level stays
-  if (out !== "wrong") Object.assign(f, trialGlicko(aged, g, out === "solved" ? 1 : 0), { t: rec.end });
+  // only in time is a win: a time out, a give-up and (hardcore) a wrong number are losses (3 Dec. 2026; before, a wrong
+  // number left the level as it was)
+  Object.assign(f, trialGlicko(aged, g, out === "solved" ? 1 : 0), { t: rec.end });
   f.n++;
   f.hist.push({ d: rec.end, g, T0, T1: f.T, rd: Math.round(f.rd), out, ms: rec.ms, lim: tr0.lim });
   t.fl = tr0.fl;
@@ -204,7 +209,7 @@ function trialHead(rec) {
       ? tr("Time is up: level {a} → {b}", { a, b })
       : rec.trialOut === "giveup"
         ? tr("Given up: level {a} → {b}", { a, b })
-        : tr("Wrong number: the board ends, level stays {a}", { a });
+        : tr("Wrong number: level {a} → {b}", { a, b });
 }
 function trialResult(rec) {
   const fl = rec.trial.fl,
@@ -214,12 +219,7 @@ function trialResult(rec) {
     esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)),
     rec.cols + "×" + rec.rows,
   ];
-  const why =
-    (rec.trialOut === "solved"
-      ? tr("The next board is harder.")
-      : rec.trialOut === "wrong"
-        ? tr("A wrong number does not change the difficulty.")
-        : tr("The next board is easier."));
+  const why = rec.trialOut === "solved" ? tr("The next board is harder.") : tr("The next board is easier.");
   openSheet(
     `<div class="solved v2 trialres"><div class="shead"><div class="smallstamp" aria-hidden="true">${rec.trialOut === "solved" ? "解" : "時"}</div>` +
       `<div><h2>${esc(trialHead(rec))}</h2><p class="sub">${facts.join(" · ")}</p></div></div>` +
@@ -285,14 +285,24 @@ function bindTrialPanel(root) {
   const r = root.querySelector("#trialRec");
   if (r) r.onclick = () => go("trial");
 }
+// which board each level is played on, in words (nothing when there is only one)
+function trialSizesText() {
+  const steps = (GAME.trialSizes || []).filter(([, r, c]) => SIZES.some((s) => s.r === r && s.c === c));
+  if (steps.length < 2) return "";
+  return tr("Higher levels have larger boards: {list}.", {
+    list: steps.map(([from, r, c], i) => (i === 0 ? tr("{size} below level {to}", { size: c + "×" + r, to: steps[1][0] }) : tr("{size} from level {from}", { size: c + "×" + r, from }))).join(", "),
+  });
+}
 // the rules: a short line, the whole of them a tap away (tldr)
 const trialRules = (fl) =>
   tldr(
     esc(tr("In time: harder. Out of time: easier.")),
     esc(
-      fl === "hard"
-        ? tr("In time: the next board is harder. Out of time or given up: easier. The first wrong number ends the board. No pencil, no hints.")
-        : tr("In time: the next board is harder. Out of time or given up: easier. No pencil, no hints."),
+      (fl === "hard"
+        ? tr("In time: the next board is harder. Out of time, given up or a wrong number: easier. The first wrong number ends the board. No pencil, no hints.")
+        : tr("In time: the next board is harder. Out of time or given up: easier. No pencil, no hints.")) +
+        " " +
+        trialSizesText(),
     ),
     "about",
   );

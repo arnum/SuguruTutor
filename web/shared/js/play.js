@@ -814,7 +814,8 @@ function profileHtml(g0) {
 // after a couple of games was noise between you and the next one). Always: the seal, the time against your normal, in a
 // mode the next game's target, and the next puzzle. Beyond that only what is worth saying (takeaway.js quietHtml: a
 // pattern you missed that cost real time, a first find of a technique) and a break after two low-Focus games. Everything
-// else is one tap away: the route analysis (the map), Go through your game (the GPS), the board, the seal's details.
+// else is one tap away: the route analysis (the map; Go through your game, the GPS, opens from it), the board, the
+// seal's details.
 // While the route analysis runs it shows what is known; when the analysis and the statistics are done (analysis.js), it
 // is drawn again in one go.
 function showSolved(rec) {
@@ -843,7 +844,6 @@ function showSolved(rec) {
     rec.solved ? "" : fmt(rec.ms), // a solved game's time has its own line below, with the bar once the seal has come
     rec.hints ? (rec.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: rec.hints })) : "",
   ].filter(Boolean);
-  const canReplay = done && gNow.code && gNow.moves.length;
   openSheet(
     // the 解 stamp until the route analysis is done; then the seal (statui.js) takes its place
     `<div class="solved v3" data-id="${esc(rec.id)}"><div class="shead"><div id="sStamp">${gNow && gNow.seal && !gNow.routePending ? sealHtml(gNow.seal, { id: "sealBtn" }) : `<div class="smallstamp" aria-hidden="true">解</div>`}</div>` +
@@ -853,12 +853,10 @@ function showSolved(rec) {
       (out || next ? `<p class="modelead">${esc([out && out.lead, next].filter(Boolean).join(" "))}</p>` : "") +
       `<div id="takeaway">${done ? quietHtml(gNow) + focusNoteHtml(gNow) : gNow && gNow.routePending ? `<p class="sub mwait">${tr("Analysing your solving route …")}</p>` : ""}</div>` +
       `<div class="actions sbtns"><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button></div>` +
-      // one tap away: the map, the GPS, the board
+      // one tap away: the route analysis (Go through your game opens from it, by a tap on a move: 9 Dec. 2026, no
+      // button of its own here)
       `<div class="actions row2 smore">` +
       (done ? `<button class="secondary" type="button" id="routeLine">${tr("Route analysis")}</button>` : "") +
-      (canReplay
-        ? `<button class="secondary" type="button" id="sReplay"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC.replay}</svg>${tr("Go through your game")}</button>`
-        : "") +
       `</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="sStats">${tr("Statistics")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
@@ -885,12 +883,6 @@ function showSolved(rec) {
             closeSheet();
             setTimeout(() => showRoute(g, () => showSolved(rec)), 280);
           }
-        };
-      const rp = b.querySelector("#sReplay");
-      if (rp)
-        rp.onclick = () => {
-          const g = games.find((x) => x.id === rec.id);
-          replayAt(g && g.moves ? g.moves.findIndex((m) => replayMark(m)) : 0);
         };
       b.querySelectorAll("[data-replay]").forEach((x) => (x.onclick = () => replayAt(+x.dataset.replay)));
       b.querySelector("#sFinal").onclick = () => {

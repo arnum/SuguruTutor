@@ -4,12 +4,14 @@
 
 To logikspil med sværhedsgrad målt som indsats, guidede hints, ruteanalyse og statistik.
 De deler det meste af koden, men er to selvstændige apps: hver sit navn, ikon, data og offline-lager,
-og de lægges på hjemmeskærmen hver for sig. Hvad der er kommet til, står i [CHANGELOG.md](CHANGELOG.md), hvad der er planlagt, i [TODO.md](TODO.md),
+og de lægges på hjemmeskærmen hver for sig. Hvad der er kommet til, står i [CHANGELOG.md](CHANGELOG.md), hvad der er planlagt, i [TODO.md](TODO.md), tallene, der endnu skal sættes ud fra data, i [TUNING.md](TUNING.md),
 og hvordan arbejdet gøres (målet, reglerne, ordene), i [CLAUDE.md](CLAUDE.md) (alle på engelsk).
 
 - **`web/suguru/`** er Suguru, **`web/sudoku/`** er Sudoku, og **`web/shared/`** er koden, de deler.
   **`web/index.html`** er forsiden med de to spil.
 - **`java/`** laver Suguru-hæfter til print (HTML eller PDF) med de samme opgaver og den samme sværhedsgrad.
+- **`exports/`** (spillerens eksporterede spil, som statistikværktøjerne læser) og **`scratch/`** (engangsscripts) er
+  lokale og kommer ikke med i git.
 
 En opgavekode (`SU1-…` for Suguru, `SD1-…` for Sudoku) indeholder selve opgaven. Sudoku tager også en almindelig
 opgave på 81 tegn (tal og `.` eller `0` for tomme felter).

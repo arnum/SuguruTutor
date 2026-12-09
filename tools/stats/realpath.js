@@ -1,5 +1,5 @@
 "use strict";
-// The statistics model tested through the real path (TODO.md, statistics): simulated players solve real generated
+// The statistics model tested through the real path (tools/stats/README.md): simulated players solve real generated
 // puzzles step by step (the tutor's easiest next number); their raw moves, hint events and wrong numbers go through the
 // app's own route analysis (analyzeRoute) into the stored format, and only then into statmodel.js.
 //   node tools/stats/realpath.js

@@ -10,23 +10,40 @@ const ROUTE_CLS = {
   guess: { label: tr("Guess"), long: tr("Could not be deduced") },
   hint: { label: tr("Hint"), long: tr("Placed with a hint") },
 };
-function runRoute(p, moves, done, typ) {
+// One helper (worker) for the route analysis, kept for the session (9 Dec. 2026: before, a new one for every game. A new
+// one loads the app's 18 scripts before it can start, in the published app perhaps over the network, while the analysis
+// itself takes a few ms: the solved page waited for the start). Started once the app has settled (main.js) or at the
+// first game; answers come in the order asked. If it fails, the waiting games are analysed in the page, and the next
+// game starts a new one.
+let routeW = null;
+const routeQ = [];
+function routeWorker() {
+  if (routeW) return routeW;
   try {
-    const w = newWorker();
-    w.onmessage = (e) => {
-      if (e.data.type === "route") {
+    routeW = newWorker();
+    routeW.onmessage = (e) => {
+      if (e.data.type !== "route") return;
+      const j = routeQ.shift();
+      if (j) j.done(e.data.list);
+    };
+    routeW.onerror = () => {
+      const w = routeW;
+      routeW = null;
+      try {
         w.terminate();
-        done(e.data.list);
-      }
+      } catch (e) {}
+      routeQ.splice(0).forEach((j) => setTimeout(() => j.done(analyzeRoute(E, j.p, j.moves, null, j.typ)), 30));
     };
-    w.onerror = () => {
-      w.terminate();
-      setTimeout(() => done(analyzeRoute(E, p, moves, null, typ)), 30);
-    };
-    w.postMessage({ type: "route", puzzle: p, moves, typ });
   } catch (e) {
-    setTimeout(() => done(analyzeRoute(E, p, moves, null, typ)), 30);
+    routeW = null;
   }
+  return routeW;
+}
+function runRoute(p, moves, done, typ) {
+  const w = routeWorker();
+  if (!w) return void setTimeout(() => done(analyzeRoute(E, p, moves, null, typ)), 30);
+  routeQ.push({ done, p, moves, typ });
+  w.postMessage({ type: "route", puzzle: p, moves, typ });
 }
 function startRoute(rec) {
   const p = P,
@@ -61,9 +78,10 @@ function startRoute(rec) {
         const sh = document.querySelector(`#sheet:not([hidden]) .solved[data-id="${g.id}"]`);
         if (sh && view === "game") showSolved(g);
       });
-      // Keep the details for the latest games (default 40); older ones keep only the summary
+      // Keep the details for the latest games (default 200); older ones keep only the summary. Saved once, after the
+      // solved page is drawn (core.js saveGamesSoon)
       trimMoves(Math.max(1, settings.keepMoves ?? KEEP_MOVES));
-      saveGames();
+      saveGamesSoon();
     }
     // the campaign's, the trial's and training's result pages fill in their analysis here (the solved page is drawn
     // again whole, above)
@@ -941,7 +959,7 @@ function mboardHtml(g, i, mode) {
     if (!others.length) return onlyOne();
     const mine = P2.tu.explainMove(known, m.c, m.v);
     const left =
-      `<figure class="mbcol"><figcaption><b style="color:var(--warn)">${tr("What you found")}</b><br>${cvTag(nm, m.c, m.v, "var(--warn)")}${mine ? " · " + esc(TT.lower(mine.hardestLevel)) : ""}</figcaption>` +
+      `<figure class="mbcol"><figcaption><b style="color:var(--warnText)">${tr("What you found")}</b><br>${cvTag(nm, m.c, m.v, "var(--warnText)")}${mine ? " · " + esc(TT.lower(mine.hardestLevel)) : ""}</figcaption>` +
       stepsHtml(P2, known, mine, { c: m.c, v: m.v, col: "var(--warn)" }) +
       `</figure>`;
     const right =
@@ -1005,10 +1023,11 @@ function mboardHtml(g, i, mode) {
   const easy = P2.tu.easiest(known);
   // least: your own number. The app cannot see how you found it, only the easiest route to it: "at least {technique}"
   const panel = (h, col, title, c, v, hd, extra, L, least) => {
+    const tcol = col === "var(--warn)" ? "var(--warnText)" : col; // the orange as text needs its darker shade
     L = L || (h ? h.hardestLevel : 0);
     const tech = L ? (least ? tr("at least {tech}", { tech: TT.lower(L) }) : TT.lower(L)) : "";
     return (
-      `<figure class="mbcol"><figcaption><b style="color:${col}">${title}</b><br>${cvTag(nm, c, v, col)}${tech ? " · " + esc(tech) : ""}${extra || ""}</figcaption>` +
+      `<figure class="mbcol"><figcaption><b style="color:${tcol}">${title}</b><br>${cvTag(nm, c, v, tcol)}${tech ? " · " + esc(tech) : ""}${extra || ""}</figcaption>` +
       stepsHtml(P2, known, h, { c, v, col }, hd) +
       `</figure>`
     );

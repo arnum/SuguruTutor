@@ -262,6 +262,16 @@ function withScope(scope, fn) {
     if (SAVE_LATER) (SAVE_LATER = false), saveGames();
   }
 }
+// Save the games once the screen is drawn (9 Dec. 2026: after a game, the record and the route analysis each saved the
+// whole history, one right after the other; a phone takes a noticeable while for each). Calls close together save once.
+let saveSoonT = null;
+function saveGamesSoon() {
+  clearTimeout(saveSoonT);
+  saveSoonT = setTimeout(() => {
+    saveSoonT = null;
+    saveGames();
+  }, 60);
+}
 function saveGames(all) {
   if (SCOPE_ALL) return void (SAVE_LATER = true); // games holds one scope right now: save the whole list afterwards
   if (games.length > 100000) games = games.slice(-100000);

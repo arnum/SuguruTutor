@@ -1,8 +1,8 @@
 # The statistics model: Focus, Skill and Performance
 
 The numbers on the solved page's seal and in the statistics come from one model, `web/shared/js/statmodel.js`. This
-file documents every number in it. The design and its reasons are in `TODO.md` ("Statistics: Skill, Focus and
-Performance").
+file documents every number in it, with the design and its reasons (the changelog has how it came about). The numbers
+still to be set from data are in `TUNING.md`.
 
 ## In short
 Every move is measured against a fixed reference time. The many easy moves (the basics) show how this game compares
@@ -20,9 +20,10 @@ playing with the TV on, the kids around) moves it by its share; one evening bare
 - **C4** One grade of what you can solve equals one grade of speed (`PER_GRADE`, measured).
 - **C5** No trend with the puzzle's grade or the board size, in Focus or in Performance − Skill.
 
-`needs.js` counts, from every Suguru export, what each tuning item in TODO.md still needs (finds per technique,
-campaign boards, trials per size, games per size, hinted games); the summary at the top of the TODO's Tuning section is
-copied from it.
+`needs.js` counts, from every Suguru export, what each tuning item in TUNING.md still needs (finds per technique,
+campaign boards, trials per size, games per size, hinted games); the summary at the top of TUNING.md is copied from
+it. `sizes.js` is the board-size check (Performance − Skill and Focus by size, as the app has them and with
+the away moves counted as ordinary ones). Exports are read from files ending in `.json`.
 
 They are tested three ways: `sim.js` (simulated players, abstract moves), `realpath.js` (simulated players solving real
 generated puzzles, their raw moves and hints going through the app's own route analysis), and `conditions.js` (every
@@ -180,7 +181,18 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   grade scale. The drills and practice games have their own rating (drill.js): a Glicko rating on each board ladder,
   each board judged against the normal time for its step.
 
-## Where it stands (4 Dec 2026, the reference refitted on the export of 3 Dec)
+## Where it stands (9 Dec 2026, the export of 8 Dec)
+- Exports (nine files, 405 games after merging): C1 Performance − Skill median −0.23 after the first 40 games (the app's
+  own rebuild in a browser: −0.21), −0.01 on the 244 games without an away move (`C1_no_interruption`), −0.06 with the
+  "away" moves counted as ordinary ones. Skill is the same either way (6.60): interruptions cost Performance, not Skill
+  (decided 9 Dec.; a hard step cut by a stop is left out of Skill since then). The shift from −0.09 comes
+  from the away moves (their time is in Performance, not in Skill): 36 of the 62 games since 3 Dec. had one. C5:
+  Performance − Skill per grade −0.04 (SE 0.05), Focus per grade 0 % (SE 2 %). By size (`sizes.js`, away moves counted
+  as ordinary): 5×5 +0.04, 6×6 −0.03, 7×7 −0.12 (55 games). The merge takes the newest export's analysis for each
+  game (the app's, with its typical times and its judgement of each move), so games before 3 Dec. read differently
+  from the merge of 3 Dec. in 131 of them.
+
+## Earlier (4 Dec 2026, the reference refitted on the export of 3 Dec)
 - Exports (eight files, 337 games after merging; `conditions.js`): C1 Performance − Skill median −0.09 (after the first
   40 games; −0.11 in the first 40); C5 Performance − Skill per grade −0.02 (SE 0.05), Focus per grade 0 % (SE 3 %). By
   size Performance − Skill 5×5 −0.02, 6×6 −0.07, 7×7 −0.19 (−0.08 without the evening of 14 Nov). The refit moved your

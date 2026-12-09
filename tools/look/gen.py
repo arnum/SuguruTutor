@@ -12,6 +12,7 @@ The checks (also run by tools/check.py):
   - the icons: each icon is drawn once in the table and used; the pages' icons carry data-ic with the table's drawing,
     and the scripts draw icons only from IC;
   - the words: wherever an English text uses a key word, its Danish uses the table's Danish word.
+    With "only", the Danish word appears nowhere else, so a second meaning cannot borrow it.
 """
 import json, math, os, re, sys
 
@@ -189,6 +190,9 @@ def checks():
             plain = re.sub(r"\{\w+\}|\|.*$", "", e)  # not the placeholders, nor a context after "|"
             if pat.search(plain) and not any(x.lower() in dtxt.lower() for x in w["da"]) and e not in w.get("except", []):
                 bad.append(f"da.js: {w['en']!r} is {w['da'][0]!r} in Danish: {e[:70]!r} → {dtxt[:60]!r}")
+            # "only": the Danish word is kept for this key word, so another meaning cannot share it
+            if w.get("only") and any(x.lower() in dtxt.lower() for x in w["da"]) and not pat.search(plain) and e not in w.get("except", []):
+                bad.append(f"da.js: {w['da'][0]!r} is kept for {w['en']!r}: {e[:70]!r} → {dtxt[:60]!r}")
     return bad
 
 

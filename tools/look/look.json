@@ -149,10 +149,17 @@
   {
    "name": "warn",
    "layer": "page",
-   "means": "needs attention: slower than your normal, below the band, a warning",
-   "light": "#8f5c00",
-   "dark": "#f0b84a",
+   "means": "needs attention: slower than your normal, below the band, a warning (an orange, apart from the stamp's red-orange and the errors' red)",
+   "light": "#c17924",
+   "dark": "#f7ab5d",
    "mark": true
+  },
+  {
+   "name": "warnText",
+   "layer": "page",
+   "means": "the warning colour as small text: the orange darkened until it reads (light theme)",
+   "light": "#8d5d2b",
+   "dark": "#f7ab5d"
   },
   {
    "name": "pat",
@@ -237,9 +244,9 @@
    "name": "supA",
    "layer": "suppose",
    "mark": true,
-   "means": "Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose",
-   "light": "#c25a00",
-   "dark": "#ff9a4a"
+   "means": "Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose (a brown, apart from the orange of needs attention)",
+   "light": "#573d0f",
+   "dark": "#ae8c59"
   },
   {
    "name": "supB",
@@ -612,6 +619,28 @@
     "trin"
    ],
    "means": "your place on a practice board ladder (1 to 6)"
+  },
+  {
+   "en": "practise",
+   "da": [
+    "træn"
+   ],
+   "means": "to get better at a technique, anywhere (normal games, Practice, training boards)"
+  },
+  {
+   "en": "practice",
+   "da": [
+    "træn"
+   ],
+   "means": "the Practice screen with its board ladders, or practising in general"
+  },
+  {
+   "en": "training",
+   "da": [
+    "øvelse"
+   ],
+   "only": true,
+   "means": "a training board: it starts where a technique is the next step and stays out of the statistics"
   },
   {
    "en": "level",

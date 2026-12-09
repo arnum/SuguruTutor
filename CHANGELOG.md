@@ -5,6 +5,49 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-09a
+
+### Changed
+- **The solved page fills in sooner.** The route analysis's helper (a background worker) is started once, a few seconds
+  after the app opens, and kept; before, every game started a new one, which loads the app's 18 scripts before it can
+  begin, in the published app perhaps over the network. The analysis itself takes a few ms (your 158 games with
+  moves: 4 ms typically, 0.25 s at most, on a laptop). On a simulated slow phone with 80 ms per file, the page filled
+  in 2.2 s after the last number; now it opens complete after 0.75 s (0.65 s of that is the pause to see the finished
+  board). The game history (820 KB) is saved once after the analysis, after the page is drawn, instead of twice.
+- **The time on the solved page shows your normal's real shape,** from the forecast's own draws for that game, with
+  the expected time under its mark. The shape of 7 Dec. was drawn through three numbers: it put the thick part in the
+  middle, while the real one is thickest on the fast side, and it cut the long slow tail (the games where you would
+  miss a technique) at 1.7 × the 90 % point, where it reaches 2.2 × typically and up to 10 ×. Everywhere else (the
+  campaign, training, a game opened later) the time is in words: "Expected 3:40. Your normal: 8 in 10 between 1:30 and
+  8:30." Nothing new is stored: the draws stay in memory for the game just played.
+
+- **An interruption no longer reaches Skill on a hard step.** A hard step whose search was cut by a stop of the clock
+  still counted in Skill; it is now left out, as the easy steps were (interruptions may cost Performance and Focus,
+  never Skill). On your 405 games it moves Skill by 0.02. The statistics are rebuilt once (model version 2026-12-09a).
+
+- **Timed trial: a wrong number in hardcore is a loss.** It moves your level down like a time out; before, it left the
+  level as it was.
+- **Timed trial: higher levels have larger boards.** Suguru: 6×6 below level 5, 7×7 from 5, 8×8 from 7 (before,
+  always 6×6). Sudoku stays on 9×9. The rules on New game say which board each level is played on.
+- **Campaign: practice adds up to a new try.** After a board that did not go well, practice is one amount towards a new
+  try, shown as a percentage: a puzzle that needs the technique, solved without hints, counts up to a third, by how well
+  you played it (its Performance against your Skill: all of it at your Skill or above, nothing a grade or more below);
+  a training board where you find it without a hint counts a fifth, a practice board a fifteenth. Before, it was one
+  count of a single kind (3 puzzles, 15 practice boards or 5 training boards). Practice still never moves the step's
+  rating or passes it.
+- **Campaign boards are at least 6×6:** the size chosen in New game, or 6×6 when that is smaller (before, anything but
+  4×4).
+- **"Needs attention" is an orange now, not an ochre** (#c17924 light, #f7ab5d dark; slower than your normal, below
+  the band, a harder move, a warning). As small text it takes a darker shade (#8d5d2b in the light theme), because an
+  orange light enough to look orange is too faint to read as text on white. Suppose's first way was the orange; it is
+  brown now (#573d0f / #ae8c59), so the two stay apart where both appear (the route's strip, the race chart).
+- **Danish: "træn" is always practise and "øvelse" always training.** Six texts said "øv" for practise and the drill
+  ladder's text said "øvelse" for a drill, so Practice ("Træning") and training ("Øvelse") could not be told apart
+  there. The look check now holds both words, and "øvelse" may appear only where the English says training.
+
+### Removed
+- **Go through your game from the solved page.** It opens from the route analysis, by a tap on a move.
+
 ## 2026-12-07a
 
 ### Added

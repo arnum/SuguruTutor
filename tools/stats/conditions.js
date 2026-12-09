@@ -1,6 +1,7 @@
 "use strict";
-// The conditions on real exports (TODO.md, statistics): C1 Performance centres on Skill; C5 no trend with the puzzle's
-// grade or the board size, in Focus or in Performance − Skill.   node tools/stats/conditions.js EXPORT.json [...]
+// The conditions on real exports (tools/stats/README.md, TUNING.md): C1 Performance centres on Skill (in games without an
+// interruption: C1_no_interruption); C5 no trend with the puzzle's grade or the board size, in Focus or in
+// Performance − Skill.   node tools/stats/conditions.js EXPORT.json [...]
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 function load(game) {
   return require("../lib/load").load(game, "return {TT, SM, statRebuild};");
@@ -23,6 +24,10 @@ function run(game, paths, opts = {}) {
   const out = { n: rows.length };
   const pm = rows.map(([g, s]) => s.perf - s.skill);
   out.C1 = med(pm);
+  // C1 is meant for games played as usual: an interruption (a move judged away) may cost Performance, not Skill
+  // (decided 9 Dec. 2026), so it is also told on the games without one
+  const clean = rows.filter(([g]) => !(g.moves || []).some((m) => m.away));
+  out.C1_no_interruption = [clean.length, med(clean.map(([g, s]) => s.perf - s.skill))];
   // the first games too (a new record: little of its own yet)
   const first = list.slice(0, opts.skip ?? 40).map((g) => seals[g.id]).filter((s) => s && s.perf != null);
   out.C1_first = [first.length, med(first.map((s) => s.perf - s.skill))];

@@ -4,3 +4,7 @@ java/out/
 suguru-haefte.html
 suguru-haefte.pdf
 tools/stats/.cache/
+# local only: the player's game exports, one-off scripts, the HoDoKu program (third party)
+exports/
+scratch/
+tools/grade/hodoku/hodoku.jar

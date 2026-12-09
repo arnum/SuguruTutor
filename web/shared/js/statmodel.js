@@ -7,7 +7,7 @@
 // screens round them (grades to one decimal, Focus to a whole %).
 
 const SM = {
-  V: "2026-12-06a", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
+  V: "2026-12-09a", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
   N_NORMAL: 15, // your normal: the median of your last N readings on a board size
   FOCUS_MIN: 3, // Focus waits for this many readings of your own: before that there is no usual to compare with
   SESSION_GAP: 1800, // seconds without play that end a session; the normal is held still during a session
@@ -547,7 +547,7 @@ function smExpected(R, f, sp) {
 }
 // A time's place among the draws of your normal: the share of them that are slower (0.7 = faster than 70 % of your
 // normal). A time is read by its place, never as a share of the expected time: placing a number takes about a second
-// however well you know it, so a share would ask every second to shrink alike (TODO.md, package 2).
+// however well you know it, so a share would ask every second to shrink alike (the refactor's package 2, changelog of 2 Dec. 2026).
 function smPlace(draws, sec) {
   if (!draws || !draws.length) return null;
   let k = 0;
@@ -555,9 +555,13 @@ function smPlace(draws, sec) {
   return (draws.length - k) / draws.length;
 }
 
+// The forecast's draws for the game last added (9 Dec. 2026): the solved page draws your normal's real shape from them
+// (statui.js). Kept in memory only; the seal keeps the median and the 10 % and 90 % points.
+let SM_DRAWS = null;
 // The seal for a game, from the record before it; then the record is updated with the game.
 // band: work out Skill's band for this game's seal too (skillLo, skillHi; about 10 ms)
 function statAddGame(R, g, band = false) {
+  SM_DRAWS = null;
   const f = smFacts(g);
   if (f.start - R.lastEnd > SM.SESSION_GAP) R.sessStart = f.start;
   let seal = null;
@@ -570,6 +574,7 @@ function statAddGame(R, g, band = false) {
       const sk = smSkill(R, band), // the band only where asked for: it is most of the cost
         ex = smExpected(R, f, sk.spotting),
         parts = sk.speedParts;
+      SM_DRAWS = ex.draws;
       // a step got past with help costs the time spent plus your median find time for it (Performance only)
       const actual = (g.ms || 0) / 1000 + f.steps.filter((s) => s.miss && smHard(s.N)).reduce((a, s) => a + s.refN * smMedFind(R, s.N, parts), 0);
       const lg = Math.log(SM.PER_GRADE);
@@ -597,7 +602,10 @@ function statAddGame(R, g, band = false) {
     if (f.medBasic != null) smPush(R.basic, f.medBasic, SM.BASIC_GAMES);
     const skip = new Set(f.oldHints); // older hinted games: which steps were hinted is unknown, so those are left out
     for (const s of f.steps) {
-      if (s.i === 0 || !f.full) continue; // a find counts where the board needed a hard technique, so it must be known
+      // a find counts where the board needed a hard technique, so it must be known. An interrupted search (away: a stop
+      // of the clock cut it, or a Suppose was in it) is left out: interruptions may cost Performance and Focus, never
+      // Skill (decided 9 Dec. 2026; before, a hard step cut by a stop still counted)
+      if (s.i === 0 || !f.full || s.away) continue;
       if (smHard(s.N) && !skip.has(s.N)) smPush(smTech(R, s.N).need, [s.miss ? 0 : 1, s.t / s.refN], SM.WIN);
       if (!s.miss && smHard(s.N) && smHard(s.U) && s.refU && !skip.has(s.U)) smPush(smTech(R, s.U).att, s.own / s.refU, SM.WIN_FIND);
     }

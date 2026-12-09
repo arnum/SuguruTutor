@@ -27,9 +27,14 @@ const CAMP_OPP = 1500,
   CAMP_PZERO = 0.05, // ... falling to 0 here (slower than 95 % of your normal)
   CAMP_PSLOW = 0.05; // slower than this, or not solved without help: practise outside the campaign first
 const CAMP_PART = 2; // the first boards of a step (over all its tries) start part-solved, where the technique is the next step
-const CAMP_PRACTICE = 3; // after a board that did not go well: this many puzzles that need the technique, outside the campaign
-const CAMP_DRILLS = 15; // ... or this many practice boards of it (techniques with a practice drill)
-const CAMP_TRAIN = 5; // ... or, for the chains and what-ifs (no drill), this many training boards where you find it without a hint
+// After a board that did not go well: practice outside the campaign until it adds up to a new try (3 Dec. 2026; before,
+// a count of one kind: 3 puzzles, 15 practice boards or 5 training boards). Practice unlocks a try; it never moves the
+// step's rating or passes it. One amount, shown as such (not as improvement):
+const CAMP_PRACTICE = 3, // a puzzle that needs the technique, solved without help, counts up to 1/3 of a try ...
+  CAMP_PERF_SPAN = 1; // ... by how well you played it: its Performance against your Skill, all of it at your Skill or
+// above, nothing a grade or more below (half when it has no Performance: too small a board, or not analysed yet)
+const CAMP_DRILLS = 15; // a practice board of it counts 1/15 (techniques with a practice drill) ...
+const CAMP_TRAIN = 5; // ... a training board where you find it without a hint 1/5 (the chains and what-ifs, no drill)
 const CAMP_KEEP = 20, // campaign boards kept (for the sheet afterwards, the route analysis and the export)
   CAMP_KEEP_MOVES = 5; // of which the latest keep their moves
 
@@ -82,22 +87,36 @@ function campKeep(rec) {
 }
 // The step you are on: the first technique not passed (null when all are)
 const campStep = (c = campState()) => campLevels().find((L) => !c.passed[L]) || null;
-// The board size: the one chosen in New game, but not 4×4 (the campaign needs room for the techniques): then the game's
-// usual size
+// The board size: the one chosen in New game, but at least 6×6 (3 Dec. 2026; before, anything but 4×4): the campaign
+// needs room for the techniques
 function campSize() {
-  const s = SIZES[ui.sizeIdx] || SIZES[0],
-    home = SIZES.find((x) => x.r + "x" + x.c === (GAME.ui || {}).size); // the game's usual size (Sudoku: 9×9)
-  return s.r * s.c > 16 ? s : home || SIZES.find((x) => x.r * x.c > 16) || s;
+  const s = SIZES[ui.sizeIdx] || SIZES[0];
+  return s.r * s.c >= 36 ? s : SIZES.find((x) => x.r * x.c >= 36) || s;
 }
-// Practice since a board did not go well: puzzles outside the campaign that needed the technique (solved without help),
-// and practice boards of it
+// How much one puzzle outside the campaign counts towards a new try: by how well you played it (its Performance against
+// your Skill at the time), not just for being solved
+function campPuzzleShare(g) {
+  const s = g.seal,
+    q = s && s.perf != null && s.skill != null ? Math.max(0, Math.min(1, 1 + (s.perf - s.skill) / CAMP_PERF_SPAN)) : 0.5;
+  return q / CAMP_PRACTICE;
+}
+// Practice since a board did not go well, as one amount towards a new try (0 to 1): puzzles outside the campaign that
+// needed the technique (solved without help) by how well they went, practice boards and training boards of it
 function campPracticeDone(L, since) {
-  const lvOf = (x) => Math.floor(x / 100);
-  const n = games.filter((g) => g.end > since && g.solved && !g.hints && !g.revealed && (g.lv || []).some((x) => lvOf(x) === L)).length;
-  const d = store.get("practicelog", []).filter((e) => e.d > since && e.k === L && e.r !== "miss").length;
-  const t = DRILL_TECHS.includes(L) ? 0 : trainFound(L, since);
-  return { n, d, t, ok: n >= CAMP_PRACTICE || (DRILL_TECHS.includes(L) ? d >= CAMP_DRILLS : t >= CAMP_TRAIN) };
+  const lvOf = (x) => Math.floor(x / 100),
+    drill = DRILL_TECHS.includes(L);
+  const gs = games.filter((g) => g.end > since && g.solved && !g.hints && !g.revealed && (g.lv || []).some((x) => lvOf(x) === L));
+  const fromGames = gs.reduce((a, g) => a + campPuzzleShare(g), 0),
+    d = drill ? store.get("practicelog", []).filter((e) => e.d > since && e.k === L && e.r !== "miss").length : 0,
+    t = drill ? 0 : trainFound(L, since),
+    amount = Math.min(1, fromGames + d / CAMP_DRILLS + t / CAMP_TRAIN);
+  return { n: gs.length, d, t, amount, ok: amount >= 0.999 };
 }
+// How the practice counts, in words (the result sheet and the campaign screen)
+const campPracticeRule = (L) =>
+  tr("A puzzle that needs {tech}, solved without hints, counts up to a third, by how well you played it.", { tech: TT.lower(L) }) +
+  " " +
+  (DRILL_TECHS.includes(L) ? tr("A practice board of it counts a fifteenth.") : tr("A training board where you find it without a hint counts a fifth."));
 // Practice for a step: the drill (the techniques with a drill), or training boards that start where the technique is next (train.js)
 const campCanPractise = (L) => (DRILL_TECHS.includes(L) ? typeof startDrill === "function" : TT.known(L) && TT.beyond(L));
 const campPractise = (L) => (DRILL_TECHS.includes(L) ? startDrill(L) : trainStart(L, "practice"));
@@ -158,6 +177,15 @@ function campBarHtml(L, to, from = to) {
     `<span class="cb-track"><span class="cb-fill" style="width:${w(a)}"></span>` +
     (b - a > 0.004 ? `<span class="cb-${to >= from ? "gain" : "loss"}" style="left:${w(a)};width:${w(b - a)}"></span>` : "") +
     `</span><b class="cb-p">${p} %</b></div>`
+  );
+}
+
+// The practice towards a new try, as a plain amount (a thin bar)
+function campPracticeBar(x) {
+  const p = Math.floor(100 * x);
+  return (
+    `<div class="campbar practice" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(tr("Practice towards a new try: {p} %.", { p }))}">` +
+    `<span class="cb-track"><span class="cb-fill" style="width:${p}%"></span></span><b class="cb-p">${p} %</b></div>`
   );
 }
 
@@ -368,9 +396,7 @@ function campResult(rec) {
               : tr("Help was used.");
   const after =
     out === "practice"
-      ? DRILL_TECHS.includes(L)
-        ? tr("Then try again: {n} puzzles that need {tech}, solved without hints, or {d} practice boards of it.", { n: CAMP_PRACTICE, tech, d: CAMP_DRILLS })
-        : tr("Then try again: {n} puzzles that need {tech}, solved without hints, or {d} training boards where you find it without a hint.", { n: CAMP_PRACTICE, tech, d: CAMP_TRAIN })
+      ? tr("A new try opens when your practice adds up to a whole one.") + " " + campPracticeRule(L)
       : (out === "fast" || out === "passed") && !next
         ? tr("That was the last step. All techniques are passed.")
         : "";
@@ -465,10 +491,10 @@ function renderCamp() {
         act = "";
       if (st.kind === "passed") sub = tr("Passed {d}", { d: day(st.when) });
       else if (isCur && st.kind === "practice") {
+        // the practice so far, as an amount towards a new try
         sub =
-          tr("Practise first: {a} of {n} puzzles that need it", { a: st.n, n: CAMP_PRACTICE }) +
-          (DRILL_TECHS.includes(L) ? " " + tr("or {a} of {n} practice boards", { a: st.d, n: CAMP_DRILLS }) : " " + tr("or {a} of {n} training boards", { a: st.t, n: CAMP_TRAIN })) +
-          ".";
+          campPracticeBar(st.amount) +
+          tldr(esc(tr("Practice towards a new try")), esc(campPracticeRule(L)), "about");
         act =
           `<button class="primary" type="button" data-cplay="${L}">${esc(tr("Play a puzzle with {tech}", { tech: TT.lower(L) }))}</button>` +
           (campCanPractise(L) ? `<button class="secondary" type="button" data-cdrill="${L}">${esc(tr("Practise {tech}", { tech: TT.lower(L) }))}</button>` : "");
@@ -486,7 +512,7 @@ function renderCamp() {
       return (
         `<li class="campstep ${st.kind === "passed" ? "done" : isCur ? "cur" : "later"}">` +
         `<span class="campn" aria-hidden="true">${st.kind === "passed" ? "✓" : i + 1}</span>` +
-        `<div><strong>${esc(cap(TT.lower(L)))}</strong>${sub ? (sub.startsWith("<details") ? sub : `<span class="sub">${esc(sub)}</span>`) : ""}` +
+        `<div><strong>${esc(cap(TT.lower(L)))}</strong>${sub ? (sub.startsWith("<") ? sub : `<span class="sub">${esc(sub)}</span>`) : ""}` +
         (isCur ? campBarHtml(L, campPct(campRating(L, c))) + campExampleHtml(L) : "") +
         `${act ? `<div class="campact">${act}</div>` : ""}</div></li>`
       );

@@ -31,7 +31,7 @@ const GAME = {
   settings: { pencil: "med" },
   // the technique level the generator starts with per difficulty band (with pencil: pairs ~4-5, X-chains ~5-6, XY ~6, mixed ~8)
   dailyMaxRegion: 9,
-  trialSize: [9, 9], // the timed trial stays on 9×9
+  trialSizes: [[0, 9, 9]], // the timed trial stays on 9×9 (the largest board); [from level, rows, cols]
   // 4×4 (2×2 boxes) only ever needs singles, so its grade stays low: a board for speed
   microTop: 1.9,
   boxNotes: true, // pencil marks on 4×4 two by two (draw.js)

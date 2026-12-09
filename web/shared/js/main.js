@@ -194,5 +194,7 @@ function start(hot) {
   if ("serviceWorker" in navigator && !FRAMED && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js?b=" + encodeURIComponent(APP_BUILD)).catch(() => {}); // a new build = a new address = a fresh install (sw.js)
   }
+  // the route analysis's helper, ready before the first game ends (analysis.js routeWorker)
+  setTimeout(routeWorker, 4000);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});

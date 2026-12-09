@@ -11,7 +11,7 @@ The model, on the log of a move's time (seconds):
           + c1*fill + c2*fill^2 (the basics only: slowest about half way) + s * log(cells/36) (basics, hard)
           + l * log(1 + length) (chains and what-ifs)
           + gb * (grade - 4) (the basics: in a harder puzzle the next easy move takes longer to find, so Focus and
-            Performance must not fall with the grade; C5 in TODO.md)
+            Performance must not fall with the grade; C5 in tools/stats/README.md)
 The first move of a game (the opening look) is left out. Interruptions would pull the fit: after a first fit, moves
 more than 8 times their prediction are left out and the fit is repeated (twice). Levels with fewer than MIN_N moves
 get their a[level] from the nearest fitted level below them plus the slope of a straight line in log(rung) through the

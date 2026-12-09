@@ -810,7 +810,8 @@ fastTap($("drillBody"), (e) => {
   drillTap(cell);
 });
 
-// ---------- Temporary practice log (TODO.md: "Practice expects game speed on boards you have never seen")
+// ---------- Practice log (the drill finds by technique: the campaign's practice counts them, and TUNING.md's cue factors
+// will be measured from them)
 // Every practice board with the time of each tap since the board appeared, to measure the first look at a new board:
 // time to the first find against the later ones. Kept on this device, included in the export, the last 600 boards.
 // Remove when the analysis is done.

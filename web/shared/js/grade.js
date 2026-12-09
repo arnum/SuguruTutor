@@ -107,7 +107,7 @@ const PEN_TERMS = ["memT", "nopenT", "multiT", "trialT", "builtT", "repeatT", "p
 // cheaper, so the steps it helps with (the what-ifs, and the chains an assumption can stand in for) move SUP_SHARE of the
 // way from their own effort towards the same step's effort priced as the technique a rung lower (its last method, with
 // the step's own features). Never up. The share is a guess until there are games played with Suppose to set it from
-// (TODO.md, Tuning).
+// (TUNING.md).
 const SUP_SHARE = 0.5;
 function supCut(s, e) {
   const u = TT.unitOf(s.T),

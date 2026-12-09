@@ -1,7 +1,9 @@
 # Working on Suguru and Sudoku
 
-Read this first. [README.md](README.md) describes the apps and their structure, [TODO.md](TODO.md) the open work (the
-four packages of the refactor first), [CHANGELOG.md](CHANGELOG.md) what has been done and why. The tools have their own
+If [HANDOVER.md](HANDOVER.md) is here, read it first: the move of this work from a claude.ai chat (9 Dec. 2026).
+
+Read this first. [README.md](README.md) describes the apps and their structure, [TODO.md](TODO.md) the open work,
+[TUNING.md](TUNING.md) the numbers still to be set from data, [CHANGELOG.md](CHANGELOG.md) what has been done and why. The tools have their own
 READMEs: `tools/grade/README.md` (the grade, the technique table) and `tools/stats/README.md` (the statistics model).
 
 ## The aim
@@ -33,14 +35,17 @@ They decide every change and every new feature.
 - Short answers. Honesty over positivity: constructive, not negative. Say plainly what did not work or does not
   hold, with the numbers.
 - The user likes analogies and connections to other fields, and simple, elegant, holistic solutions.
-- When a review or a proposal is asked for, the user comments before anything goes into TODO.md, unless they say to
-  add it.
-- After each finished task, send TODO.md.
-- **A new export from the user** goes with all the earlier ones (keep every Suguru export; they are merged as in the
-  app). Run `node tools/stats/needs.js` on all of them and bring "What tuning still needs" at the top of TODO.md's
-  Tuning section up to date: the export date and game count in its heading, the "Has" column, and any item that now
-  has enough moves on to being done. Then do the checks the items name for each new export (`conditions.js`, board
-  size).
+- When a review or a proposal is asked for, the user comments before anything goes into TODO.md or TUNING.md, unless
+  they say to add it.
+- After each finished task, send TODO.md (and TUNING.md when it changed). Open work goes in TODO.md; anything about
+  setting a number from data (weights, thresholds, shares, what an export shows) goes in TUNING.md. When something is
+  built, it leaves both; what is left of it becomes an item of its own, not a note under a finished package.
+- **A new export from the user** goes with all the earlier ones in `exports/`, named by game and export date
+  (`suguru-2026-12-09.json`; keep every Suguru export, they are merged as in the app; the folder is not committed).
+  Run `node tools/stats/needs.js exports/*.json` and bring "What tuning still needs" at the top of TUNING.md up
+  to date: the export date and game count in its heading, the "Has" column, and any item that now
+  has enough moves on to being done. Then do the checks the items name for each new export (`conditions.js`,
+  `sizes.js` for board size). The tools read exports from files ending in `.json`.
 - **The user's email address is private:** never put it in files, commits, artifacts or anything sent to a service.
 
 ## Conventions
@@ -57,6 +62,9 @@ They decide every change and every new feature.
   (`python3 tools/files.py`, from `web/files.json`), the guides (`tools/guide/`), the statistics reference and profiles
   (`tools/stats/fit_reference.py`, `tools/grade/profiles.js`), the colours and icons (`python3 tools/look/gen.py`, from
   `tools/look/look.json`, where each colour, icon and key word has one meaning). Change the source, then regenerate.
+  A word goes in the words table only when its Danish words would differ in meaning (two Danish words for the same
+  meaning are fine; one Danish word for two things is not). Mark it "only" when its Danish word must not be used for
+  anything else (training's "øvelse").
 
 ## Releasing (only when the user says so)
 Building is on hold until the user asks for a build; collect changes under `## Next build` meanwhile.
@@ -67,7 +75,9 @@ Building is on hold until the user asks for a build; collect changes under `## N
 4. Publish both apps as artifacts (the user's: Suguru `d6aa0525-b9ee-4c98-99ee-a66792a53c49`, Sudoku
    `f5ae61d0-9e3c-45db-9945-cd8a6ba08248`): `web/shared/**` and `web/<game>/**` without `sw.js`, as a patch, removing
    files that were deleted. The artifact's root `index.html` is a small page of its own that opens the game; it does
-   not change.
+   not change. This needs the claude.ai artifact tools (get_artifact, list_files, publish_files); a session without
+   them stops after step 3 and says so. A push to `main` on GitHub also publishes `web/` as GitHub Pages
+   (`.github/workflows/pages.yml`), once the checks pass.
 
 ## Words used
 - **Grade:** a puzzle's difficulty as effort (1 to 9 and up; `5.1`). **Band:** its whole part, with a band word

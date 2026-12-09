@@ -376,7 +376,7 @@ function renderNew() {
     );
   $("startBtn").textContent =
     ui.mode === "trial"
-      ? tr("Start") + " · " + trialName(trialState().fl) + " · " + trialSizeText()
+      ? tr("Start") + " · " + trialName(trialState().fl) + " · " + trialSizeText(trialLevel(trialState()[trialState().fl]).T)
       : ui.mode === "manual" && TT.beyond(ui.must) && ui.startAt
       ? tr("Start training") + " · " + s.c + "×" + s.r
       : tr("Start") + " · " + (ui.mode === "manual" ? BAND[Math.min(ui.level, Math.floor(microTop(s)))] : modeName(ui.mode)) + " · " + s.c + "×" + s.r;

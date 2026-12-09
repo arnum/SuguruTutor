@@ -1,7 +1,7 @@
 "use strict";
 // What the tuning items still need, counted from exports (7 Dec. 2026). Prints one line per item: what it needs, what
-// the exports hold, and whether it has enough. The summary at the top of TODO.md's Tuning section is copied from this,
-// and is brought up to date with every new export (CLAUDE.md).
+// the exports hold, and whether it has enough. The summary at the top of TUNING.md is copied from this, and is
+// brought up to date with every new export (CLAUDE.md).
 //   node tools/stats/needs.js EXPORT.json [EXPORT.json …]   (every Suguru export you have: they are merged as in the app)
 const fs = require("fs");
 const { load } = require("../lib/load");

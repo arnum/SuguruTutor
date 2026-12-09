@@ -1,5 +1,5 @@
 "use strict";
-// Simulated players for the statistics model (TODO.md, statistics step 2): node tools/stats/sim.js. Each check compares a player with a twin that
+// Simulated players for the statistics model (tools/stats/README.md): node tools/stats/sim.js. Each check compares a player with a twin that
 // differs in one thing only, on the same puzzles. Prints each check with its limit and PASS/FAIL.
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 const PROF = process.env.PROF || WEB + "suguru/js/statprof.js";
@@ -134,7 +134,7 @@ function check(name, value, ok, limit) {
 const base = (o = {}) => player(Object.assign(ability({ ratio: (L) => 2 * (o.slower || 1), spot: famSpot }), o));
 const N = 300;
 
-// THE CONDITIONS the three numbers must meet together (TODO.md, statistics: "Conditions")
+// THE CONDITIONS the three numbers must meet together (tools/stats/README.md, "Conditions")
 // C1 Performance centres on Skill: see the calibration checks below (four kinds of player, 1,200 games each).
 // C2 x % faster at the hard steps raises Skill's index and Performance by x % once the record has caught up.
 {

@@ -21,7 +21,8 @@
   --bad: #9e1030; /* wrong: an error, a wrong number, a contradiction, given up, little time left (a deep red, apart from the stamp's) */
   --badbg: #f5d3da; /* a cell that is wrong, or a contradiction (a tint of wrong) */
   --good: #2e7d4f; /* better than your normal: faster, in the zone, passed */
-  --warn: #8f5c00; /* needs attention: slower than your normal, below the band, a warning */
+  --warn: #c17924; /* needs attention: slower than your normal, below the band, a warning (an orange, apart from the stamp's red-orange and the errors' red) */
+  --warnText: #8d5d2b; /* the warning colour as small text: the orange darkened until it reads (light theme) */
   --pat: #dde4f7; /* the pattern ("the blue cells") */
   --optbg: rgba(44, 71, 160, 0.16); /* an option that belongs to the pattern */
   --tgt: #f5e9bd; /* the cells the step takes options from ("the yellow cells") */
@@ -32,7 +33,7 @@
   --colA: rgba(44, 143, 208, 0.3); /* colour A on a pencil mark (a disc) */
   --colB: rgba(184, 51, 143, 0.28); /* colour B on a pencil mark (a square) */
   --colInk: #17191e; /* a coloured option's number */
-  --supA: #c25a00; /* Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose */
+  --supA: #573d0f; /* Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose (a brown, apart from the orange of needs attention) */
   --supB: #5f7a00; /* Suppose: the other way (both ways) */
   --fam1: #dfe3e8; /* technique family on a strip, the lightest: the singles */
   --fam2: #b3bfcc; /* technique family: neighbour elimination */
@@ -79,7 +80,8 @@
     --bad: #ff3a6c;
     --badbg: #4a1f2a;
     --good: #63c98f;
-    --warn: #f0b84a;
+    --warn: #f7ab5d;
+    --warnText: #f7ab5d;
     --pat: #26304f;
     --optbg: rgba(147, 169, 242, 0.28);
     --tgt: #3d3520;
@@ -90,7 +92,7 @@
     --colA: rgba(47, 134, 208, 0.45);
     --colB: rgba(215, 122, 196, 0.45);
     --colInk: #ffffff;
-    --supA: #ff9a4a;
+    --supA: #ae8c59;
     --supB: #b9d45c;
     --fam1: #323844;
     --fam2: #4f5a6b;
@@ -132,7 +134,8 @@
   --bad: #ff3a6c;
   --badbg: #4a1f2a;
   --good: #63c98f;
-  --warn: #f0b84a;
+  --warn: #f7ab5d;
+  --warnText: #f7ab5d;
   --pat: #26304f;
   --optbg: rgba(147, 169, 242, 0.28);
   --tgt: #3d3520;
@@ -143,7 +146,7 @@
   --colA: rgba(47, 134, 208, 0.45);
   --colB: rgba(215, 122, 196, 0.45);
   --colInk: #ffffff;
-  --supA: #ff9a4a;
+  --supA: #ae8c59;
   --supB: #b9d45c;
   --fam1: #323844;
   --fam2: #4f5a6b;
@@ -1161,7 +1164,7 @@ svg#grid {
   color: var(--bad);
 }
 .msg.warn {
-  color: var(--warn);
+  color: var(--warnText);
 }
 /* training: once the technique is used, "Next board" skips the rest of the board (train.js) */
 .trainbar {
@@ -1571,8 +1574,8 @@ svg#grid {
   margin-right: 6px;
 }
 .notable .tag.harder {
-  background: color-mix(in srgb, var(--warn) 22%, var(--cell));
-  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, var(--cell));
+  color: var(--warnText);
 }
 .notable .tag.wrong,
 .notable .tag.guess {
@@ -1612,7 +1615,7 @@ svg#grid {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--warn);
+  color: var(--warnText);
 }
 .fcard.strong .eyebrow {
   color: var(--good);
@@ -2348,7 +2351,7 @@ textarea.io {
 .pill .pval {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--warn);
+  color: var(--warnText);
 }
 
 /* The statistics tabs stay below the top bar */
@@ -2387,7 +2390,7 @@ textarea.io {
   color: var(--good);
 }
 .takeaway .tklearn b {
-  color: var(--warn);
+  color: var(--warnText);
 }
 .tkboard {
   margin-top: 8px;
@@ -2975,7 +2978,7 @@ textarea.io.note {
 }
 .drilltask .dmsg {
   margin-top: 6px;
-  color: var(--warn);
+  color: var(--warnText);
   font-weight: 500;
 }
 .dhelp {
@@ -3915,18 +3918,32 @@ body.guest .dock {
   border-radius: 3px;
   background: var(--grid);
 }
-/* your normal as a shape, your time as a mark on it (7 Dec. 2026; before, a band with two end points) */
+/* the solved page: your normal as its real shape, your time as a mark on it (9 Dec. 2026) */
+.tmeter.shape .tm-bar {
+  height: 38px;
+}
 .tmeter.shape .tm-svg {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
   width: 100%;
-  height: 18px;
+  height: 22px;
   overflow: visible;
 }
 .tmeter.shape .tm-lab {
-  top: 21px;
+  top: 25px;
+}
+/* elsewhere: the time in words, with the expected time and your normal's range */
+.tmeter.words {
+  align-items: start;
+}
+.tmeter.words .tm-words {
+  margin: 1px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mute);
+  text-align: left;
 }
 .tmeter .tm-fill {
   position: absolute;
@@ -4218,7 +4235,7 @@ table.data th .sic {
   font-weight: 700;
 }
 .lad .lt.down {
-  color: var(--warn);
+  color: var(--warnText);
   font-weight: 700;
 }
 table.data td.few {
@@ -4279,7 +4296,7 @@ table.data td.few {
 }
 .frow .fv.low,
 .fbar b.low {
-  color: var(--warn);
+  color: var(--warnText);
 }
 .frow .fv.low,
 .frow .fv.high {
@@ -4403,4 +4420,12 @@ table.data td.few {
   border-left: 2px dotted var(--ink);
   background: none !important;
   opacity: 0.6;
+}
+
+/* the campaign: practice towards a new try, as a plain amount (3 Dec. 2026 decision) */
+.campbar.practice {
+  margin: 6px 0 2px;
+}
+.campbar.practice .cb-fill {
+  background: var(--mute);
 }

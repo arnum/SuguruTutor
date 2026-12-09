@@ -4,12 +4,14 @@
 
 Two logic puzzles with difficulty measured as effort, guided hints, route analysis and statistics.
 They share most of the code but are two separate apps: each has its own name, icon, data and offline storage,
-and each is added to the home screen on its own. What has been added over time is in [CHANGELOG.md](CHANGELOG.md); what is planned is in [TODO.md](TODO.md);
+and each is added to the home screen on its own. What has been added over time is in [CHANGELOG.md](CHANGELOG.md); what is planned is in [TODO.md](TODO.md), and the numbers still to be set from data in [TUNING.md](TUNING.md);
 how the work is done (the aim, the rules, the words used) is in [CLAUDE.md](CLAUDE.md).
 
 - **`web/suguru/`** is Suguru, **`web/sudoku/`** is Sudoku, and **`web/shared/`** is the code they share.
   **`web/index.html`** is the front page with the two games.
 - **`java/`** makes Suguru booklets for print (HTML or PDF) with the same puzzles and the same difficulty.
+- **`exports/`** (the player's game exports, read by the statistics tools) and **`scratch/`** (one-off scripts) are
+  local and not committed.
 
 A puzzle code (`SU1-…` for Suguru, `SD1-…` for Sudoku) contains the puzzle itself. Sudoku also accepts an ordinary
 puzzle of 81 characters (digits and `.` or `0` for empty cells).

@@ -42,7 +42,7 @@ function takeaway(g) {
     const e = L.e,
       tech = TT.lower(e.L);
     // the lesson's number has the colour it has on the board that is shown first (your own number in a long search: orange)
-    const tag = cvTag(nm, e.c, e.v, L.mode === "easy" ? "var(--warn)" : "var(--you)");
+    const tag = cvTag(nm, e.c, e.v, L.mode === "easy" ? "var(--warnText)" : "var(--you)");
     const head = settings.coords
       ? L.parts.some((x) => x.type !== "self")
         ? tr("{cell} = {v} ({tech}) was waiting during {parts}.", { cell: nm(e.c), v: e.v, tech, parts: lessonParts(L) })
