@@ -22,12 +22,13 @@ puzzle of 81 characters (digits and `.` or `0` for empty cells).
 web/
   index.html, sw.js   the front page with the two games, and the small service worker that cleans up after the move (see below)
   suguru/
-    index.html, sw.js, manifest.webmanifest, icons/, guide.html, guide-da.html
+    index.html, sw.js, manifest.webmanifest, icons/
     js/app.js        the app's name, version and where the shared code is
     js/game.js       the game's rules for the shared code: houses, neighbours, texts (GAME, boardModel)
     js/engine.js     regions, solver and generator (it rates with the tutor's ladder)
     js/code.js       puzzle codes
     js/gradew.js     the weights for the difficulty and the technique table (generated, see below)
+    js/guidedata.js  the technique guide's boards (generated, see below)
     js/worker.js     background work: generation and analysis
   sudoku/            the same files for Sudoku
   files.json         the apps' scripts in layers, and what the worker and the offline copy need (see below)
@@ -42,8 +43,9 @@ web/
     js/replay.js   going through a finished game move by move, with the hint the game would have given at each
     js/chains.js   the colours: two highlighters for pencil marks and cells
     js/suppose.js  Suppose: try a number in a layer you end yourself (it fails, keep, both ways, drop)
-    js/drillgen.js finding practice positions (runs in the worker); js/drill.js the practice screens;
-                   js/games.js the practice games (Cascade, What changed?, Sweep, Count them, Quick call)
+    js/trytask.js  the what-ifs, chains and both ways as tries to train on: what follows, what clashes, what both lose
+    js/traingen.js finding training positions (runs in the worker); js/train.js training: the sets, the
+                   steps, the tasks, the practice screen
     js/campaign.js the campaign: one step per technique, boards without hints, kept out of the statistics
     js/…           language, storage, screens, statistics, settings, startup
 ```
@@ -116,20 +118,23 @@ automatically at startup. When the same English text needs different Danish, the
 
 **English as the base language (November 2026).** Until then the texts in the code were Danish and `lang/en.js`
 translated them into English. The Danish texts are unchanged in `da.js`. Some internal values are still Danish words:
-stored settings (e.g. `pencil: "med"`), tab and band ids, and the guides' anchors (`#eneste-kandidat`). They are part of
-stored data and links, so they were left as they are.
+stored settings (e.g. `pencil: "med"`), and tab and band ids. They are part of stored data, so they were left as they are.
 
-## The guides
+## The guide
 
-- **Suguru:** `python3 tools/guide/build.py` (the template, hand-made examples and `da.json` with the Danish texts).
-- **Sudoku:** `node tools/guide/build_sudoku.js`. The examples are found by solving real puzzles with the app's own
-  tutor, so the texts are the same as the game's hints show. It takes about ten minutes (`GUIDE_SECONDS`, default 600).
-  The well-known puzzle AI Escargot (Arto Inkala, 2006) is used for the deepest technique. All 14 of Sudoku's techniques
-  have an example; "both ways" was found for the first time in November 2026. If a technique is not found within the
-  time, it is left out, and hints about it should not link there (its `guide` in the technique table's texts).
-- Both guides name the techniques as the app does, from the technique table.
+One page inside the app, in the app's language and drawn as every board is. Each technique has the same parts in the same
+order: one line on what it gives you, the pictures (the answer first, then why, then what that leaves), what to look for,
+and its training.
 
-`guide.html` is the English guide and `guide-da.html` the Danish one.
+- **The words** are in `web/shared/js/guide.js` (and their Danish in `da.js`). They name no cells; they point at what is
+  marked. `web/shared/js/toolguide.js` is the same for the pencil, the colours and Suppose.
+- **The boards** are in `tools/guide/positions.json`: one position from a real puzzle per technique, where it is the only
+  hard step before the next number. `node tools/guide/build.js` solves each with the app's tutor, checks it, and writes the
+  pictures to `web/<game>/js/guidedata.js`. The deepest technique in Sudoku uses the well-known puzzle AI Escargot (Arto
+  Inkala, 2006).
+- **A new technique or a better board:** `node tools/guide/find.js suguru 120 nakedPair` looks for positions. A technique
+  without one has no page, and nothing links to it. Suguru has no hidden triple: in a region of at most six cells, the
+  other empty cells are then a single, a pair or a triple that removes the same and is easier.
 
 ## Java
 
@@ -169,7 +174,7 @@ The weights are in `tools/grade/weights.json` (Suguru) and `tools/grade/sudoku.j
 `python3 tools/grade/gen.py` writes them into `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` and
 `java/src/SuguruGrade.java`, so JavaScript and Java are always the same. See `tools/grade/README.md`.
 Everything about the techniques is in one table, `tools/grade/techniques.json`: their order, families, flags, the grade
-band where each is typical, the practice par, and their names and texts in both games. `gen.py` writes it into the same
+band where each is typical, which are trained, and their names and texts in both games. `gen.py` writes it into the same
 files. Code asks the table (`TT` in JavaScript) instead of comparing level numbers; a puzzle's technique is the hardest
 on its cheapest route.
 
@@ -182,4 +187,5 @@ Games and statistics are stored only in the browser on the device where you play
 (everything: games, practice, campaign, timed trials, training, the modes' settings), and an export from an older build
 is upgraded on import. The two apps each have their own data. Every stored key is in the data registry
 (`web/shared/js/data.js`): whether it is yours or the device's (a guest's are kept apart), how it is exported and merged,
-and whether a reset clears it.
+and whether a reset clears it. *Settings → Test mode* runs the whole app on a copy of your data, for trying things out
+as in normal play; ending it deletes the copy, and your own data is as it was.

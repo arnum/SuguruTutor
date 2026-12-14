@@ -280,7 +280,7 @@ for (const [nm, sh, sp] of [["steady", 0.6, 0.9], ["erratic", 1.2, 0.9], ["spott
 {
   const top = run(player(ability({ ratio: () => 0.9, spot: () => 1 })), N);
   const basicsOnly = run(player(ability({ ratio: () => 30, spot: () => 0.01 })), N);
-  const topGrade = Math.max(...M.STAT_PROFILE.puzzles.map((p) => p[0]));
+  const topGrade = M.STAT_PROFILE.top || Math.max(...M.STAT_PROFILE.puzzles.map((p) => p[0]));
   const repTop = mean(top.slice(-20).map((x) => x.rep));
   check("spotting 1 on everything: the repertoire near the top", `${repTop.toFixed(2)} of ${topGrade}`, repTop >= topGrade - 1, "within 1 of the top (the rarest techniques keep part of their start: little evidence)");
   const firstHard = Math.min(...M.STAT_PROFILE.puzzles.filter((p) => p[1].some((u) => u > 2)).map((p) => p[0]));

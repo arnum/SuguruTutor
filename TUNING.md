@@ -11,7 +11,7 @@ wait for one (in the Sudoku app: Settings → Data → Export statistics).
 | Item | Needs | Has | How it comes |
 |---|---|---|---|
 | Price per link | about 150 single-number what-ifs and 150 single-number chains found directly | 99 and 82 (bivalue chain 7, mixed chain 4, what-if with singles 10, both ways and what-if with techniques 0) | hard puzzles (Expert and up) |
-| Mixed pair and mixed triple price | about 30 finds of each | 13 and 6 | their training boards, once training is rebuilt; the campaign |
+| Mixed pair and mixed triple price | about 30 finds of each | 13 and 6 | their training boards (since 11 Dec.); the campaign |
 | Campaign rating numbers | about 20 campaign boards | 10 | the campaign |
 | Timed trial limit per size | about 10 trials on each size | 20 boards, all 6×6 | since 9 Dec. larger boards come with the level: 7×7 from level 5, 8×8 from 7 (your hardcore level is 4.5) |
 | Steadiness bars | about 437 games, and other players' exports | 405; no technique called either way (pairs 0.94, triples 0.85, single-number chain 0.84) | play; other players |
@@ -36,8 +36,10 @@ Not data, a decision: whether Sudoku 9×9 trials need a shorter format.
 ## The grade
 
 ### Price per link by method
-- The weights have a price per link for each method (`link` in weights.json), at 0 because the times so far do not
-  support one. The export of 3 Dec.: 46 single-number what-ifs found directly take longer as they get longer (0.73 ±
+- The weights have a price per link for each method (`link` in weights.json): 0.1 for the what-ifs since 14 Dec., by your
+  judgement (long what-ifs should be clearly harder), and 0 for the chains, because the times do not support one. Of the
+  six games with a what-if of six steps or more, two had hints and none has its moves stored, so nothing is known yet
+  about the long ones. The export of 3 Dec.: 46 single-number what-ifs found directly take longer as they get longer (0.73 ±
   0.38 per log(1 + length), two standard errors: suggestive); 62 single-number chains show nothing (−0.13 ± 0.54); the
   other chains and what-ifs have under 20 each. Look again at about 150 of each, especially short what-ifs against
   long chains (the route summary stores each move's length).
@@ -52,14 +54,17 @@ Not data, a decision: whether Sudoku 9×9 trials need a shorter format.
 
 ### The nook's price
 - The nook's price in the grade is 0.6 today, as neighbour elimination's: your game times could not tell 0.6 from 2.2.
-  The nook's drill (TODO.md, training material) will log finds that can give it times, even though the drill is not
+  The nook's training (Practice, since 14 Dec. 2026; `nook` in the training log) logs finds that can give it times, even though training is not
   judged by them.
 
 ### Suppose's price in the grade
 - A game played with Suppose counts by its own grade (grade.js `SUP_SHARE`): each chain or what-if step moves halfway
-  from its effort towards the same step's effort priced as the technique a rung lower (never up). Halfway is a guess.
+  from its effort towards the same step's effort priced as the technique a rung lower (never up), and since 14 Dec.
+  without the what-ifs' price per step. Halfway is a guess. On a what-if of 17 steps or more that is now about 1.1 off
+  (10.0 to 8.9); before, Suppose took only 0.1 off the longest.
 - The ladder is not in price order everywhere: a single-number chain is cheaper than the mixed triple (Sudoku: the
-  triple) below it, and the what-if with techniques cheaper than both ways, so Suppose takes nothing off those. Of
+  triple) below it, and the what-if with techniques cheaper than both ways, so Suppose takes nothing off those (for the what-if
+  only half of its price per step). Of
   your last 60 puzzles whose hardest step is a chain or a what-if, 57 have a single-number chain, so Suppose leaves
   their grade as it is (the one bivalue chain puzzle drops 0.6, the one mixed chain 0.1). Decide with the first 30
   games played with Suppose whether "a rung lower" should mean the next cheaper technique by price, and set the share
@@ -158,9 +163,10 @@ Ideas from how others grade, run on the exports.
   by it.
 
 ### The cue factors
-- How much faster a find is when you know which technique to look for (`CUE`), from the practice log: drill finds
-  against game finds of the same technique. Needed before drills, campaign and training boards can feed Skill
-  (TODO.md).
+- How much faster a find is when you know which technique to look for (`CUE`), from the training log: the time to the
+  find on a training board (`used`; since 11 Dec. 2026, for every technique from pairs up) against game finds of the same
+  technique. Only the boards where you find it all count: `st` is a number there, `follow` or `choose` in the first two
+  parts of the what-ifs, the chains and both ways (14 Dec. 2026). Needed before campaign and training boards can feed Skill (TODO.md).
 
 ### Sudoku's own reference
 - Fit it on Sudoku exports; until then Sudoku shows Focus only.
@@ -189,14 +195,23 @@ Ideas from how others grade, run on the exports.
 
 ### Campaign: the rating, the bar and practice
 - The rating's numbers (campaign.js): the start (1500 ± 350, or 1600 ± 250 after 3 solved games that need the
-  technique), the pass mark (rating − uncertainty 1450), the score by the place in your normal (1 at faster than half
-  of it, 0 at slower than 95 %), the limit for practising first (slower than 95 %), and the uncertainty growing 30 a
-  day without a board. Today: nothing known, two quick boards pass; known, one; a slow board and a give-up need about
-  four quick boards after. Your campaign log has 10 boards (to 3 Dec.); about 20 are needed.
+  technique), the pass mark (rating − uncertainty 1450), the score (since 14 Dec.: 1 anywhere within your
+  normal's range, falling to 0 at twice its slow end, `CAMP_SLOW`, where you also practise first), and the uncertainty
+  growing 30 a day without a board. Today: nothing known, two boards within your normal pass; known, one; a slow board
+  and a give-up need about four good boards after. About 9 boards in 10 should now count in full when you play as
+  usual: see whether a step still says something, or passes too easily. Your campaign log has 10 boards (to 3 Dec.); about 20 are needed.
 - The practice towards a new try (since 9 Dec.): a puzzle that needs the technique counts up to a third, by its
   Performance against your Skill (all of it at your Skill or above, nothing a grade or more below: `CAMP_PERF_SPAN`);
-  a training board a fifth; a practice board a fifteenth. All three are first guesses; see how many puzzles and
+  a training board found on your own a fifth (the drills' practice board, a fifteenth, went on 11 Dec.). Both are first guesses; see how many puzzles and
   boards a new try takes once a few have been opened.
+
+### Training: the steps
+- Training (11 Dec.) moves you a step up after 4 found on your own of the last 5 at a step, and back after 2 in a row
+  not found (`TRAIN_UP`, `TRAIN_DOWN` in train.js). The steps' boards (`trainSteps` in each game.js: the size and the
+  share of cells still empty) are guesses too. Measured so far only how they are found: the technique tends to turn up
+  mid-puzzle whatever range is asked for (at step 1 in Suguru, 0.28 to 0.47 empty for a range of 0.2 to 0.45; in Sudoku
+  0.31 to 0.58), and both ways only on 8×8. See after a few weeks of sets whether the steps feel like a ladder: how
+  many sets a step takes, and whether a step down is common.
 
 ### Timed trial: limit and rating
 - **The limit stays the fixed curve,** the same for everybody (decided 2 Dec.; measured on 14 6×6 boards): the model's

@@ -1,6 +1,7 @@
 // The home screen: the main game first (continue, the daily puzzle, a new game), then the other ways to play one line each
 // (campaign, practice; the timed trial is a mode on New game), then statistics, guide and settings. Details live on their own screens (25 Nov. 2026):
-// the puzzle code and the rules are on New game, guest mode in Settings.
+// the puzzle code and the rules are on New game. Guest mode starts here too (14 Dec. 2026; before, in Settings): it is for
+// handing over the phone, not a setting; the band that ends it is on every screen.
 
 function thumbSvg(p, ents, px = 64) {
   const S = 10,
@@ -53,14 +54,21 @@ function renderHome() {
           : tr("{n} days in a row", { n: st.current })
         : "";
   $("dailySub").hidden = !$("dailySub").innerHTML;
-  const cont = P && !solved && meta && !(meta.daily === ds.key);
+  // solved: the game's seal, as on its solved page, where the arrow was
+  $("dailySeal").innerHTML = done ? sealHtml(done.seal, { plain: true }) : "";
+  $("dailySeal").hidden = !done;
+  $("dailyChev").toggleAttribute("hidden", !!done);
+  // a training board is not a puzzle to go on with: it waits under Practice (train.js)
+  const cont = P && !solved && meta && !(meta.daily === ds.key) && !meta.train;
   $("contCard").hidden = !cont;
   if (cont) {
     const empty = P.givens.filter((g) => !g).length,
       filled = entries.filter(Boolean).length;
     $("contThumb").innerHTML = thumbSvg(P, entries);
     $("contTitle").textContent = BAND[pBand(P)] + " " + levelValue(P) + " · " + P.cols + "×" + P.rows;
+    // what kind of game it is, as over the board (board.js)
     $("contSub").textContent =
+      (gameSubText() ? gameSubText() + " · " : "") +
       fmt(elapsed()) +
       " · " +
       Math.round((100 * filled) / Math.max(1, empty)) +
@@ -70,8 +78,10 @@ function renderHome() {
   }
   $("installCard").hidden = !(IOS && !STANDALONE && !FRAMED && !settings.installHidden);
   // practice shows up once you have played a game: what to practise next (statui.js whatToPractise)
-  $("practiceRow").hidden = !games.length;
-  if (games.length) $("practiceStat").textContent = drillName(drillSuggest().L);
+  const tw = trainWaits();
+  $("practiceRow").hidden = !games.length && !tw;
+  if (!$("practiceRow").hidden) $("practiceStat").textContent = tw || practiceName(practiceSuggest().L);
+  $("guestRow").hidden = GUEST || TEST;
 }
 $("installX").onclick = () => {
   settings.installHidden = true;
@@ -86,6 +96,7 @@ $("contCard").onclick = () => go("game");
 $("dailyCard").onclick = () => startDaily();
 $("campCard").onclick = () => go("camp");
 $("practiceRow").onclick = () => go("practice");
+$("guestRow").onclick = startGuest;
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("codeInput").value;
@@ -107,7 +118,7 @@ function startGuest() {
     ok: tr("Start guest mode"),
     onOk: () => {
       saveCurrent();
-      wipeGuest();
+      wipeKeys("guest.");
       store.set("guest", { on: true, last: Date.now() });
       location.reload();
     },
@@ -120,17 +131,55 @@ function endGuest() {
     ok: tr("End guest mode"),
     onOk: () => {
       GUEST = false; // so leaving the page does not note the guest's time again
-      wipeGuest();
+      wipeKeys("guest.");
       store.del("guest");
       dataFreeze(); // and does not save the guest's game again
       location.reload();
     },
   });
 }
+// the band at the bottom of every screen, while guest mode or test mode is on: what is on, and the way out
+function modeBand(text, end) {
+  document.body.classList.add("banded");
+  document.body.insertAdjacentHTML("beforeend", `<button type="button" class="modeband" id="modeBand">${text}</button>`);
+  $("modeBand").onclick = end;
+}
+// ---------- Test mode (the storage side is in core.js and data.js)
+function startTest() {
+  confirmSheet({
+    title: tr("Start test mode?"),
+    text: tr("Everything works as normal, on a copy of your data: your games, statistics, settings and the game in progress. When you end test mode the copy is deleted, and all is as it is now."),
+    ok: tr("Start test mode"),
+    onOk: () => {
+      saveCurrent();
+      if (!copyForTest() || !store.set("test", { on: true, notes: noteCount().fresh })) {
+        wipeKeys("test.");
+        store.del("test");
+        return toast(tr("There is not enough storage for a copy of your data."));
+      }
+      location.reload();
+    },
+  });
+}
+function endTest() {
+  const notes = noteCount().fresh > TEST.notes;
+  confirmSheet({
+    title: tr("End test mode?"),
+    text:
+      tr("Everything done in test mode is deleted. Your own data comes back as it was when you started.") +
+      (notes ? " " + tr("There are new debug notes: copy them first (Settings, Debug notes), or they are deleted too.") : ""),
+    ok: tr("End test mode"),
+    onOk: () => {
+      dataFreeze(); // leaving the page does not save the test's game again
+      wipeKeys("test.");
+      store.del("test");
+      location.reload();
+    },
+  });
+}
+if (TEST) modeBand(tr("Test mode · tap to end"), endTest);
 if (GUEST) {
-  document.body.classList.add("guest");
-  document.body.insertAdjacentHTML("beforeend", `<button type="button" class="guestband" id="guestBand">${tr("Guest mode · tap to end")}</button>`);
-  $("guestBand").onclick = endGuest;
+  modeBand(tr("Guest mode · tap to end"), endGuest);
   guestTouch();
   setInterval(() => document.visibilityState === "visible" && guestTouch(), 60000);
   // back after a long time away: start again, which ends guest mode (core.js)

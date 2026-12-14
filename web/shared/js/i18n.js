@@ -12,7 +12,9 @@ const DICTS = { da: typeof LANG_DA !== "undefined" ? LANG_DA : {} };
 // Chosen language: the setting, otherwise the phone's/browser's language (Danish if it is Danish, otherwise English)
 const LANG = (() => {
   try {
-    const s = JSON.parse(localStorage.getItem((typeof APP !== "undefined" ? APP.id : "suguru") + ".settings") || "{}").lang;
+    const id = typeof APP !== "undefined" ? APP.id : "suguru",
+      own = localStorage.getItem(id + ".test") ? ".test.settings" : ".settings"; // test mode has settings of its own (data.js)
+    const s = JSON.parse(localStorage.getItem(id + own) || "{}").lang;
     if (LANGS[s]) return s;
   } catch (e) {}
   const nav = (typeof navigator !== "undefined" && navigator.language) || "en";
@@ -23,6 +25,7 @@ const I18N_MISSING = new Set(); // texts without a translation (used by the test
 
 // A text can get a context after "|" when the same English text must be translated differently (e.g. "More" and
 // "More|count"): in English only the text before "|" is shown; other languages look up the whole key.
+const trFill = (r, p) => r.replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m)); // the placeholders filled in
 function tr(s, p) {
   const bar = s.indexOf("|");
   let r = bar >= 0 ? s.slice(0, bar) : s;
@@ -31,7 +34,7 @@ function tr(s, p) {
     if (d && Object.prototype.hasOwnProperty.call(d, s)) r = d[s];
     else I18N_MISSING.add(s);
   }
-  return p ? r.replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m)) : r;
+  return p ? trFill(r, p) : r;
 }
 
 // A technique's name inside a sentence: lower case, except a name with capitals inside it (XY-Wing, X-Wing)

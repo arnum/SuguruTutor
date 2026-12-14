@@ -1,15 +1,16 @@
 // Pencil, colours and Suppose: a short guide to the board's own tools, with examples on real boards drawn as the game
 // draws them (27 Nov. 2026; the links went and Suppose came on 7 Dec. 2026). Opened from the game's menu and from the "?"
-// in the colours' bar. Each example steps through with the
-// same ‹ › as the boards after a game (analysis.js, stepsHtml); the chips above a board are the buttons tapped in it.
+// in the colours' bar. As in the technique guide (guide.js), what it is for comes first, then how (14 Dec. 2026). Each
+// example steps through with the same ‹ › as the boards after a game; the chips above a board are the buttons tapped in it.
 //
-// An example: a board (all its numbers drawn as given), pencil marks, and frames that add to it in turn:
+// An example: a board (all its numbers drawn as given), pencil marks, and frames that add to it in turn (a frame with
+// peek: true shows where it ends: what it adds is not carried on to the next):
 //   notes {cell: "13"} (marks, "" for none), set {cell: v} (a number placed), col {"c4:1": "A"} (a colour on a mark);
 // and, for that frame only: ring (the selected cell), target and strike (a cell that loses a mark), outline (a house),
 // digit (the number chosen with Colours on: its marks stand out), keys (the buttons; "*" = pressed). An example's focus
 // (cells) dims the rest of a big board in every frame.
 // Every claim was checked on the board's solution: the colour boards were found by a search (27 Nov. 2026). The cell colours'
-// board is the nook's guide page (28 Nov. 2026). A colour on a cell itself: {"c4:0": "A"}.
+// board is a nook (28 Nov. 2026). A colour on a cell itself: {"c4:0": "A"}.
 
 const TG_COLS = "abcdefghij";
 
@@ -51,10 +52,18 @@ function toolExamples() {
         notes: N1,
         focus: ["b2", "b3", "d3", "f2", "f3", "e4", "f4", "e9", "f9"], // the cells where 4 can go
         frames: [
-          { digit: 4, keys: [tr("Colours") + "*", "4*"], text: tr("Colours on. Choosing a number is up to you: its marks stand out.") },
-          { col: { "e4:4": "A", "f4:4": "B" }, outline: row(4), digit: 4, text: tr("Tap a mark once for A, twice for B. 4 has two places in this row, so one of them is 4: one A, the other B.") },
+          {
+            peek: true,
+            col: { "e4:4": "A", "f4:4": "B", "e9:4": "B", "f9:4": "A" },
+            target: ["f2", "f3"],
+            strike: { f2: "4", f3: "4" },
+            digit: 4,
+            text: tr("What it is for: 4 is in all the As or in all the Bs. The yellow cells see both, so they lose the 4."),
+          },
+          { digit: 4, keys: [tr("Colours") + "*", "4*"], text: tr("Colours on, then the number: its marks stand out.") },
+          { col: { "e4:4": "A", "f4:4": "B" }, outline: row(4), digit: 4, text: tr("Tap a cell once for A, twice for B. 4 has two places in this row, so one of them is 4: one A, the other B.") },
           { col: { "e9:4": "B", "f9:4": "A" }, outline: [col("e"), row(9)], digit: 4, text: tr("Where 4 again has only two places, go on: the colours take turns.") },
-          { target: ["f2", "f3"], strike: { f2: "4", f3: "4" }, digit: 4, text: tr("These cells see both colours, so they cannot be 4.") },
+          { target: ["f2", "f3"], strike: { f2: "4", f3: "4" }, digit: 4, text: tr("Then look for cells that see both an A and a B.") },
         ],
       },
     ];
@@ -88,10 +97,17 @@ function toolExamples() {
       board: S1,
       notes: N1,
       frames: [
-        { digit: 1, keys: [tr("Colours") + "*", "1*"], text: tr("Colours on. Choosing a number is up to you: its marks stand out.") },
-        { col: { "c4:1": "A", "c5:1": "B" }, outline: ["c3", "c4", "c5"], digit: 1, text: tr("Tap a mark once for A, twice for B. 1 has two places in this region, so one of them is 1: one A, the other B.") },
-        { target: ["d5"], strike: { d5: "1" }, digit: 1, text: tr("This cell touches both colours, so it cannot be 1.") },
-        { notes: { d5: "3" }, ring: "d5", keys: [tr("Pencil") + "*", "1"], text: tr("Take its mark away with the pencil: only 3 is left.") },
+        {
+          peek: true,
+          col: { "c4:1": "A", "c5:1": "B" },
+          target: ["d5"],
+          strike: { d5: "1" },
+          digit: 1,
+          text: tr("What it is for: either A is 1, or B is. The yellow cell sees both, so it loses the 1."),
+        },
+        { digit: 1, keys: [tr("Colours") + "*", "1*"], text: tr("Colours on, then the number: its marks stand out.") },
+        { col: { "c4:1": "A", "c5:1": "B" }, outline: ["c3", "c4", "c5"], digit: 1, text: tr("Tap a cell once for A, twice for B. 1 has two places in this region, so one of them is 1: one A, the other B.") },
+        { notes: { d5: "3" }, ring: "d5", keys: [tr("Pencil") + "*", "1"], text: tr("A cell that sees both colours loses the 1: take the mark away with the pencil. Here only 3 is left.") },
       ],
     },
     {
@@ -104,9 +120,10 @@ function toolExamples() {
       board: "4..3.........51.3.42.5.31",
       notes: { b1: "125", c1: "125", e1: "125", a2: "1235", b2: "1235", c2: "124", d2: "24", e2: "24", a3: "124", b3: "124", c3: "12", a4: "12", c4: "12", a5: "12", c5: "12" },
       frames: [
-        { col: { "c4:0": "A" }, keys: [tr("Colours") + "*"], text: tr("Tap a cell away from its marks: the colour goes on the cell itself. Here it means: these cells hold the same number.") },
-        { col: { "a3:0": "A" }, outline: ["a3", "b3", "b4", "b5", "c5"], text: tr("c4 touches all of this region but a3, and its own region is no bigger: the two hold the same number (a nook).") },
-        { set: { c4: 1 }, notes: { b3: "24", c3: "2", c5: "2" }, ring: "c4", keys: [tr("Colours"), "1"], text: tr("So when c4 turns out to be 1, a3 is 1 too.") },
+        { peek: true, col: { "c4:0": "A", "a3:0": "A" }, text: tr("What it is for: the two framed cells hold the same number, whatever it is. When you find one, you have the other.") },
+        { col: { "c4:0": "A" }, outline: ["a3", "b3", "b4", "b5", "c5"], keys: [tr("Colours") + "*"], text: tr("With no number chosen, tap a cell away from its marks: the colour goes on the cell itself. This one sees all of the outline except one cell, and its own region is no bigger.") },
+        { col: { "a3:0": "A" }, outline: ["a3", "b3", "b4", "b5", "c5"], text: tr("So its number can only be in that one cell of the outline (a nook). Give it the same colour.") },
+        { set: { c4: 1 }, notes: { b3: "24", c3: "2", c5: "2" }, ring: "c4", keys: [tr("Colours"), "1"], text: tr("When one of them turns out to be 1, so is the other.") },
       ],
     },
   ];
@@ -125,6 +142,7 @@ function tgState(ex, k) {
   put(ex.notes);
   for (let i = 0; i <= k; i++) {
     const f = ex.frames[i];
+    if (f.peek && i < k) continue;
     if (f.set)
       Object.entries(f.set).forEach(([nm, v]) => {
         values[tgIdx(ex, nm)] = v;
@@ -166,7 +184,7 @@ function tgFrameHtml(ex, k, region) {
       label: f.text,
     },
   );
-  const keys = (f.keys || []).map((k) => `<span class="${k.endsWith("*") ? "on" : ""}">${esc(k.replace(/\*$/, ""))}</span>`).join("");
+  const keys = keyChips(f.keys || []);
   const n = ex.frames.length;
   return (
     `<div class="mbstep"${k ? " hidden" : ""}>` +
@@ -177,6 +195,20 @@ function tgFrameHtml(ex, k, region) {
     `<button type="button" data-mbstep="1" aria-label="${esc(tr("Next step"))}"${k === n - 1 ? " disabled" : ""}>›</button></div>` +
     `<p class="mbtext">${esc(f.text)}</p></div>`
   );
+}
+// Suppose on the technique guide's board for a what-if: what it is for, then how
+function supposeSteps() {
+  const ex = GUIDE[TT.targetMethod("whatIfSingles")],
+    p = ex.pics.find((f) => f.v.bad),
+    x = p.p.x,
+    c = p.v.hypoStart,
+    tried = { [c]: x };
+  return guideSteps(ex, [
+    { v: { pattern: [c] }, text: tr("What it is for: the ringed cell is {v}, because {x} does not work there. Suppose is how you find out.", { v: ex.v, x }) },
+    { v: { hypo: tried, hypoStart: c }, keys: [tr("Suppose") + "*", String(x)], text: tr("Tap Suppose, then the cell, then the number to try: here {x}.", { x }) },
+    { v: { hypo: p.v.hypo, hypoStart: c }, keys: [tr("Suppose") + "*"], text: tr("Play on as usual. What you place now has Suppose's colour.") },
+    { v: { hypo: p.v.hypo, hypoStart: c, bad: p.v.bad }, keys: [tr("It fails") + "*"], text: tr("The red cell has nothing left. Tap It fails: the board goes back to before, and the cell loses {x}.", { x }) },
+  ]);
 }
 function renderToolGuide() {
   const exs = toolExamples();
@@ -190,44 +222,30 @@ function renderToolGuide() {
         );
       })
       .join("") +
-    // Suppose: in words, no board (7 Dec. 2026)
-    `<section class="tg" id="tg-suppose"><h3>${tr("Suppose")}</h3><p class="tldr">${tr("What if this cell is that number? Try it in a layer you can drop.")}</p><ul class="tglist">` +
+    `<section class="tg" id="tg-suppose"><h3>${tr("Suppose")}</h3><p class="tldr">${tr("What if this cell is that number? Try it in a layer you can drop.")}</p>` +
+    supposeSteps() +
+    `<ul class="tglist">` +
     [
-      tr("Tap Suppose, then a cell and the number to try. The board gets a frame in the assumption's colour, and what you place now is in that colour."),
-      tr("Play on as usual. You decide how it ends: It fails (the cell loses the number), Keep (the numbers become real) or Drop (the board as it was). Undo past the assumption drops it too."),
-      tr("Other way tries a second number from the board as it was; the first way's numbers stay as small marks. Keep shared keeps what both ways give."),
-      tr("A Suppose is on the record: the route analysis and Go through your game mark it like a hint, and the game counts by its own grade, a little lower where what-ifs and chains are what Suppose helps with."),
+      tr("If it works out instead: Keep makes the numbers real, and Drop takes them all back."),
+      tr("Other way tries a second number; the first way's numbers stay as small marks. Keep shared keeps what both ways give."),
+      tr("A game with Suppose counts by its own grade, a little lower where Suppose helps."),
     ]
       .map((t) => `<li>${esc(t)}</li>`)
       .join("") +
     `</ul></section>` +
     `<section class="tg"><h3>${tr("Good to know")}</h3><ul class="tglist">` +
     [
-      tr("The colours mean what you say they mean: the app adds no logic to them. A third tap clears a colour."),
-      tr("Clear removes all colours. Undo brings them back."),
-      tr("With the pencil's help on (settings), a placed number takes its marks, and their colours, from the cells around it."),
-      tr("Colours are hidden while a hint is shown, and kept with the game."),
-      tr("From mark {n} on, the game counts as played with pencil; its grade is settled when the game ends. Colours are not pencil: the game keeps the grade without pencil.", { n: PEN_MIN }),
-      tr("Only a hint makes a game “with help”. The pencil, the colours and Suppose are your own tools on the board."),
-      tr("The timed trial has no pencil, no colours and no Suppose."),
+      tr("The colours mean what you want them to mean. A third tap clears one, and Clear clears them all."),
+      tr("Where the marks are big enough, you can also tap a mark to colour it, with no number chosen."),
+      tr("With the pencil's help on (Settings), a number you place takes its marks away around it."),
+      tr("From mark {n} on, the game counts as played with pencil. If that changes the grade, a badge on the pencil shows the new one.", { n: PEN_MIN }),
+      tr("Only a hint makes a game “with help”. The pencil, the colours and Suppose are your own tools."),
+      tr("The timed trial has none of these tools."),
     ]
       .map((t) => `<li>${esc(t)}</li>`)
       .join("") +
     `</ul></section>`;
-  // tapping a board goes one step on, as the guide does
-  $("toolsBody")
-    .querySelectorAll(".mbsteps")
-    .forEach((box) =>
-      box.querySelectorAll(".tgboard").forEach(
-        (b) =>
-          (b.onclick = () => {
-            const st = [...box.querySelectorAll(":scope > .mbstep")],
-              k = (+box.dataset.k + 1) % st.length;
-            st.forEach((x, j) => (x.hidden = j !== k));
-            box.dataset.k = k;
-          }),
-      ),
-    );
+  bindGuideTap($("toolsBody")); // tapping a board goes one step on, as in the guide
 }
 function openToolGuide(section) {
   go("tools");

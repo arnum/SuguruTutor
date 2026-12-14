@@ -80,8 +80,6 @@ def load_techs():
             if game in u.get("games", list(GAMES)):
                 assert u["id"] in tx["units"] and tx["units"][u["id"]].get("name"), f"{game}: unit {u['id']} needs a name"
                 assert game in u.get("band", {}), f"{game}: unit {u['id']} needs a band"
-                if u.get("drill"):
-                    assert "par" in u, f"unit {u['id']} has a drill and needs a par"
     return t
 
 
@@ -91,7 +89,7 @@ def game_of(src):
 
 def techs_js(t, game):
     """the table as compact JS data for one game (the _about and _fields notes left out): each unit with its band and the
-    game's texts (name, info, tip), each method with its texts (label, desc, guide); followed by the questions (techs.js)"""
+    game's texts (name, info, tip), each method with its texts (label, desc); followed by the questions (techs.js)"""
     tx = t["texts"][game]
     units = []
     for u in t["units"]:

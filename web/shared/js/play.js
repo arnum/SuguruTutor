@@ -27,6 +27,8 @@ function input(d) {
     afterChange();
     return;
   }
+  // a training task (a what-if, a chain or both ways): outside the try, the number starts the one that is yours (train.js)
+  if (trainTask() && (!sup || sup.wait)) return trainTry(selected, d);
   // Suppose armed: this number is the assumption (suppose.js)
   if (supArmed) {
     if (cur) return setMsg(tr("Suppose goes in an empty cell."), "warn");
@@ -52,6 +54,8 @@ function input(d) {
   pendingOverwrite = null;
   // a training board: did this number need the technique? (train.js) The numbers known before the move are needed.
   const tKnown = !sup && meta.train && meta.train.part && !meta.train.used && d === P.solution[selected] ? trainKnown() : null;
+  if (!sup && meta.train && d !== P.solution[selected]) trainWrong();
+  if (sup && trainSup()) trainFollow(selected, d);
   entries[selected] = d;
   // pn: how many cells had pencil notes when the number was placed. Inside a Suppose a number is not a move (the use is
   // logged when it ends, suppose.js).
@@ -79,7 +83,7 @@ function erase() {
   afterChange();
 }
 function undo() {
-  if (sup && !solved && undoStack.length <= sup.u) return supEnd("drop"); // past the assumption: the layer goes
+  if (sup && !solved && undoStack.length <= sup.u) return trainTask() ? trainDrop() : supEnd("drop"); // past the assumption: the layer goes
   const h = undoStack.pop();
   if (!h || solved) return;
   const t = elapsed();
@@ -136,10 +140,10 @@ function afterChange() {
       setTimeout(() => campResult(rec), 650);
       return;
     }
-    if (rec && rec.train) {
-      setMsg(tr("Solved in {time}.", { time: fmt(rec.ms) }), "good");
-      startRoute(rec);
-      setTimeout(() => trainResult(rec), 650);
+    if (meta.train) {
+      // a training board: judged when the technique was used (train.js), or now; the bar offers the next board
+      setMsg(tr("Solved in {time}.", { time: fmt(elapsed()) }), "good");
+      trainSolved();
       return;
     }
     if (!rec) return; // already recorded (a board left and then finished)
@@ -232,6 +236,7 @@ $("menuBtn").onclick = showMenu;
 // ---------- Hint
 $("hintBtn").onclick = () => {
   if (solved) return;
+  if (trainTask()) return trainHint();
   if (sup) return setMsg(tr("End the Suppose first: It fails, Keep or Drop."), "warn");
   if (meta && (meta.camp || meta.trial)) return;
   const wrongIdx = entries.findIndex((v, i) => v && v !== P.solution[i]);
@@ -303,26 +308,24 @@ function renderHint() {
   if (!hint.data) {
     $("hintTag").textContent = tr("Hint");
     $("hintText").textContent = tr("Finding the easiest next number …");
-    $("hintLegend").innerHTML = "";
     $("hintNav").hidden = true;
     $("hintGuide").hidden = true;
     $("hintChain").hidden = true;
+    $("hintTry").hidden = true;
     return;
   }
   const d = hint.data,
     v = d.views[hint.k],
     last = hint.k === d.views.length - 1;
   $("hintNav").hidden = false;
-  $("hintTag").textContent = v.nudge
-    ? tr("Hint · {tech} · a nudge in the right direction", { tech: TT.lower(d.hardestLevel) })
-    : tr("Hint") + " · " + v.title;
+  // the technique's name is a tag, out of the sentence
+  $("hintTag").textContent = tr("Hint") + " · " + (v.nudge ? TT.label(d.hardest) : v.title);
   // without cell names the text points at the board; a screen reader gets the version with cell names instead
   $("hintText").innerHTML =
     viewText(v) === (v.text || "") ? esc(viewText(v)) : `<span aria-hidden="true">${esc(viewText(v))}</span><span class="vh">${esc(v.text || "")}</span>`;
-  $("hintLegend").innerHTML = viewLegend(v);
   const ch = $("hintChain");
-  // the whole chain in words, step by step, goes with the cell names; without them the arrows on the board show it
-  if (v.chain && v.chain.length && (settings.coords || !v.links)) {
+  // the whole chain in words, step by step, goes with the cell names; without them the board shows it
+  if (v.chain && v.chain.length && settings.coords) {
     ch.hidden = false;
     ch.open = false;
     $("hintChainSum").textContent = tr("See the whole chain ({n} steps)", { n: v.chain.length });
@@ -333,18 +336,30 @@ function renderHint() {
       $("hintChainList").appendChild(li);
     });
   } else ch.hidden = true;
+  // a what-if too long to show number by number: try it yourself, in Suppose
+  $("hintTry").hidden = !v.tryIt;
+  $("hintTry").textContent = tr("Try it with Suppose");
   $("hintPrev").disabled = hint.k === 0;
-  $("hintNext").textContent = last ? tr("Place {v}", { v: d.v }) : v.nudge ? tr("Show explanation") : tr("Next");
-  // a long explanation (a what-if in stages) counts its steps instead of a row of dashes
+  $("hintNext").textContent = last ? (d.v ? tr("Place {v}", { v: d.v }) : tr("Close")) : v.nudge ? tr("Show explanation") : tr("Next");
+  // a long explanation (several hard steps) counts its steps instead of a row of dashes
   $("hintDots").innerHTML =
     d.views.length > 8
       ? `<span class="hcount">${hint.k + 1} / ${d.views.length}</span>`
       : d.views.map((_, i) => '<i class="' + (i <= hint.k ? "on" : "") + '"></i>').join("");
   const tech = v.tech !== undefined ? v.tech : d.hardest;
-  $("hintGuide").hidden = !GAME.guide || !TT.guide(tech); // games without a guide, or a technique without an example, do not show the link
+  $("hintGuide").hidden = !guideHas(tech); // a technique without a page (Suguru's hidden triple) has no link
   $("hintGuide").dataset.tech = tech;
   $("hintGuide").textContent = tr("Read about {tech} in the guide", { tech: inText(TT.label(tech)) });
 }
+$("hintTry").onclick = () => {
+  const t = hint && hint.data && hint.data.views[hint.k].tryIt;
+  if (!t) return;
+  commitHint();
+  hint = null;
+  selected = t.cell;
+  renderHint();
+  supStart(t.cell, t.v);
+};
 $("hintPrev").onclick = () => {
   if (hint && hint.data && hint.k > 0) {
     hint.k--;
@@ -362,6 +377,7 @@ $("hintNext").onclick = () => {
     renderGrid();
     return;
   }
+  if (!d.v) return $("hintClose").onclick(); // a try's solution ends without a number (train.js trainShow)
   pushUndo();
   entries[d.cell] = d.v;
   notes[d.cell] = 0;
@@ -385,20 +401,6 @@ $("hintGuide").onclick = () => {
   commitHint();
   openGuide(+$("hintGuide").dataset.tech);
 };
-
-// ---------- Guide: inside the app when it is self-hosted, otherwise in a new window
-function openGuide(tech) {
-  const anchor = tech != null && TT.guide(tech) ? "#" + TT.guide(tech) : "";
-  const page = LANG === BASE_LANG ? "guide.html" : "guide-" + LANG + ".html";
-  if (location.protocol === "file:") {
-    window.open(page + anchor, "_blank", "noopener");
-    return;
-  }
-  const f = $("guideFrame"),
-    src = page + anchor;
-  if (f.getAttribute("src") !== src) f.setAttribute("src", src);
-  go("guide");
-}
 
 // ---------- Menu
 function menuItem(id, icon, label, small, cls) {
@@ -433,7 +435,7 @@ function showMenu() {
           ? ""
           : menuItem("mReveal", IC.eye, tr("Give up"), meta.trial ? tr("counts as a time out") : tr("ends the board"))
         : menuItem("mCheck", IC.check, tr("Check for errors"), (meta.checks ? tr("used {n}×", { n: meta.checks }) + " · " : "") + tr("counts as a hint")) +
-          menuItem("mReveal", IC.eye, reveal ? tr("Hide the solution") : tr("Give up"), reveal ? "" : tr("shows the solution"))) +
+          menuItem("mReveal", IC.eye, reveal ? tr("Hide the solution") : trainOpen() ? tr("Show the solution") : tr("Give up"), reveal ? "" : trainOpen() ? tr("ends the board") : tr("shows the solution"))) +
       menuItem("mRestart", IC.restart, tr("Start over")) +
       (meta.trial || solved ? "" : menuItem("mPause", IC.pause, tr("Pause"), tr("the time stops"))) +
       `</div><div class="menu">` +
@@ -466,7 +468,7 @@ function showMenu() {
           setTimeout(meta.trial ? trialGiveUp : campGiveUp, 280);
           return;
         }
-        if (reveal || solved || meta.revealed) {
+        if (reveal || solved || meta.revealed || trainOpen()) {
           closeSheet();
           toggleReveal();
           return;
@@ -526,6 +528,7 @@ function logCheck(wrong) {
 function checkErrors() {
   if (solved) return;
   if (meta && (meta.camp || meta.trial)) return;
+  if (trainTask()) return trainHint(); // on a training task the try is all there is to check
   if (sup) supEnd("drop"); // the check is for the board, not the assumption
   checked = true;
   const wrong = entries.filter((v, i) => v && v !== P.solution[i]).length;
@@ -540,6 +543,7 @@ function checkErrors() {
 function toggleReveal() {
   if (meta && meta.camp && !solved && !reveal) return campGiveUp();
   if (meta && meta.trial && !solved && !reveal) return trialGiveUp();
+  if (trainOpen()) return trainShow(); // a training board: the step itself, not a board of numbers
   if (sup && !reveal) supEnd("drop");
   reveal = !reveal;
   if (reveal && !solved) meta.revealed = true;
@@ -548,6 +552,7 @@ function toggleReveal() {
   saveCurrent();
 }
 function restart() {
+  if (trainTask()) return trainDrop();
   if (!entries.some(Boolean) && !notes.some(Boolean)) {
     toast(tr("There is nothing to clear."));
     return;
@@ -775,7 +780,7 @@ function profileHtml(g0) {
       (h.innerT
         ? row("+" + f(h.innerT), tr("Along the way."), tr("Along the way in the assumption you need {tech}.", { tech: list2((h.inner || []).map((t) => esc(inText(TT.label(t))))) }))
         : TT.method(h.T).within != null
-          ? row("+0", tr("Along the way."), tr("Along the way in the assumption there are only singles."))
+          ? row("+0", tr("Along the way."), tr("Along the way in the assumption there are only singles and {tech}.", { tech: esc(TT.lower(TT.method(h.T).within)) }))
           : "") +
       (h.spot
         ? row("+" + f(h.spot), tr("Overview."), h.opts <= 1 ? tr("There was only one place to make progress.") : tr("There were only {n} places to make progress.", { n: h.opts }))

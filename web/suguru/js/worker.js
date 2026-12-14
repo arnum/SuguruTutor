@@ -1,4 +1,4 @@
-// Background work, so the screen does not freeze: generating puzzles, route analysis and practice boards.
+// Background work, so the screen does not freeze: generating puzzles, route analysis and training boards.
 // Started from newgame.js (generation) and analysis.js (route analysis).
 // tools/files.py writes this from web/files.json: the pure layers
 importScripts(
@@ -19,23 +19,20 @@ importScripts(
   "code.js",
   "../../shared/js/route.js",
   "../../shared/js/statmodel.js",
-  "../../shared/js/drillgen.js",
+  "../../shared/js/trytask.js",
+  "../../shared/js/traingen.js",
 );
 
 const SE = engineFactory();
 
 self.onmessage = (e) => {
   const d = e.data;
-  if (d.type === "game") {
-    self.postMessage({ type: "drill", id: d.id, board: findGame(SE, d) });
-    return;
-  }
-  if (d.type === "drill") {
-    self.postMessage({ type: "drill", id: d.id, board: findDrill(SE, d) });
+  if (d.type === "train") {
+    self.postMessage({ type: "train", id: d.id, board: d.part ? findTry(SE, d) : findTrain(SE, d) });
     return;
   }
   if (d.type === "example") {
-    self.postMessage({ type: "drill", id: d.id, board: findExample(SE, d) });
+    self.postMessage({ type: "example", id: d.id, board: findExample(SE, d) });
     return;
   }
   if (d.type === "route") {

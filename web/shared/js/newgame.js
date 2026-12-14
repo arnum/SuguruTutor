@@ -504,9 +504,10 @@ function startDaily() {
   replaceGame(run);
 }
 
-// Ask before a game in progress is replaced. The old one is stored as abandoned.
+// Ask before a game in progress is replaced. The old one is stored as abandoned. A training board that is judged is not
+// in progress: it is logged, so there is nothing to lose.
 function hasProgress() {
-  return P && !solved && entries.some(Boolean);
+  return P && !solved && !trainJudged() && trainTouched();
 }
 function replaceGame(then) {
   if (!hasProgress()) {

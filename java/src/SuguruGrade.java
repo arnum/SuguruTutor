@@ -51,11 +51,11 @@ public final class SuguruGrade {
      */
     // <gen:weights> Written by tools/grade/gen.py from tools/grade/weights.json. Edit there, not here.
     // Pencil terms: [0] with pencil, [1] without pencil, [2] as you used to play; each a list per technique (derived from base, diff and anchor).
-    static final int FIT = 15;
+    static final int FIT = 17;
     static final double[] RECOG = {0, 0, 0.6, 2.2, 2.9, 3, 3.7, 1.9, 2.2, 2.5, 2.8, 3.1, 3.5, 3.1, 2.6, 3.4, 1.9, 0.6, 2.2, 2.5};
-    static final double[] LINK = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    static final double[] LINK = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0, 0, 0};
     static final double[] SPOT = {0.5, 0.5, 0.3, 0.15, 0};
-    static final double W_cap = 14.9;
+    static final double W_cap = 19.9;
     static final double W_inner = 0.25;
     static final double W_vis = 0.35;
     static final double W_shapeSize = 0.15;
@@ -106,7 +106,7 @@ public final class SuguruGrade {
     static final boolean[] METHOD_INNER = {false, false, true, true, true, true, true, true, true, true, true, false, false, false, true, true, true, true, true, true};
     static final boolean[] METHOD_CHAIN = {false, false, false, false, false, false, false, true, true, true, false, false, false, false, false, false, true, false, true, true};
     static final boolean[] METHOD_BYLENGTH = {false, false, false, false, false, false, false, true, true, true, true, true, true, true, false, false, true, false, true, true};
-    static final int[] METHOD_WITHIN = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 9, 0, 0, 0, 0, 0, 0};
+    static final int[] METHOD_WITHIN = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 9, 0, 0, 0, 0, 0, 0};
     // </gen:weights>
     // (after the generated table, which they are made from)
     static final int SINGLES = METHOD_UNIT[0];

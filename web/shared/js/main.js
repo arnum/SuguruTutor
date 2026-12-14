@@ -21,7 +21,11 @@ window.addEventListener("hashchange", () => {
   if (CODE_HASH.test(location.hash)) openFromHash();
 });
 function openFromHash() {
-  const code = decodeURIComponent(location.hash.slice(1));
+  // a broken %-sequence is left as it is: the code then fails as a pasted one does, with its message
+  let code = location.hash.slice(1);
+  try {
+    code = decodeURIComponent(code);
+  } catch (e) {}
   try {
     history.replaceState(null, "", location.pathname + location.search);
   } catch (e) {}

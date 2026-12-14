@@ -1,5 +1,5 @@
-// One rating helper (Glicko-1, Glickman 1999) for what adapts by rating: the campaign's steps (campaign.js), the timed
-// trial (trial.js) and practice (drill.js, games.js). Each had its own copy before 2 Dec. 2026.
+// One rating helper (Glicko-1, Glickman 1999) for what adapts by rating: the campaign's steps (campaign.js) and the timed
+// trial (trial.js). Each had its own copy before 2 Dec. 2026.
 //
 // A rating r with an uncertainty rd, both in rating points. A result s from 0 to 1 against an opponent of rating o (a
 // board), known to within ord, moves r by how much better or worse it went than expected (E), times how unsure the rating
@@ -25,5 +25,3 @@ function glickoAged(rt, now, day, rd0) {
   const days = Math.max(0, (now - Date.parse(rt.t)) / 864e5);
   return Object.assign({}, rt, { rd: Math.min(rd0, Math.sqrt(rt.rd * rt.rd + day * day * days)) });
 }
-// The opponent you beat with chance p: p = 0.5 is your rating, p = 0.75 an opponent about 190 points under it
-const glickoAt = (r, p, ord = 0) => r - (400 * Math.log10(p / (1 - p))) / glickoG(ord);

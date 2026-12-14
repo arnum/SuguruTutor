@@ -5,6 +5,250 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-14a
+
+### Changed
+- **The guide is rewritten, for both games.** It explained each technique with its own drawing and named the cells by
+  coordinates ("e4 gives d2": about 290 of them), so you had to look up every sentence on a small board. Now:
+  - **The same order for every technique, with the answer first,** as after a game: the number in its ring, why it
+    holds, and what that leaves. Then one line on what to look for, and a button to practise it.
+  - **The board does the talking.** The same drawing and colours as the hints (blue the reason, yellow what changes, red
+    impossible), no cell names, and at most a few short sentences under a picture. 33 techniques in 122 pictures.
+  - **The chains say what ties two far cells together,** and what to look for names the pattern: "Two cells far apart with
+    the same two options, say 1 and 2. They are tied together if a region has only two places for 1, one beside each of
+    them. Then one of the two cells loses its 1 and is 2." Before, the W-Wing said "two cells that don't see each other".
+  - **A list you can scan:** four groups (easy numbers, patterns, chains, what-if), each technique with one line on what
+    it gives you. Links from a hint or the route analysis open the technique they are about.
+  - It follows the app's language and theme. Every board is a position from a real puzzle where that technique alone
+    gives the next number. Suguru's hidden triple has no page: it is never needed. In a region of at
+    most six cells, the other empty cells are then a single, a pair or a triple that removes the same numbers and is
+    easier (none in the 416 exported games). So it is gone from Suguru's list of techniques too, under "Why 5.4?".
+- **The help for the pencil, the colours and Suppose** has the same order: what it is for comes first, then how. Suppose
+  is shown on a board; it was four paragraphs.
+- **Test mode** (Settings, below the data): everything works as normal, but on a copy of your data, so hints, pencil and
+  Suppose can be tried without a mark on your statistics. The statistics, the campaign, training, the daily puzzle and
+  the settings can be tested too, since they run on the copy; a game in progress can be played on and is back where it
+  was afterwards. A band at the bottom of every screen says it is on; a tap ends it and deletes the copy. It never ends
+  by itself. An export made in test mode is marked, and can only be imported in test mode.
+- **The Skill chart runs on dates, over a longer time.** It had one step per game, so 30 or 60 games were only a few
+  days of busy play. Now the axis is the date: the overview shows the last 30 days, the Skill tab everything since your
+  first game. Each dot is the middle Performance of a day (a week from 45 days of play, a month from 11 months), and a
+  tap says how many games it holds. How Skill is worked out is unchanged.
+- **The pencil's button shows its effect on the grade again:** a badge with the puzzle's grade with pencil, filled once
+  you have written enough notes (3) for the game to count so. No badge where the pencil changes nothing, or in
+  training, which counts in nothing. The heading still does not switch during play.
+- **The next puzzle is the same button on the solved page and in the route analysis.** The route analysis named the
+  grade and made a Manual puzzle whatever mode you were in; now both stay in your mode and say so. After a campaign or
+  trial board it has no such button: their own next board is one step back.
+- **The time on the solved page shows where zero is.** The shape of your normal seemed to start the scale at your fastest
+  game. It never did, but the empty part before it (typically 12 % of the width on your last 120 games) was not drawn. Now
+  the time axis is a thin line from a 0, through the shape to the end. Nothing else moved.
+- **The daily puzzle's card on the home screen shows the game's seal** (Performance, Skill and Focus) once it is solved.
+- **The nook is trained like pairs (Suguru).** It has its own entry in Practice, before pairs: five boards where the
+  nook is the next step (neighbour elimination gives no number without it), nothing marked, the same steps and the same
+  judging, and then the positions from your own games where you were stuck on one (6 in the exports so far). In the 268
+  exported games with moves you were stuck on 23 % of the 83 steps that needed a nook, as on pairs (21 % of 115) and
+  about twice as often as on the rest of neighbour elimination (12 % of 312), yet you found it nearly as fast (a median
+  of 15 s against 11 s; pairs 47 s). So it is seeing it that needs practice, and the exercise planned for its shape
+  alone was dropped. In the campaign a nook found on your own counts a fifth towards neighbour elimination.
+- **Practice is training: one technique, one board after another, judged by whether you find it on your own.** Before,
+  drills and five practice games were rated by time against a par per rung, the lower rungs showed every pencil mark,
+  and boards without the technique were mixed in, so they trained speed more than seeing the pattern. Now a set is
+  five boards of one technique, each starting where it is the next step, on the ordinary game screen: your pencil,
+  nothing marked, no pencil marks filled in. A board is done when you place a number that needed the technique, and the
+  next one is made while you play. It counts as found (on your own), with help (a hint or the solution) or lost (a wrong
+  number on the way, or the step passed another way); the time is kept but never judged. Practice and the statistics
+  show your consistency: how many of your last five you found yourself.
+- **Show the solution** is under every training board until it is judged. It explains the step the board is about, on the
+  board, as a hint does, and the next board is there at once. Before, the menu's Give up filled in the whole board and
+  explained nothing. The board counts as with help.
+- **A training set you leave waits under Practice,** with the board you came to, not on the home screen's Continue, where
+  it looked like a puzzle. Continue now also says what kind of game it is (Relax, the campaign and so on).
+- **Guest mode starts from the home screen** (Let someone else play); it was at the bottom of Settings.
+- **The haystack grows.** After 4 of 5 found at a step the boards move up a step: small boards late in the puzzle,
+  small boards, larger boards, full boards early in the puzzle (Sudoku: from late to early in the puzzle), then the
+  positions from your own games where you were stuck with the technique next. Two misses in a row move a step back.
+  Your 405 games hold 48 such positions, 22 of them pairs and 15 single-number chains. Both ways and the what-if with
+  techniques only turn up on 8×8, so their steps all use 8×8.
+- **Every technique from pairs up is trained the same way,** the chains and what-ifs too (before, they had training
+  boards and the others drills). The easy numbers and neighbour elimination are practised by playing: the suggestion
+  for them is a Relax game. The five practice games (Cascade, What changed?, Sweep, Count them, Quick call) are gone.
+- **The what-ifs, the chains and both ways are trained in three parts.** Finding one on a whole board asks for two things
+  at once: where to start, and how to follow it. They are something you do, so they are trained in Suppose, and each
+  starts with the first part:
+  - **Follow it.** The start is given. Place what it forces. A what-if is one way that fails: go on until there is a
+    contradiction, then tap It fails. A chain and both ways are two ways, of which one is right: follow the first, then
+    the other, and choose the cell where a number is ruled out both ways (a new button there, Rule out).
+  - **Choose.** A part of the start is yours: which of the numbers in the marked cell fails, or what the other way is.
+  - **Find it.** The ordinary boards as before, with nothing marked, growing from small to full and then your own games.
+    A try is judged there too: one that holds and leads to a number counts as found. Before, only the number did.
+
+  **Short ones only,** at most six numbers to follow, in all three parts; most boards "with singles" needed more (17 of
+  24 in Suguru, 21 of 24 in Sudoku). Where no short one is the next step, the board has one you can do that gives a
+  number, with perhaps an easier step beside it. **The judging:** a try counts as found if every number in it follows,
+  and what you end it with is on the board; otherwise it is lost. As before, that is told at the end, never on the way.
+  Time does not count. The hint there is the task's own: the next number that follows, or the one that does not. Parts 1
+  and 2 move on after 4 of 5, like every step. Who only had boards of the first step before starts with part 1.
+- **A campaign board within your normal fills the bar.** Only a board at the middle of your normal or faster counted in
+  full, and slower than 95 % of it meant practising first. On a 6×6 of easy numbers a new player's normal is about 73
+  seconds, so one number that stuck for 20 seconds cost 57 % of the score, and 57 seconds failed the board. Now
+  everything within your normal's range (8 games in 10) counts in full; beyond it the score falls to 0 at twice the slow
+  end, and only there do you practise first. Boards from before keep the score they got.
+- **The campaign** counts a training board found on your own (in the first two parts: done on your own) as a fifth of a new
+  try for every technique from pairs up; the drills' fifteenth went with them.
+- **Simpler hints: the board does the talking.** Test players found the hints confusing: they explained the rules of
+  the game ("the blue cells touch, so they cannot be the same number"), led with the conclusion, and used six marks to
+  learn (blue, yellow, outlined, ringed, red, a number in a corner) with a legend row to read them. Now:
+  - **Two colours and red.** Blue is the reason: the pattern, the numbers that do the work (before, a teal ring) and
+    the outline of the region it is about. Yellow is what changes: the cells that lose options, and in
+    the last picture the cell that gets the number. Red is only a contradiction. An assumption has Suppose's colour, as
+    when you use Suppose. The legend row and the step numbers in the corners are gone.
+  - **Few words, reason first, no rules of the game.** "The two blue cells can only be 3 and 4. So the yellow cells
+    cannot be 3." The last picture: "The blue numbers take the other options. So only 4 fits in the yellow cell."
+    Every fact the sentence uses is marked on the board.
+  - **The easy steps in one picture.** Before a pair, a chain or a what-if, a run of easy steps (neighbour elimination,
+    the nook, singles on the way) is one picture: "First the easy steps". A chain hint that was 7 pictures (4 of them
+    neighbour elimination) is now 5.
+  - **The technique's name is a tag** ("Hint · Naked pair"); the first picture just says "Look at the blue cells",
+    pointing at the technique that matters, not at the easy steps.
+  - Hints with several hard steps one after another are still long, up to 8 pictures in the played puzzles.
+- **A chain is told from its middle: it is this or that, and each leads somewhere.** The arrows read as "this follows from
+  this", so a chain looked like a what-if, and what ties two far cells together was nowhere to be seen. Now:
+  - **The tie is blue:** the two cells where a number can go in the region, or the one cell with two numbers. Each of the two
+    has its own colour and shape (a disc and a square). What it rules out on the way is crossed out, and only the two ends
+    are filled, because only they count. No line joins them: it was tried, and made the board harder to read.
+  - **Two pictures in a hint:** "In the outlined region, 4 only fits in the two blue cells. Each of the two leads to a filled
+    4." Then: "So one of the two filled 4s is right. The yellow cell sees both, so it cannot be 4." In the guide the two ways
+    have a picture each. Elsewhere (the route analysis, Go through your game, the campaign's example), and in a hint with
+    several chains, it is one picture with both sentences.
+  - Your own colours step aside while a hint is open. Checked on the 206 chains on the easiest routes of 415 played
+    puzzles and 365 on generated ones: one end was always right, and in 145 of the 571 both were, so it never says
+    "only one of them".
+- **Two options in a cell stand side by side, and larger,** in the hints and the guide. In the corners they were hard to
+  read as "this or that".
+- **Colours on a large board go through the numbers.** The marks on an 8×10 board are 12 px apart on a phone, too close for a
+  finger, so a tap coloured the cell instead. Where they are closer than 20 px, you choose the number and then tap
+  anywhere in the cells; the line under the numbers says so. With no number chosen, the cell gets the colour. On
+  small boards and with a mouse the marks can still be tapped.
+- **A what-if is at most three pictures** (before, up to 12 in the played puzzles). One colour is one way it could be, as
+  in Suppose: the number tried is filled, and what follows is paler, the later the paler. The easy steps in between are
+  not explained.
+  - **Up to three numbers that follow:** one picture, with the conclusion. **Up to six:** first what follows, then the
+    wall, where only what shuts the red cells stands out. A pair or another harder technique on the way has a picture
+    of its own in between.
+  - **Longer ones are told, not shown:** "The easiest way here is a long what-if: 5 in the yellow cell fails in the end."
+    A button, Try it with Suppose, closes the hint and starts the try for you.
+  - **Both ways** is the same with Suppose's two colours: one way, the other way, and what holds in both.
+  - On the routes of the 415 played puzzles there are 21 what-ifs: 11 are one picture, 4 two or three, and 6 are told.
+    The longest hint is now 8 pictures there (a row of neighbour eliminations); in the same test of generated Suguru
+    the longest went from 28 pictures to 11, in Sudoku from 16 to 14.
+- **Long what-ifs count for clearly more in the grade.** A what-if of 30 steps cost hardly more than one of 10, so a
+  puzzle with a very long one was graded about as a chain puzzle. Each step of a what-if now adds 0.1. Short ones hardly
+  move. On generated hard Suguru (medians; Sudoku moves alike):
+
+  | Steps in the longest what-if | With pencil | Without pencil | With Suppose |
+  |---|---|---|---|
+  | none (chains at most) | 6.7 | 9.1 | 6.5 |
+  | 2–5 | 6.5 → 6.8 | 8.1 → 8.5 | 6.4 → 6.6 |
+  | 6–10 | 7.3 → 7.8 | 10.1 → 10.7 | 7.2 → 7.4 |
+  | 11–16 | 7.7 → 8.6 | 10.7 → 11.7 | 7.5 → 7.9 |
+  | 17 and more | 8.4 → 10.0 | 11.8 → 13.1 | 8.4 → 8.9 |
+
+  It is a judgement: only six of the 415 played puzzles have a what-if of six steps or more. **Suppose now helps on
+  them:** half of the new price goes when you use it, since the numbers stand on the board; before, it took 0.1 off the
+  longest. The scale goes up to 19.9 (it stopped at 14.9, which the hardest would now reach without pencil). All games
+  are graded again once, at the first start. **Level 9 Suguru can be made now:** on 6×6 the generator hit it in 0 of 6
+  tries (20 seconds each), now in 6 of 6 (7 seconds); level 8 went from 3 of 6 to 6 of 6.
+- **Neighbour elimination is no longer a technique inside a what-if** (in Sudoku: locked candidates). A what-if that only
+  used it on the way was called "What-if with techniques", as if it needed a pair or a chain, and cost a little extra.
+  It is a "What-if with singles" now; "with techniques" means a pair, a triple or a chain on the way. On 90 generated hard
+  Suguru the puzzles whose hardest step is one "with techniques" went from 45 to 17, on 79 Sudoku from 17 to 2. The
+  solver also finds shorter what-ifs this way: 13 of the 90 fell by half a grade or more, while 3 rose (one by 3.6: a
+  cheap step early can lead to a dear one later). In the played puzzles one of 30 steps became 15, and one of 14 became
+  3, with a triple. **The price:** training boards "with techniques" are rarer. On 8 tries each, Suguru found 7 (13
+  seconds on average, before 5), Sudoku 4 (22 seconds; before, 7 in 11 seconds). A whole new game that needs one turns
+  up in 2 of 6 tries on 8×8 Suguru and 0 of 6 in Sudoku (before, 6 of 6 in both); the app then says so and gives the
+  closest, as it already did for Both ways.
+- **After the game the number comes first.** On the solved page, in the route analysis and in Go through your game,
+  the number is circled from the first step and the steps say why; the opening "Look at the blue cells" is left out
+  there, since the number is known. A what-if's conclusion is said with its picture. The campaign's example has the
+  words that go with its picture.
+
+### Changed (behind the scenes)
+- The grade: `link` is 0.1 for the what-ifs in both games' weights (`fit` 17 and 6), `cap` 19.9, and `supCut` prices the
+  technique a rung lower without it. The simulated route avoids a long what-if a little more often, so two of Suguru's
+  guide boards and two of Sudoku's got new positions, and Skill's grade profiles (`statprof.js`) were made again. They now say how far
+  the techniques alone take the scale (`top`: Suguru 9.25, Sudoku 9.5), and the repertoire is read up to there: the curve
+  knows nothing of length, so it lay flat above and would have lifted a Skill of 7.0 to 8.3 for no better play. The Java weights are
+  generated too, but the parity test was not run (no Java here).
+- The simple moves inside a what-if have one owner, the technique table (`within` of the what-if with singles, now 2).
+  `tutor.js` `innerTechs` leaves them out, and `tryTech` names a what-if by what carries it, not by the search that found
+  it; the Java solver does the same (not compiled or run here). Both ways still follows singles only.
+- Chains and what-ifs: `tutor.js` `chainWays` splits a chain at the link nearest its middle; `draw.js` draws its two `ways`
+  with what they rule out (`out`). `tone` is how strong a tried number stands. All with one mark, `wayMark`, in Suppose's two
+  colours; look.json now calls them "one way it could be" and "the other way". They are easier to tell apart for the
+  colour-blind than the highlighters' two (a difference of 16 against 10 in the light theme, 17 against 14 in the dark).
+  In `tutor.js` `stepView` draws every step, `trialViews` and `bothViews` the what-ifs; the long what-if in stages
+  (`trialStages`) and `withAfter` in analysis.js are gone. In the wall's picture every option of the red cells has its
+  reason marked, in this or an earlier picture of the hint (73 of 74 checked). The campaign's example is chosen by its
+  steps, no longer by its number of pictures.
+- A training task's solution is the hint's own explanation (`trytask.js` `tryShown`), or, where the hint would leave a long
+  one to Suppose, the task's own short way (`tutor.js` `pathViews`). A contradiction where two numbers can only go in one
+  cell is now called that, not "nothing left". The guide got new boards for W-Wing and the three chains in Suguru and the
+  three chains in Sudoku: the number found no longer covers an end.
+- The guide is a screen in the app (`guide.js`, drawn by `boardSvg`) in place of four generated pages in a frame. Its boards
+  are in `tools/guide/positions.json`; `tools/guide/build.js` solves each with the tutor, checks it and writes
+  `guidedata.js` (12 KB per game), and `tools/guide/find.js` finds new ones. Gone: the two old builders with their
+  templates and texts, `GAME.guide` and the technique table's `guide` anchors. `tools/check.py` checks the boards where
+  Node is installed. Danish: 121 new texts, 19 unused dropped.
+- `traingen.js` (was `drillgen.js`) has one finder for all techniques, `findTrain`: it walks a generated puzzle's
+  easiest route and picks a position where the technique is next in the step's range of empty cells. Tested for every
+  technique and step in both games (Node, 11 Dec.): the technique was next on every board found; most take under a
+  second, the rare what-ifs 2 to 14 s, made in the background. `drill.js` and `games.js` are gone, with their screen,
+  `GAME.drillLevels`, `drillSingles`, `drillFind`, `games`, `parScale` and 300 lines of styles; `GAME.trainSteps` holds
+  the steps. The technique table's `drill` and `par` became `train`.
+- Hints: `tutor.js` builds every picture as blue (`pattern`, `work`), yellow (`target`) and red (`bad`); its views no
+  longer carry `legend` or `badges`, and step titles are the technique's name without a number. `draw.js` draws `work`
+  as a blue cell instead of a ring, links and the reach in `--outline` (now blue), and an assumption in `--supA`;
+  `legendHtml` and its styles are gone. `stepsHtml` (analysis.js) circles the number on every step and drops the nudge.
+  Danish: 54 new texts, 94 unused dropped.
+- The statistics model's version is 2026-12-14a only for Skill's bands in the seals (the last game of each day, of each
+  week before 60 days ago), so the statistics are read again once.
+- Test mode copies every key of the data registry to `<game>.test.*` and reads and writes only those until it ends. If
+  there is no room for a full copy (your data is about 1.4 MB, and some browsers stop at 2.5), it leaves out the moves
+  of all but the newest 20 games. The headless check plays a game in it and compares your own data before and after.
+- The tries to train on are in `trytask.js` (pure core): what a position has to offer, and the four questions the judge
+  asks of the board as it stands (does this number follow, is there a contradiction, what do both ways take, what is the
+  other way). The technique table's `tries` says which techniques they are. Checked against code of its own that uses
+  nothing from the tutor: on 672 boards for parts 1 and 2 (both games, all seven techniques) every start, path and end
+  holds; on about 3,500 numbers placed at random in tries the judge agrees on every contradiction, every other way and
+  everything both ways take, and never passed a try that the solution refutes. In Suguru it refused 12 of 1,952 numbers
+  that did follow, all several steps ahead in a try that was failing; none in Sudoku.
+- The waiting time for the first board of a set (the next ones are made while you play): parts 1 and 2 a few seconds. Part
+  3 about 3 to 8 seconds for most, and 10 to 25 for both ways and the what-if with techniques. Parts 1 and 2 use puzzles
+  that need a chain, which are made five times as fast as those that need a what-if.
+- tutor.js no longer offers what the Quick call game used (`houseName`, `houseKey`, `king`, `chainsAt`, `bothAt`).
+- The technique table's method flag `train` (training of its own: the nook) replaces `noDrill`, and the old pattern search
+  for drills (`drillApps` in tutor.js) is gone, with the finders' option for patterns that give nothing. The grades of 584
+  puzzles are the same without it.
+- A hard step found in 0 ms no longer reaches the speed in Skill: its logarithm made Skill "not a number" from then on.
+  Only a test that plays at once did it; the shortest of the 5,826 moves in the exports took 0.39 s.
+- The update was tried from build 2026-12-09a on the latest export: 416 games before and after, the same times and moves,
+  and a second start changes nothing.
+- Data version 7: the drills' ratings, their boards made ahead and the practice log are removed from the device at the
+  next start (exports made before keep them; an import ignores them). Training boards from before get a result from
+  what was logged then (found, with help, lost or left).
+
+### Fixed
+- **A shared link with a broken code now says so.** A link whose code had a broken `%` sequence (`#SU1-%E0`)
+  stopped the app from reading it, and nothing happened; now the code is read as it is and fails with the same
+  message as a pasted code.
+- **A link to the guide opened it behind the sheet** (the route analysis, Go through your game): nothing seemed to
+  happen until you closed the sheet. Now the sheet closes, and Back from the guide opens it again. Back from the guide
+  and from the tools' help goes to the screen you came from; it went home from everywhere but the game.
+- **A training board that is judged is no longer "in progress".** Home offered the last one of a set as Continue, and a
+  new game asked whether to drop it.
+
 ## 2026-12-09a
 
 ### Changed

@@ -89,14 +89,16 @@ lacks or that mean another technique there), so Sudoku shows Focus only.
   is layered: the family's rate (all its techniques together) pulled towards `START_SPOT` = 0.3 by how little the
   family has (`K_FAM` = 10), and never above the next easier technique in the family. Rare techniques claim only what
   the evidence supports.
-- **Completion**: attempts not given up (drills), Beta with start `START_DONE` = 0.95 weighing `K_DONE` = 3.
+- **Completion**: attempts not given up (cued attempts: the campaign and training), Beta with start `START_DONE` = 0.95 weighing `K_DONE` = 3.
 - **Mastery** = spotting × completion; the basics: their fluency, 1 while your normal pace (the median, over your last
   40 games, of each game's median basic ÷ reference) is at most `FLUENT` = 3, falling in a line to 0 at 10 × 3.
 - **The repertoire** = 1 + the area under the clean-solve curve: for each puzzle in the frozen grade profile
   (`STAT_PROFILE`, `tools/grade/profiles.js`, which writes the app's `statprof.js`: generated puzzles at 6×6 for
-  Suguru and 9×9 for Sudoku) the product of the mastery of the techniques its cheapest route used, each once; averaged per 0.25 grade; made to only fall; from grade 1 to the top.
+  Suguru and 9×9 for Sudoku) the product of the mastery of the techniques its cheapest route used, each once; averaged per 0.25 grade; made to only fall; from grade 1 to the profile's
+  `top`, the highest grade without the what-ifs' price per step (`link`). Above it only the length differs, which the
+  curve does not know: read to the end of the scale (18.4) it lay flat at 0.28 and lifted a Skill of 7.0 to 8.3.
 - **Speed**: per hard technique, the middle-half mean of the logs of its last `WIN_FIND` = 80 finds (`smMid`: the
-  quickest and slowest quarter left out; ÷ reference; cued finds × `CUE`: drill 1.6, campaign and training 1.3), pulled
+  quickest and slowest quarter left out; ÷ reference; cued finds × `CUE`: campaign and training 1.3), pulled
   towards your speed on all hard techniques together (`K_TECH` = 5), which is pulled towards the typical player
   (`K_OWN` = 10). A find counts only where the board needed a hard technique. Finds are two-peaked (a quick spot or a
   long search, about one in ten quick), so a median flips between the peaks as finds come and go; the middle-half mean
@@ -159,8 +161,8 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   median, the band and the place; training reads it. Without the model (Sudoku, 4×4, a new player) both before and
   after use the old fixed curve (`curveExpected`: the sum of the techniques' mean times × 0.82, log spread 0.35), so
   every screen has one expected time with one meaning.
-- **The statistics:** Overview (the three indices, the Skill chart of the latest 30 games, activity); Skill (the chart of
-  the latest 60, Skill's two parts, "Practise next": the technique whose mastery or speed would add most to Skill, the
+- **The statistics:** Overview (the three indices, the Skill chart of the latest 30 days, activity); Skill (the chart of
+  all your games by date: a dot per day, per week from 45 days, per month from 11 months, Skill's two parts, "Practise next": the technique whose mastery or speed would add most to Skill, the
   technique ladder with spotting and speed and their bands, practice, hints, time per technique); Focus (the latest 40
   games with their bands and sessions, what moves your Focus as group medians with bands: the game's number in the
   session, the time of day and the board size, but not the game's length, which is circular: a game is long partly
@@ -175,11 +177,11 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   help (flow; the clock does not count), Challenge by solving without help at your normal pace or faster (never under
   your Skill), Learn by the technique's moments in the game. Without Skill: your usual grade on the size.
 - **Focus only** on 4×4 and in Sudoku (its reference isn't fitted yet).
-- **Not fed yet:** drills, campaign, training and trial boards (their cue factors are guesses until the practice log
-  measures them). The campaign and training judge their boards by the place against `expectedBefore`; the timed trial
+- **Not fed yet:** campaign, training and trial boards (their cue factors are guesses until the training log
+  measures them). The campaign judges its boards by the place against `expectedBefore`; the timed trial
   keeps the fixed curve as its limit (the same for everybody, or its level would mean nothing), with its level on the
-  grade scale. The drills and practice games have their own rating (drill.js): a Glicko rating on each board ladder,
-  each board judged against the normal time for its step.
+  grade scale. Training judges each board by whether you found the technique on your own, never by time (train.js;
+  until 11 Dec. 2026 the drills and practice games had a Glicko rating on a board ladder, judged against a par).
 
 ## Where it stands (9 Dec 2026, the export of 8 Dec)
 - Exports (nine files, 405 games after merging): C1 Performance − Skill median −0.23 after the first 40 games (the app's
@@ -199,17 +201,19 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   Skill from 6.28 to 6.32 (repertoire 6.48, speed −0.20 → −0.16), Focus over your last 50 games 104 → 103, their
   Performance 6.11 → 6.18. The length term grew (`len` 0.05 → 0.16): longer what-ifs take longer.
 - Earlier (28 Nov, 243 games): C1 −0.06, C5 −0.01 and −3 %; 7×7 −0.26 (then mostly the one evening).
-- Skill's band in the seals (6 Dec.): each new game, and in a rebuild every fifth of the latest 80 (`SM.BAND_LAST`,
-  `SM.BAND_EVERY`), so the Skill chart can draw a ribbon. Your 337 games rebuild in about 0.25 s with them, 0.1 s
+- Skill's band in the seals: each new game, and in a rebuild the last game of each day in the latest 60 days
+  (`SM.BAND_DAYS`) and of each week before that (14 Dec.; from 6 Dec. every fifth of the latest 80 games), so the Skill
+  chart can draw a ribbon along the dates. Measured 6 Dec.: Your 337 games rebuild in about 0.25 s with them, 0.1 s
   without, 3.2 s with a band on every game (node on a laptop; a phone is about 4 times slower).
 - The review's checks on the exports (before the games were analysed again): seals identical whether or not the stored moves were marked (0 of 243 differ);
   a new player's first session (your games replayed as one) reads Focus median 97; your games in 12 shuffled orders
   end at Skill 6.28 ± 0.07 (your real order 6.26), change by a median 0.09 over 50 games (90 %: 0.28).
-- `sim.js` (about 10 minutes): 34/34 (4 Dec., after the refit). Its players' hard techniques and their
+- `sim.js` (about 10 minutes): 34/34 (4 Dec., after the refit; again 14 Dec., on the profile with
+  the what-ifs' price per step). Its players' hard techniques and their
   spotting by family come from the technique table: before, a list written before the mixed triple left it out, so a
   player who spots everything never found one (the repertoire check caught it). The board-size check is on the mean of
   three seeds, as one seed wanders ±0.2 grade. Measured, not limits: a TV habit in a third of the games costs Skill
-  0.18 grade; a busy room 0.19, steady over time; a player who doesn't change wanders by 0.13 grade (sd of 100-game
+  0.18 grade; a busy room 0.20, steady over time; a player who doesn't change wanders by 0.08 to 0.13 grade (sd of 100-game
   means); hard steps growing more steeply with the board than the reference (+0.3 in the exponent) put 5×5 between 0.06
   and 0.27 grade above 7×7 (one seed each run, so within that wander).
 - `realpath.js` (about 25 minutes; `POOL_CACHE` keeps the 252 generated puzzles): 16/16 (4 Dec.). In a busy room
@@ -243,7 +247,7 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   the interruption. A miss caused by tiredness counts as a miss. (If that ever matters, the app could record where
   play resumes after the clock stopped, and treat that move as a fresh look at the board.)
 - **Hard techniques are rare in games:** spotting for chains and what-ifs rests on the family for a long time, and
-  until drills, campaign and training feed the record (not yet: their cue factors are unmeasured), so does their speed.
+  until the campaign and training feed the record (not yet: their cue factors are unmeasured), so does their speed.
 - A move where the route analysis misreads which technique was needed (you used a harder one, or guessed) is credited
   to the wrong technique.
 - **Board size:** speed is measured against a frozen size factor. A player whose times grow with board size

@@ -17,7 +17,7 @@ The grade is built in three layers, so the numbers can be calibrated without tou
 
 ## The scale
 
-The grade goes from 1 up to `cap` (14.9, a safety ceiling). Until 20 Nov. 2026 it stopped at 9.9, but then the hardest
+The grade goes from 1 up to `cap` (19.9, a safety ceiling; 14.9 until 14 Dec. 2026). Until 20 Nov. 2026 it stopped at 9.9, but then the hardest
 puzzles without pencil bunched up at the ceiling. Uncapped, the 142 test puzzles go up to at most 10.1 with pencil and
 12.6 without. There are still 9 named levels: level 9 (Diabolical) covers everything from 9 up, and a puzzle above 10
 counts as the top of level 9 when new puzzles are chosen.
@@ -73,7 +73,20 @@ pair beats a long one with singles. Competing what-ifs with techniques are searc
 inside and only so far that they can become shorter than the best other one. A step in a what-if with techniques that
 gives a contradiction straight away is taken first in the first three steps, so the short reasoning is found.
 
-`inner` was lowered at the same time from 0.6 to 0.25: a pair inside a short what-if must not cost more than many steps.
+**A price per step (14 Dec. 2026):** `link` is 0.1 for the four kinds, on top of the length's `log2`. The log alone flattens
+out: a what-if of 30 steps cost hardly more than one of 10, so puzzles with the longest ones were graded about as chains
+are (medians with pencil on 90 hard Suguru puzzles: chains at most 6.7, a tenth of them above 7.8; 11 to 16 steps 7.7).
+With it, and the simple moves below, the same puzzles are at 6.8 (2 to 5 steps), 7.8 (6 to 10), 8.6 (11 to 16) and 10.0
+(17 and more). It is a judgement, not a fit: only six
+played games had a what-if of six steps or more, two of them with hints and none with its moves stored. The grade with
+Suppose takes half of it off (`supCut` in grade.js).
+
+**The simple moves (14 Dec. 2026):** inside a what-if, neighbour elimination (Sudoku: locked candidates) is a simple move like
+the singles, not a technique. The what-if with singles uses it (`within` 2 in the technique table), it adds no `inner`,
+and a what-if is "with techniques" only when a pair, a triple or a chain carries it, whichever search found it (`tryTech`
+in `tutor.js`). Both ways follows singles only.
+
+`inner` was lowered in Nov. 2026 from 0.6 to 0.25: a pair inside a short what-if must not cost more than many steps.
 In the route analysis the four kinds are one tier when a move is compared with the easiest at that moment.
 
 ## The next number by price (25 Nov. 2026)
@@ -83,7 +96,7 @@ The simulated solver no longer takes the easiest technique first. It takes the c
 still tries the techniques from the easiest, but once a way is found, harder techniques are searched as long as their
 floor (the method at its shortest) is below its price. Steps that only remove options are applied in full and searched on
 from there (as before), and where they lead is compared with harder techniques that give a number directly. A way's price
-is its dearest step. `link` (per technique) adds a price per link beyond the first; it is 0 until the times support it.
+is its dearest step. `link` (per technique) adds a price per link beyond the first: 0.1 for the what-ifs, 0 for the chains until the times support it.
 The what-if searches get the price found as a cap, so kinds that cannot get under it are skipped and runs are cut at
 about twice the links they can afford. JS and Java do the same, and the parity test covers it.
 
@@ -122,8 +135,8 @@ the singles it gives a number at 286 of 930 basic steps in one player's 243 puzz
 unnecessary at 45 of 226 hard steps in the test puzzles (9 of 113 in the player's). Its recognition is neighbour
 elimination's (0.6): the fit on the 128 games without pencil was 0.469 at 0.6 and 0.475 at 2.2, so the times cannot
 tell, and it is as quick to spot. Grades: 86 of 252 test puzzles changed, 71 down (35 by a whole grade or more), 15 up
-by at most 0.4; the mean fell from 5.83 to 5.46. `fit` went to 14. It is left out of neighbour elimination's drill (the
-method flag `noDrill`), which asks for the places of one number. The Java grader now takes the pattern flag from the
+by at most 0.4; the mean fell from 5.83 to 5.46. `fit` went to 14. It has training of its own (14 Dec. 2026, the
+method flag `train`): boards where neighbour elimination gives no number without it. The Java grader now takes the pattern flag from the
 table (`METHOD_PATTERN`) instead of a list of technique numbers.
 
 **XY-Wing and W-Wing (28 Nov. 2026):** named the way the short chain was, as methods of their chains' units (Suguru
@@ -142,35 +155,37 @@ not at 4 of 113 hard steps in one player's games (14 of 226 in the test puzzles)
 It has three parts:
 
 - **Units**, what a player learns and what the app shows as a level: a `code` that never changes (the level numbers of
-  26 Nov. 2026, frozen), an `id`, a `family` (basic, chain, whatif), a `rung` on the time curve, the flags `drill`,
-  `learn` and `rare`, `games` if only some games have it, and its `methods`. Their order in the list is the order from
+  26 Nov. 2026, frozen), an `id`, a `family` (basic, chain, whatif), a `rung` on the time curve, the flags `train`
+  (trained on boards that start where it is next: pairs and up), `learn` and `rare`, `tries` (something to try in
+  Suppose, so its training begins with the try itself: 1 a what-if, 2 a chain or both ways), `games` if only some games have it, and its `methods`. Their order in the list is the order from
   easy to hard. Code 13 (`guess`) means "cannot be done without guessing" and ranks after every unit. Per game, `band`:
   the grade band where the unit is typical (the generator starts a band's search from the first unit that reaches it,
   `TT.start`; the campaign and training look for its boards there, `TT.band`). `variant`: a form of the unit before it
-  (the mixed pair and triple), which a band's search does not start from. `par`: a drill board's par, `look` + `per`
-  find, in seconds on a 6×6 board (`TT.par`; the games' par stays in drill.js).
+  (the mixed pair and triple), which a band's search does not start from. (Until 11 Dec. 2026 also `drill` and a
+  drill board's `par`.)
 - **Methods**, what the solver finds (the technique numbers 0-19, only ever appended to): the engine's `weight` and the
   flags `pattern` (a shape in the board: visibility counts), `inner` (allowed inside a what-if with techniques), `chain`,
-  `byLength` (priced by length), `within` (for a what-if: the unit it may use inside) and `noDrill` (left out of its
-  unit's drill).
+  `byLength` (priced by length), `within` (for a what-if: the unit it may use inside) and `train` (training of its
+  own, though its unit has none: the nook; `TT.targets` lists all that is trained). A method's text `said` is its name
+  inside a sentence ("the nook").
 - **Texts** per game (`texts.suguru`, `texts.sudoku`): each unit's `name`, `info` (one line) and `tip`, each method's
-  `label`, `desc` and `guide` (the anchor in the guide), and the name of guessing. English; the Danish is in
+  `label` and `desc`, and the name of guessing. English; the Danish is in
   `web/shared/js/lang/da.js` with every other text, and `tools/check_lang.py` reads the table's texts as used. The app
-  asks `TT.name`, `TT.lower` (the name inside a sentence), `TT.info`, `TT.tip`, `TT.label`, `TT.desc` and `TT.guide`.
+  asks `TT.name`, `TT.lower` (the name inside a sentence), `TT.info`, `TT.tip`, `TT.label` and `TT.desc`.
 
 `gen.py` writes the table and `techs.js` (the questions, `TT`) into both `gradew.js` files, and the same data as
 constants into `SuguruGrade.java` (with `rank`, `harder`, `max` and the rest written by hand next to them). The rule:
 **a code is a name, not a position.** No code compares codes as numbers; it asks the table: `TT.rank`, `TT.harder`,
-`TT.beyond` (harder than the singles), `TT.max`, `TT.list("drill")`, `TT.family`, `TT.rung`, and `TT.num` for the
+`TT.beyond` (harder than the singles), `TT.max`, `TT.list("train")`, `TT.family`, `TT.rung`, and `TT.num` for the
 number shown to the player (the unit's place in that game's order, so Sudoku, which has no mixed pair, shows triples as 4).
-Stored data (games, drills, campaign, training) keeps the codes, so a new unit needs no migration.
+Stored data (games, campaign, training) keeps the codes, so a new unit needs no migration.
 
 **Adding a technique:**
 - *A variant of one the player already knows:* a new method (the next number) in that unit's `methods` with its texts,
   a finder in the tutor (`FIND` in tutor.js; in Java `find` in the tutor and the rater), and its row in `weights.json`.
 - *A new unit:* the next free code (15 and up), placed in the list where it belongs, with its band and texts per game
-  (and a par if it has a drill); `gen.py` refuses a unit without them. Then the Danish (`check_lang.py` lists what is
-  missing) and the guide. Tested on a copy (27 Nov.): splitting the hidden pair into its own unit after the pairs
+  (and `train` if it is trained); `gen.py` refuses a unit without them. Then the Danish (`check_lang.py` lists what is
+  missing) and the guide (its words in `web/shared/js/guide.js`, its board in `tools/guide/positions.json`). Tested on a copy (27 Nov.): splitting the hidden pair into its own unit after the pairs
   needed no code change; JS and Java gave the same grades on all 249 test puzzles, one 4×4 puzzle got another grade,
   and the generator made puzzles for the new unit.
 - **One solver in JS:** the tutor finds the steps for the hints, the route and the grade, and its ladder (`rate`)

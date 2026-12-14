@@ -67,6 +67,14 @@ const TT = (() => {
     order: (a, b) => rank(a) - rank(b),
     first: (family) => TECHS.units.find((u) => u.family === family).code,
     last: () => TECHS.units[TECHS.units.length - 1].code,
+    // ---- training (train.js, traingen.js): what has training of its own, in order: a unit (its code), or one method of a
+    // unit (its id, "nook")
+    targets: () =>
+      T.list().flatMap((c) => byCode[c].methods.filter((m) => TECHS.methods[m].train && TECHS.methods[m].label).map((m) => TECHS.methods[m].id).concat(byCode[c].train ? [c] : [])),
+    // the ways there are to try (1 a what-if, 2 a chain or both ways); 0: not something to try
+    tries: (c) => (byCode[c] && byCode[c].tries) || 0,
+    targetMethod: (t) => (typeof t === "string" ? TECHS.methods.findIndex((m) => m.id === t) : -1), // -1: a whole unit
+    targetUnit: (t) => (typeof t === "string" ? unitOf[T.targetMethod(t)] : t),
     // ---- the table's facts and this game's texts (28 Nov. 2026): no list elsewhere is kept by code
     // a unit's name ("Pairs"; GUESS: "Guessing"), and the same inside a sentence ("pairs")
     name: (c) => (byCode[c] ? tr(byCode[c].name) : c === TECHS.guess ? tr(TECHS.guessText.name) : ""),
@@ -74,6 +82,9 @@ const TT = (() => {
       const n = T.name(c);
       return n ? inText(n) : "";
     },
+    // a training target's name, and the same inside a sentence ("Nook", "the nook")
+    targetName: (t) => (typeof t === "string" ? T.label(T.targetMethod(t)) : T.name(t)),
+    targetLower: (t) => (typeof t === "string" ? tr(TECHS.methods[T.targetMethod(t)].said) : T.lower(t)),
     info: (c) => (byCode[c] && byCode[c].info ? tr(byCode[c].info) : ""), // one line on what it is
     tip: (c) => (byCode[c] && byCode[c].tip ? tr(byCode[c].tip) : ""), // what to look for when you overlooked it
     // the grade band where puzzles that need it are typical (boards for it are made there); GUESS and the rest: 9
@@ -84,11 +95,9 @@ const TT = (() => {
       const l = T.list().filter((c) => !byCode[c].variant);
       return l.find((c) => byCode[c].band >= k) || l[l.length - 1];
     },
-    par: (c) => (byCode[c] ? byCode[c].par : null), // a drill board's par, { look, per } in seconds on 6×6
-    // a method's texts: its label ("Naked pair"), description and guide page
+    // a method's texts: its label ("Naked pair") and description
     label: (m) => (TECHS.methods[m] && TECHS.methods[m].label ? tr(TECHS.methods[m].label) : ""),
     desc: (m) => (TECHS.methods[m] && TECHS.methods[m].desc ? tr(TECHS.methods[m].desc) : ""),
-    guide: (m) => (TECHS.methods[m] && TECHS.methods[m].guide) || null,
   };
   return T;
 })();

@@ -164,7 +164,7 @@
   {
    "name": "pat",
    "layer": "hint",
-   "means": "the pattern (\"the blue cells\")",
+   "means": "the reason in a hint (\"the blue cells\"): the pattern, and the numbers that do the work",
    "light": "#dde4f7",
    "dark": "#26304f",
    "tint": "you"
@@ -188,15 +188,15 @@
   {
    "name": "outline",
    "layer": "hint",
-   "means": "the region or house it is about (an outline)",
-   "light": "#7a4fc9",
-   "dark": "#e08ee0",
+   "means": "the reason in a hint, as a line: the region or house it is about (an outline), the nook's arrow",
+   "light": "#3d5afe",
+   "dark": "#8fe3ff",
    "mark": true
   },
   {
    "name": "why",
    "layer": "hint",
-   "means": "the reasoning: the numbers that do the work (a ring), what is assumed, what follows (arrows)",
+   "means": "numbers placed in your head (after the game), and a move worth a look for its technique",
    "light": "#0e7c93",
    "dark": "#2fc4a0",
    "mark": true
@@ -244,7 +244,7 @@
    "name": "supA",
    "layer": "suppose",
    "mark": true,
-   "means": "Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose (a brown, apart from the orange of needs attention)",
+   "means": "one way it could be: Suppose's first way, what a what-if tries, the one colour of a chain; in charts and strips, a Suppose (a brown, apart from the orange of needs attention)",
    "light": "#573d0f",
    "dark": "#ae8c59"
   },
@@ -252,7 +252,7 @@
    "name": "supB",
    "layer": "suppose",
    "mark": true,
-   "means": "Suppose: the other way (both ways)",
+   "means": "the other way it could be: Suppose's other way, the second of both ways, the other colour of a chain",
    "light": "#5f7a00",
    "dark": "#b9d45c"
   },
@@ -476,7 +476,7 @@
   },
   {
    "name": "practice",
-   "means": "practice (drills and practice games)",
+   "means": "practice (training: sets of boards of one technique)",
    "svg": "<path d=\"M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11\"/>"
   },
   {
@@ -565,6 +565,11 @@
    "svg": "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14a6.5 6.5 0 0 1 3 6\"/>"
   },
   {
+   "name": "test",
+   "means": "test mode",
+   "svg": "<path d=\"M9 3h6M10 3v6L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9V3\"/><path d=\"M7.5 15h9\"/>"
+  },
+  {
    "name": "link",
    "means": "a link to copy",
    "svg": "<path d=\"M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1\"/><path d=\"M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1\"/>"
@@ -612,13 +617,6 @@
     "skridt"
    ],
    "means": "one move along a path: a step of the solution, or a step of the campaign (one technique)"
-  },
-  {
-   "en": "rung",
-   "da": [
-    "trin"
-   ],
-   "means": "your place on a practice board ladder (1 to 6)"
   },
   {
    "en": "practise",

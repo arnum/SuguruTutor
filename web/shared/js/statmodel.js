@@ -7,7 +7,7 @@
 // screens round them (grades to one decimal, Focus to a whole %).
 
 const SM = {
-  V: "2026-12-09a", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
+  V: "2026-12-14a", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
   N_NORMAL: 15, // your normal: the median of your last N readings on a board size
   FOCUS_MIN: 3, // Focus waits for this many readings of your own: before that there is no usual to compare with
   SESSION_GAP: 1800, // seconds without play that end a session; the normal is held still during a session
@@ -26,7 +26,7 @@ const SM = {
   K_DONE: 3,
   K_OWN: 10, // your speed on all hard techniques together weighs against the typical player's as if it were 10 finds
   K_TECH: 5, // a technique's own speed weighs against your speed on all of them as if that were 5 finds
-  CUE: { drill: 1.6, camp: 1.3, train: 1.3 }, // a cued find's time × this = the same find in a game
+  CUE: { camp: 1.3, train: 1.3 }, // a cued find's time × this = the same find in a game
   MISS_STRUGGLE: 2, // a miss drawn without records of its own: the time before the hint ÷ the typical find, until you
   // have 5 misses of your own (then your own median ratio)
   MIN_CELLS: 25, // Skill and Performance need at least a 5×5 board (a 4×4 has too few moves); Focus shows on any
@@ -38,12 +38,10 @@ const SM = {
   Z90: 1.645,
   DRAWS: 301, // draws for the expected time (its median)
   SAMPLES: 200, // draws for Skill's band
-  // Skill's band per game (6 Dec. 2026): worked out for each new game, and in a rebuild for every BAND_EVERY-th of the
-  // last BAND_LAST games (what the Skill chart shows) and the newest; the chart joins them into a ribbon. A band for
-  // every game was 95 % of a rebuild (2.7 s of 2.8 s for 243 games), so on 2 Dec. only the current Skill had one; now a
-  // rebuild of 337 games takes about 0.25 s instead of 0.1 s, and each new game 11 ms more.
-  BAND_LAST: 80, // a little more than the chart's 60, as games without a Performance (4×4, unsolved) count too
-  BAND_EVERY: 5,
+  // Skill's band (14 Dec. 2026: by date, as the Skill chart): worked out for each new game, and in a rebuild for the last
+  // game of each day in the latest BAND_DAYS days and of each week before that; the chart joins them into a ribbon. About
+  // 10 ms each: a band for every game was 95 % of a rebuild
+  BAND_DAYS: 60,
   PER_GRADE: (typeof STAT_REF !== "undefined" && STAT_REF.perGrade) || 1.7, // one grade of speed: how much longer the
   // hard steps take per grade, measured on exports at the profile's size (tools/stats/fit_reference.py)
 };
@@ -306,7 +304,9 @@ function smFluent(R) {
   const pace = smMedian(R.basic) ?? smAnchor();
   return pace <= SM.FLUENT ? 1 : Math.max(0, 1 - (pace - SM.FLUENT) / ((SM.K - 1) * SM.FLUENT));
 }
-// 1 + the area under the clean-solve curve of the profile (STAT_PROFILE), for mastery m[code] (0..1)
+// 1 + the area under the clean-solve curve of the profile (STAT_PROFILE), for mastery m[code] (0..1), up to the profile's
+// top: the highest grade the techniques alone give. Above it only the length of the what-ifs differs, and the curve
+// knows nothing of length: it would lie flat and pay for every grade the scale is stretched by (14 Dec. 2026).
 function smRepertoire(m) {
   const P = STAT_PROFILE,
     bin = 0.25,
@@ -607,7 +607,8 @@ function statAddGame(R, g, band = false) {
       // Skill (decided 9 Dec. 2026; before, a hard step cut by a stop still counted)
       if (s.i === 0 || !f.full || s.away) continue;
       if (smHard(s.N) && !skip.has(s.N)) smPush(smTech(R, s.N).need, [s.miss ? 0 : 1, s.t / s.refN], SM.WIN);
-      if (!s.miss && smHard(s.N) && smHard(s.U) && s.refU && !skip.has(s.U)) smPush(smTech(R, s.U).att, s.own / s.refU, SM.WIN_FIND);
+      // (a find in no time at all has no speed: its logarithm would spoil Skill)
+      if (!s.miss && s.own > 0 && smHard(s.N) && smHard(s.U) && s.refU && !skip.has(s.U)) smPush(smTech(R, s.U).att, s.own / s.refU, SM.WIN_FIND);
     }
     for (const c of f.oldHints) smPush(smTech(R, c).need, [0, null], SM.WIN);
   }
@@ -616,7 +617,7 @@ function statAddGame(R, g, band = false) {
   return seal;
 }
 
-// A cued attempt (drill, campaign step, training board) at a hard technique: time in seconds, or -1 for a give-up
+// A cued attempt (campaign step, training board) at a hard technique: time in seconds, or -1 for a give-up
 function statAddCued(R, L, sec, ref, source) {
   if (!smHard(L)) return;
   const T = smTech(R, L);
@@ -624,8 +625,20 @@ function statAddCued(R, L, sec, ref, source) {
   if (sec >= 0) smPush(T.att, (sec / ref) * (SM.CUE[source] || 1), SM.WIN_FIND);
 }
 
-// Which games of a rebuild get a band: every BAND_EVERY-th of the last BAND_LAST, counted from the newest
-const smBandAt = (i, n) => i >= n - SM.BAND_LAST && (n - 1 - i) % SM.BAND_EVERY === 0;
+// A date as a whole number of days (local time), and its week (from Monday)
+const smDay = (t) => {
+  const d = new Date(t);
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+};
+const smWeek = (t) => Math.floor((smDay(t) + 3) / 7);
+// Which games of a rebuild get a band (list: oldest first): the last of each day, and of each week before BAND_DAYS ago
+function smBandAt(list, i) {
+  if (i === list.length - 1) return true;
+  const t = Date.parse(list[i].end),
+    next = Date.parse(list[i + 1].end),
+    per = Date.parse(list[list.length - 1].end) - t > SM.BAND_DAYS * 864e5 ? smWeek : smDay;
+  return per(t) !== per(next);
+}
 // Rebuild the record from the games (oldest first); returns the record and each game's seal by id
 function statRebuild(list) {
   const R = statRecNew(),
@@ -633,7 +646,7 @@ function statRebuild(list) {
     all = list.slice().sort((a, b) => Date.parse(a.end) - Date.parse(b.end));
   for (let i = 0; i < all.length; i++) {
     const g = all[i],
-      s = statAddGame(R, g, smBandAt(i, all.length));
+      s = statAddGame(R, g, smBandAt(all, i));
     if (s) seals[g.id] = s;
   }
   return { R, seals };

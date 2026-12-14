@@ -47,9 +47,12 @@ They decide every change and every new feature.
 - **The user's email address is private:** never put it in files, commits, artifacts or anything sent to a service.
 
 ## Conventions
-- **Git:** commit only when the user asks; a push to `main` publishes (see Releasing). The folder is a Windows folder
-  that Claude Code's Linux side sees as root's, so git there needs `-c safe.directory=*` (the user's own git on
-  Windows does not).
+- **Git:** the user commits and pushes, from a Windows cmd prompt; Claude makes no commits and gives the commands
+  instead, each in its own block, starting with `cd /d C:\Projects\codebase.ai\claude-context\Projects\SuguruTutor`:
+  at the end of a build (see Releasing), and whenever the user asks for a commit. Changes between builds go under
+  `## Next build`, with no new version. There may be several commits between builds, but no push: a push to `main`
+  publishes. Claude Code's Linux side sees the folder as root's, so git there (status, diffs) needs
+  `-c safe.directory=*`; the user's own git on Windows does not.
 - **Languages:** English in the code, the changelog, the TODO and the READMEs; `README.da.md` and
   `tools/grade/README.da.md` are Danish versions to keep in step. The apps' texts are English in `tr("…")`, with the
   Danish in `web/shared/js/lang/da.js` (the technique table's texts too). `python3 tools/lang_sync.py NEW.json` adds
@@ -60,8 +63,9 @@ They decide every change and every new feature.
   what it should become; how to build it is left open unless that matters. Numbers that still need setting from data
   go under Tuning.
 - **Generated files:** the weights and the technique table (`python3 tools/grade/gen.py`), the apps' script lists
-  (`python3 tools/files.py`, from `web/files.json`), the guides (`tools/guide/`), the statistics reference and profiles
-  (`tools/stats/fit_reference.py`, `tools/grade/profiles.js`), the colours and icons (`python3 tools/look/gen.py`, from
+  (`python3 tools/files.py`, from `web/files.json`), the guide's boards (`node tools/guide/build.js`, from
+  `tools/guide/positions.json`; its words are written by hand in `web/shared/js/guide.js`), the statistics reference
+  and profiles (`tools/stats/fit_reference.py`, `tools/grade/profiles.js`), the colours and icons (`python3 tools/look/gen.py`, from
   `tools/look/look.json`, where each colour, icon and key word has one meaning). Change the source, then regenerate.
   A word goes in the words table only when its Danish words would differ in meaning (two Danish words for the same
   meaning are fine; one Danish word for two things is not). Mark it "only" when its Danish word must not be used for
@@ -72,14 +76,8 @@ Building is on hold until the user asks for a build; collect changes under `## N
 1. Set `APP_BUILD` in `web/shared/js/build.js` (the date and a letter per release that day: `2026-11-28a`), and rename
    `## Next build` to it.
 2. Run `python3 tools/check.py`.
-3. Zip the repository (without `__pycache__` and `java/out/*`) as `suguru-repo.zip` for the user.
-4. Publish both apps as artifacts (the user's: Suguru `d6aa0525-b9ee-4c98-99ee-a66792a53c49`, Sudoku
-   `f5ae61d0-9e3c-45db-9945-cd8a6ba08248`): `web/shared/**` and `web/<game>/**` without `sw.js`, as a patch, removing
-   files that were deleted. The artifact's root `index.html` is a small page of its own that opens the game; it does
-   not change. This needs the claude.ai artifact tools (get_artifact, list_files, publish_files); a session without
-   them stops after step 3 and says so; the user can then upload `suguru-repo.zip` to a claude.ai chat that has them
-   and publish from there. A push to `main` on GitHub also publishes `web/` as GitHub Pages
-   (`.github/workflows/pages.yml`), once the checks pass.
+3. Give the user the git commands (see Conventions): the commit (`git commit -m "Build 2026-11-28a: …"`) and the
+   push. The push publishes `web/` as GitHub Pages (`.github/workflows/pages.yml`), once the checks pass.
 
 ## Words used
 - **Grade:** a puzzle's difficulty as effort (1 to 9 and up; `5.1`). **Band:** its whole part, with a band word
@@ -87,8 +85,12 @@ Building is on hold until the user asks for a build; collect changes under `## N
 - **The aids,** from least to most: no aid, **colours** (two highlighters, no logic), **pencil**, **Suppose** (try a
   number in a layer you end yourself), **hint**. A game is marked by the most it used and counts by that aid's grade;
   only a hint makes it "with help" (a hint gives away a number, the others are your own tools on the board).
+- **One colour, one way it could be:** Suppose's two colours, wherever something might be so. A what-if is one way that
+  fails, a chain and both ways are two, of which at least one is right. Filled is what counts; pale or hollow only
+  follows. A chain is told from its middle: what ties it (blue) leaves two possibilities, and each leads to one end.
 - **Technique (unit)** and **method:** a unit is what a player learns and what a level means (pairs, chains); a method
-  is one way of doing it (a naked or a hidden pair). Both live in the technique table.
+  is one way of doing it (a naked or a hidden pair). Both live in the technique table. Inside a what-if, singles and
+  neighbour elimination are simple moves, not techniques: "with techniques" means a pair, a triple or a chain on the way.
 - **The tutor:** the one solver; its hints, its ladder (`rate`, which the generator uses) and the cheapest route
   (`solveProfile`), on which the grade is priced. A puzzle's technique is the hardest on that route.
 - **Skill, Performance, Focus:** the statistics model. Skill is what you can do (on the grade scale), Performance how
@@ -98,10 +100,19 @@ Building is on hold until the user asks for a build; collect changes under `## N
 - **The modes:** Manual, Relax, Challenge, Learn, each a distance from your Skill with its own aim (flow, a stretch, a
   technique), and the timed trial (Trial; its own record, a level on the grade scale); also the daily puzzle and the
   campaign (one step per technique). Only grades have levels and difficulty words; techniques are named, not numbered.
-- **Practice** (Danish "Træning"): the drills (short rounds where one technique is next) and the practice games
-  (Cascade, What changed?, Sweep, Count them, Quick call), each rated as a **rung** on its board ladder (1 to 6, a
-  rating with an uncertainty, like a chess puzzle rating). Help is **Hint** and **Give up**, in games and practice. **Training boards** (Danish "Øvelse"): a whole board that
-  starts where a chosen technique is the next step.
+- **Practice** (Danish "Træning"): training sets, five **training boards** (Danish "Øvelse") of one technique, one
+  after another, each starting where the technique is the next step, on the ordinary game screen. A board is **found**
+  (on your own), **with help** (a hint or the solution) or **lost** (a wrong number, or the step passed another way);
+  never judged by time. The what-ifs, the chains and both ways are trained in three **parts**, as tries in Suppose: follow a given
+  start, choose a part of the start yourself, then the boards where you find it all; a try is judged by what is on the
+  board when you end it, and only short ones (at most six numbers) come up. **Consistency:** found on your own in k of
+  your last five. The boards grow by **step** (the haystack: `GAME.trainSteps`, then positions from your own games).
+  From pairs up, and Suguru's nook (a method of neighbour elimination that has to be spotted like a pair); the easy
+  numbers and the rest of neighbour elimination are practised by playing (Relax). Help is **Hint**, in games and
+  training.
+- **Test mode** (Danish "Testtilstand"): the whole app on a copy of your data, settings included, deleted when it ends;
+  for live testing without a mark on the statistics. **Guest mode** is someone else playing, from nothing. A new stored
+  key needs nothing for either, as long as it is in the data registry and reached through `store`.
 - **The route analysis:** your moves replayed against the tutor after the game; **moments** are the boards it shows,
   the **seal** the game's summary mark. Each move is judged once there (route.js `judgeMoves`: away, stuck, quick).
   It is **the map**: your route against **the plan** (the puzzle's easiest route from the start). **Go through your

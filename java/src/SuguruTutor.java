@@ -633,7 +633,8 @@ public final class SuguruTutor {
         Deque<Integer> stack = new ArrayDeque<>(root);
         while (!stack.isEmpty()) { int x = stack.pop(); if (!rel.add(x)) continue; for (int y : R.nodes.get(x)) stack.push(y); }
         TrialResult res = new TrialResult(rel.size() - 1, peakLive(R.nodes, rel, root));
-        for (int x : rel) { int tq = R.nodeTech.get(x); if (tq >= 0) res.innerMask |= 1 << tq; }
+        // the simple moves (singles and neighbour elimination) are not techniques inside a what-if (as innerTechs in tutor.js)
+        for (int x : rel) { int tq = R.nodeTech.get(x); if (tq >= 0 && SuguruGrade.harder(TECH_LEVEL[tq], SuguruGrade.METHOD_WITHIN[11])) res.innerMask |= 1 << tq; }
         return res;
     }
     List<App> trialApps(St s, int inner, boolean first) { return trialApps(s, inner, first, 400); }
@@ -644,7 +645,7 @@ public final class SuguruTutor {
             for (int v : bitsOf(s.cand[c])) {
                 TrialResult rc = runTrial(s, c, v, inner, maxSteps);
                 if (rc != null) {
-                    App a = new App(); a.tech = inner == SuguruGrade.SINGLES ? 11 : 13; a.cell = c; a.v = v; a.cells = new int[]{c}; a.relCount = rc.relCount; a.memPeak = rc.memPeak; a.innerMask = rc.innerMask;
+                    App a = new App(); a.tech = rc.innerMask != 0 ? 13 : 11; a.cell = c; a.v = v; a.cells = new int[]{c}; a.relCount = rc.relCount; a.memPeak = rc.memPeak; a.innerMask = rc.innerMask;
                     a.targets.add(new Target(c, 1 << v));
                     out.add(a); if (first) return out;
                 }
@@ -756,7 +757,7 @@ public final class SuguruTutor {
         WhatIf(App a, Single x, boolean fromS0, int len, double key) { this.a = a; this.x = x; this.fromS0 = fromS0; this.len = len; this.key = key; } }
     List<App> whatIfBase(St s, double cap) {
         List<App> l = nishioApps(s, false);
-        if (relMax(11, cap) >= 0) l.addAll(trialApps(s, SuguruGrade.SINGLES, false, relMax(11, cap) == Integer.MAX_VALUE ? 400 : 2 * relMax(11, cap) + 2));
+        if (relMax(11, cap) >= 0) l.addAll(trialApps(s, SuguruGrade.METHOD_WITHIN[11], false, relMax(11, cap) == Integer.MAX_VALUE ? 400 : 2 * relMax(11, cap) + 2));
         if (relMax(12, cap) >= 0) l.addAll(bothWaysApps(s, false, relMax(12, cap) == Integer.MAX_VALUE ? 400 : 2 * relMax(12, cap) + 2));
         return l;
     }
@@ -780,6 +781,10 @@ public final class SuguruTutor {
         if (lb >= cap) return;
         raw.add(new Raw(a, x, fromS0, rel, lb, fromS0 ? 1 + rel : steps.size() + 1 + rel));
     }
+    /** The same what-if on a replay (as sameTry in tutor.js). */
+    static boolean sameTry(App a, App b) {
+        return a.cell == b.cell && a.v == b.v && (a.tech == b.tech || (SuguruGrade.METHOD_WITHIN[a.tech] != 0 && SuguruGrade.METHOD_WITHIN[b.tech] != 0));
+    }
     int whatIfSupport(St S0, List<App> steps, Raw r) {
         if (r.fromS0 || steps.isEmpty()) return 0;
         List<App> kept = new ArrayList<>(steps); kept.add(r.a);
@@ -788,7 +793,7 @@ public final class SuguruTutor {
             for (int i = steps.size() - 1; i >= 0; i--) {
                 List<App> t = new ArrayList<>(kept.subList(0, i)); t.addAll(kept.subList(i + 1, kept.size()));
                 Replay r2 = replay(S0, t, r.x.cell, r.x.v);
-                if (r2 != null && !r2.steps.isEmpty() && r2.steps.get(r2.steps.size() - 1).tech == r.a.tech) { kept = t; res = r2; }
+                if (r2 != null && !r2.steps.isEmpty() && sameTry(r2.steps.get(r2.steps.size() - 1), r.a)) { kept = t; res = r2; }
             }
         return res != null ? res.steps.size() - 1 : steps.size();
     }
@@ -923,6 +928,7 @@ public final class SuguruTutor {
         TrialResult rc = a.tech == 10 ? nishioRun(T, a.cell, a.v) : runTrial(T, a.cell, a.v, SuguruGrade.METHOD_WITHIN[a.tech]);
         if (rc == null) return null;
         App b = a.copy(); b.relCount = rc.relCount; b.memPeak = rc.memPeak; b.innerMask = rc.innerMask;
+        if (a.tech != 10) b.tech = rc.innerMask != 0 ? 13 : 11; // on a replay it may do without its technique
         return b;
     }
     static final class Replay { final List<App> steps; final int kind; Replay(List<App> steps, int kind) { this.steps = steps; this.kind = kind; } }

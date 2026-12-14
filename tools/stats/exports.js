@@ -64,6 +64,7 @@ function loadExports(paths) {
   const docs = paths
     .filter((p) => p.endsWith(".json"))
     .map((p) => JSON.parse(fs.readFileSync(p, "utf8")))
+    .filter((d) => !d.test) // made in test mode: not real play
     .sort((a, b) => ((a.exported || "") < (b.exported || "") ? -1 : 1));
   const best = {};
   for (const d of docs.map(upgrade)) {

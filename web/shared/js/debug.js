@@ -171,7 +171,7 @@ function deleteSentNotes() {
 }
 function notesSheet() {
   const c = noteCount();
-  const packet = (fresh) => JSON.stringify({ app: APP.id, kind: "debug-notes", build: APP_BUILD, exported: new Date().toISOString(), games: allNotes(fresh) });
+  const packet = (fresh) => JSON.stringify({ app: APP.id, kind: "debug-notes", test: !!TEST || undefined, build: APP_BUILD, exported: new Date().toISOString(), games: allNotes(fresh) });
   const copy = async (fresh) => {
     const text = packet(fresh);
     try {

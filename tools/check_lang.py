@@ -60,7 +60,7 @@ def used_keys():
     t = json.load(open(TECHS, encoding="utf-8"))
     for game in t["texts"].values():
         for e in list(game["units"].values()) + list(game["methods"].values()) + [game["guess"]]:
-            keys |= {v for k, v in e.items() if k in ("name", "info", "tip", "label", "desc") and v}
+            keys |= {v for k, v in e.items() if k in ("name", "info", "tip", "label", "said", "desc") and v}
     return keys | p.out
 
 

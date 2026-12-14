@@ -106,8 +106,8 @@ const PEN_TERMS = ["memT", "nopenT", "multiT", "trialT", "builtT", "repeatT", "p
 // The grade with Suppose (7 Dec. 2026): Suppose keeps the bookkeeping on the board, as the pencil makes eliminations
 // cheaper, so the steps it helps with (the what-ifs, and the chains an assumption can stand in for) move SUP_SHARE of the
 // way from their own effort towards the same step's effort priced as the technique a rung lower (its last method, with
-// the step's own features). Never up. The share is a guess until there are games played with Suppose to set it from
-// (TUNING.md).
+// the step's own features), and without the price per step of a long what-if (GW.link): the numbers that follow stand on
+// the board. Never up. The share is a guess until there are games played with Suppose to set it from (TUNING.md).
 const SUP_SHARE = 0.5;
 function supCut(s, e) {
   const u = TT.unitOf(s.T),
@@ -117,7 +117,9 @@ function supCut(s, e) {
   if (lower === u) return 0;
   const lm = TT.methods(lower)[TT.methods(lower).length - 1],
     own = e != null ? e : stepEffort(s, true).e;
-  return SUP_SHARE * Math.max(0, own - stepEffort(Object.assign({}, s, { T: lm }), true).e);
+  const links = Math.max(0, (s.len || 1) - 1),
+    low = stepEffort(Object.assign({}, s, { T: lm }), true).e - (GW.link ? GW.link[lm] * links : 0);
+  return SUP_SHARE * Math.max(0, own - low);
 }
 // pen: true with pencil, false without, null as you used to play; sup: the grade with Suppose (with pencil)
 function gradeFromSteps(steps, pen = true, sup = false) {

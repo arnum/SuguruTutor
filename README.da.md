@@ -22,12 +22,13 @@ opgave på 81 tegn (tal og `.` eller `0` for tomme felter).
 web/
   index.html, sw.js   forsiden med de to spil, og den lille service worker, der rydder op efter flytningen (se nedenfor)
   suguru/
-    index.html, sw.js, manifest.webmanifest, icons/, guide.html, guide-da.html
+    index.html, sw.js, manifest.webmanifest, icons/
     js/app.js        appens navn, version og hvor den fælles kode ligger
     js/game.js       spillets regler for den fælles kode: huse, naboer, tekster (GAME, boardModel)
     js/engine.js     regioner, løser og generator (den vurderer med tutorens stige)
     js/code.js       opgavekoder
     js/gradew.js     vægtene til sværhedsgraden (genereret, se nedenfor)
+    js/guidedata.js  teknikguidens plader (genereret, se nedenfor)
     js/worker.js     baggrundsarbejde: generering og analyse
   sudoku/            samme filer for Sudoku
   files.json         appenes scripts i lag, og hvad workeren og offline-kopien skal bruge (se nedenfor)
@@ -42,8 +43,9 @@ web/
     js/replay.js   gennemgang af et færdigt spil træk for træk, med det hint spillet ville have givet ved hvert
     js/chains.js   farverne: to overstregningstuscher til blyantsmærker og felter
     js/suppose.js  Antag: prøv et tal i et lag, du selv afslutter (holder ikke, behold, begge veje, forkast)
-    js/drillgen.js finder træningspositioner (kører i workeren); js/drill.js træningsskærmene;
-                   js/games.js træningsspillene (Kaskade, Hvad ændrede sig?, Ryd op, Tæl dem, Lynsvar)
+    js/trytask.js  hvis-så, kæder og begge veje som forsøg at øve på: hvad der følger, hvad der strider, hvad begge tager
+    js/traingen.js finder øvelsespositioner (kører i workeren); js/train.js træningen: sættene, trinene,
+                   opgaverne, træningsskærmen
     js/campaign.js kampagnen: ét trin per teknik, plader uden hints, holdt uden for statistikken
     js/…           sprog, lagring, skærme, statistik, indstillinger, opstart
 ```
@@ -117,20 +119,22 @@ ved opstart. Skal samme engelske tekst have forskellig dansk, får nøglen en ko
 
 **Engelsk som grundsprog (november 2026).** Indtil da stod teksterne på dansk i koden, og `lang/en.js` oversatte dem til
 engelsk. De danske tekster er uændrede i `da.js`. Nogle interne værdier er stadig danske ord: gemte indstillinger (fx
-`pencil: "med"`), id'er for faner og bånd, og guidernes ankre (`#eneste-kandidat`). De indgår i gemte data og links og er
-derfor ladt, som de er.
+`pencil: "med"`), og id'er for faner og bånd. De indgår i gemte data og er derfor ladt, som de er.
 
-## Guiderne
+## Guiden
 
-- **Suguru:** `python3 tools/guide/build.py` (skabelon, håndlavede eksempler og `da.json` med de danske tekster).
-- **Sudoku:** `node tools/guide/build_sudoku.js`. Eksemplerne findes ved at løse rigtige opgaver med appens egen tutor,
-  så teksterne er de samme, som spillets hints viser. Det tager omkring ti minutter (`GUIDE_SECONDS`, standard 600).
-  Den kendte opgave AI Escargot (Arto Inkala, 2006) bruges til den dybeste teknik. Alle 14 teknikker har et eksempel;
-  "begge veje" blev fundet første gang i november 2026. Findes en teknik ikke inden for tiden, udelades den, og hints om
-  den skal så ikke linke dertil (dens `guide` i teknik-tabellens tekster).
-- Begge guider navngiver teknikkerne som appen, fra teknik-tabellen.
+Én side inde i appen, på appens sprog og tegnet som alle andre plader. Hver teknik har de samme dele i samme rækkefølge: én
+linje om, hvad den giver dig, billederne (først svaret, så hvorfor, så hvad der er tilbage), hvad du skal kigge efter, og
+dens træning.
 
-`guide.html` er den engelske guide og `guide-da.html` den danske.
+- **Ordene** står i `web/shared/js/guide.js` (og det danske i `da.js`). De nævner ingen felter ved navn; de peger på det,
+  der er markeret. `web/shared/js/toolguide.js` er det samme for blyanten, farverne og Antag.
+- **Pladerne** står i `tools/guide/positions.json`: én stilling fra en rigtig opgave per teknik, hvor den er det eneste
+  svære skridt før næste tal. `node tools/guide/build.js` løser hver med appens tutor, tjekker den og skriver billederne til
+  `web/<spil>/js/guidedata.js`. Den dybeste teknik i Sudoku bruger den kendte opgave AI Escargot (Arto Inkala, 2006).
+- **En ny teknik eller en bedre plade:** `node tools/guide/find.js suguru 120 nakedPair` leder efter stillinger. En teknik
+  uden en har ingen side, og intet linker til den. Suguru har ingen skjult trippel: i en region på højst seks felter er
+  de andre tomme felter så et enkelt felt, et par eller en trippel, der fjerner det samme og er lettere.
 
 ## Java
 
@@ -170,7 +174,7 @@ Vægtene står i `tools/grade/weights.json` (Suguru) og `tools/grade/sudoku.json
 `python3 tools/grade/gen.py` skriver dem ind i `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` og
 `java/src/SuguruGrade.java`, så JavaScript og Java altid er ens. Se `tools/grade/README.da.md`.
 Alt om teknikkerne står i én tabel, `tools/grade/techniques.json`: deres rækkefølge, familier, flag, det gradbånd hvor
-hver er typisk, træningens par og deres navne og tekster i begge spil. `gen.py` skriver den ind i de samme filer. Koden
+hver er typisk, hvilke der trænes, og deres navne og tekster i begge spil. `gen.py` skriver den ind i de samme filer. Koden
 spørger tabellen (`TT` i JavaScript) i stedet for at sammenligne niveaunumre; en opgaves teknik er den sværeste på dens
 billigste vej.
 
@@ -183,4 +187,5 @@ Spil og statistik gemmes kun i browseren på den enhed, hvor der spilles. *Indst
 (det hele: spil, træning, kampagne, tidsprøver, øvelser, tilstandenes indstillinger), og en eksport fra en ældre udgave
 opgraderes ved import. De to apps har hver sine data. Hver gemt nøgle står i dataregistret (`web/shared/js/data.js`):
 om den er din eller enhedens (en gæsts holdes adskilt), hvordan den eksporteres og flettes, og om en nulstilling
-rydder den.
+rydder den. *Indstillinger → Testtilstand* kører hele appen på en kopi af dine data, så du kan prøve ting af som i
+normalt spil; når du afslutter den, slettes kopien, og dine egne data er, som de var.

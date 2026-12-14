@@ -17,7 +17,7 @@ Graden er bygget i tre lag, så tallene kan kalibreres uden at røre koden.
 
 ## Skalaen
 
-Graden går fra 1 og op til `cap` (14,9, et sikkerhedsloft). Indtil 20. nov. 2026 stoppede den ved 9,9, men så klumpede
+Graden går fra 1 og op til `cap` (19,9, et sikkerhedsloft; 14,9 indtil 14. dec. 2026). Indtil 20. nov. 2026 stoppede den ved 9,9, men så klumpede
 de sværeste opgaver uden blyant sig ved loftet. Ufjernet går de 142 testopgaver højst til 10,1 med blyant og 12,6 uden.
 Der er stadig 9 navngivne niveauer: niveau 9 (Djævelsk) dækker alt fra 9 og op, og en opgave over 10 tæller som øverst i
 niveau 9, når nye opgaver vælges.
@@ -71,7 +71,20 @@ med enkle tal. Hvis-så med teknikker, der konkurrerer, søges kun med teknikker
 at de kan blive kortere end det bedste andet. Et skridt i et hvis-så med teknikker, der giver en modstrid med det
 samme, tages først i de første tre skridt, så det korte ræsonnement findes.
 
-`inner` blev samtidig sænket fra 0,6 til 0,25: et par inde i et kort hvis-så må ikke koste mere end mange skridt.
+**En pris pr. skridt (14. dec. 2026):** `link` er 0,1 for de fire slags, oven i længdens `log2`. Logaritmen alene flader
+ud: et hvis-så på 30 skridt kostede næsten ikke mere end et på 10, så opgaver med de længste fik omtrent samme grad som
+kæder (medianer med blyant på 90 svære Suguru-opgaver: højst kæder 6,7, en tiendedel af dem over 7,8; 11 til 16 skridt
+7,7). Med den, og de enkle træk nedenfor, ligger de samme opgaver på 6,8 (2 til 5 skridt), 7,8 (6 til 10),
+8,6 (11 til 16) og 10,0 (17 og flere). Det er et skøn, ikke et fit: kun seks
+spillede spil havde et hvis-så på seks skridt eller mere, to af dem med hints og ingen med deres træk gemt. Graden med
+Antag trækker halvdelen fra (`supCut` i grade.js).
+
+**De enkle træk (14. dec. 2026):** inde i et hvis-så er nabo-eliminering (Sudoku: låste kandidater) et enkelt træk ligesom
+de enkle tal, ikke en teknik. Hvis-så med enkle tal bruger den (`within` 2 i teknik-tabellen), den giver intet `inner`,
+og et hvis-så er kun "med teknikker", når et par, en tripel eller en kæde bærer det, uanset hvilken søgning der fandt det
+(`tryTech` i `tutor.js`). Begge veje følger kun enkle tal.
+
+`inner` blev i nov. 2026 sænket fra 0,6 til 0,25: et par inde i et kort hvis-så må ikke koste mere end mange skridt.
 I ruteanalysen er de fire slags ét trin, når et træk sammenlignes med det letteste lige da.
 
 ## Det næste tal efter pris (25. nov. 2026)
@@ -81,8 +94,8 @@ Den simulerede løser tager ikke længere den letteste teknik først. Den tager 
 hukommelse). Den prøver stadig teknikkerne fra den letteste, men når en vej er fundet, søges der i sværere teknikker, så
 længe deres bund (metoden ved sin korteste) er under vejens pris. Trin, der kun fjerner muligheder, bruges helt og søges
 videre derfra (som før), og hvor de fører hen, sammenlignes med sværere teknikker, der giver et tal direkte. En vejs pris
-er dens dyreste trin. `link` (per teknik) lægger en pris per led ud over det første; den er 0, indtil tiderne støtter
-den. Hvis-så-søgningerne får den fundne pris som loft, så slags, der ikke kan komme under den, springes over, og
+er dens dyreste trin. `link` (per teknik) lægger en pris per led ud over det første: 0,1 for hvis-så, 0 for kæderne,
+indtil tiderne støtter den. Hvis-så-søgningerne får den fundne pris som loft, så slags, der ikke kan komme under den, springes over, og
 kørslerne stoppes ved cirka det dobbelte af de led, de har råd til. JS og Java gør det samme, og paritetstesten dækker det.
 
 **Regionsformer:** et felt, der rører alle felter i en region én mindre end dets egen, er en single af sin egen slags
@@ -120,8 +133,8 @@ ved 286 af 930 grundlæggende trin i én spillers 243 opgaver, og den gjorde en 
 af 226 svære trin i testopgaverne (9 af 113 i spillerens). Dens genkendelse er nabo-eliminationens (0,6): fittet på de
 128 spil uden blyant var 0,469 ved 0,6 og 0,475 ved 2,2, så tiderne kan ikke skelne, og den er lige så hurtig at få øje
 på. Grader: 86 af 252 testopgaver ændrede sig, 71 ned (35 med en hel grad eller mere), 15 op med højst 0,4; middel faldt
-fra 5,83 til 5,46. `fit` gik til 14. Den er udeladt af nabo-eliminationens træning (metodeflaget `noDrill`), som spørger
-efter ét tals pladser. Javas sværhedsgrad tager nu mønsterflaget fra tabellen (`METHOD_PATTERN`) i stedet for en liste
+fra 5,83 til 5,46. `fit` gik til 14. Den har sin egen træning (14. dec. 2026, metodeflaget `train`):
+plader, hvor nabo-elimination ikke giver noget tal uden den. Javas sværhedsgrad tager nu mønsterflaget fra tabellen (`METHOD_PATTERN`) i stedet for en liste
 af teknik-numre.
 
 **XY-Wing og W-Wing (28. nov. 2026):** navngivet som den korte kæde, som metoder i deres kæders enheder (kun Suguru;
@@ -140,26 +153,28 @@ kædernes (20, 22, 24); genkendelse som deres kæder. I 253 testopgaver bruger l
 Den har tre dele:
 
 - **Enheder**, det en spiller lærer, og det appen viser som et niveau: en `code`, der aldrig ændres (niveaunumrene fra
-  26. nov. 2026, frosset), et `id`, en `family` (basic, chain, whatif), et `rung` på tidskurven, flagene `drill`,
-  `learn` og `rare`, `games` hvis kun nogle spil har den, og dens `methods`. Rækkefølgen i listen er rækkefølgen fra let
+  26. nov. 2026, frosset), et `id`, en `family` (basic, chain, whatif), et `rung` på tidskurven, flagene `train`
+  (trænes på plader, der starter, hvor den er næste skridt: par og op), `learn` og `rare`, `tries` (noget at prøve i
+  Antag, så træningen begynder med selve forsøget: 1 et hvis-så, 2 en kæde eller begge veje), `games` hvis kun nogle spil har den, og dens `methods`. Rækkefølgen i listen er rækkefølgen fra let
   til svær. Kode 13 (`guess`) betyder "kan ikke lade sig gøre uden at gætte" og kommer efter alle enheder. Per spil
   `band`: det gradbånd, hvor enheden er typisk (generatoren starter et bånds søgning fra den første enhed, der når det,
   `TT.start`; kampagnen og øvelserne leder efter dens plader dér, `TT.band`). `variant`: en form af enheden før den
-  (det blandede par og den blandede triple), som et bånds søgning ikke starter fra. `par`: en træningsplades par, `look`
-  + `per` fund, i sekunder på en 6×6-plade (`TT.par`; træningsspillenes par står stadig i drill.js).
+  (det blandede par og den blandede triple), som et bånds søgning ikke starter fra. (Indtil 11. dec. 2026 også
+  `drill` og en træningsplades `par`.)
 - **Metoder**, det løseren finder (teknik-numrene, der kun bliver tilføjet til): motorens `weight` og flagene `pattern`
   (et mønster på brættet: synligheden tæller), `inner` (må bruges inde i et hvis-så med teknikker), `chain`, `byLength`
-  (prissat efter længde), `within` (for et hvis-så: den enhed, det må bruge indeni) og `noDrill` (udeladt af enhedens
-  træning).
+  (prissat efter længde), `within` (for et hvis-så: den enhed, det må bruge indeni) og `train` (sin egen træning, selv om
+  enheden ingen har: krogen; `TT.targets` giver alt, der trænes). En metodes tekst `said` er dens navn inde i en sætning
+  ("krogen").
 - **Tekster** per spil (`texts.suguru`, `texts.sudoku`): hver enheds `name`, `info` (én linje) og `tip`, hver metodes
-  `label`, `desc` og `guide` (ankeret i guiden), og navnet på at gætte. På engelsk; det danske står i
+  `label` og `desc`, og navnet på at gætte. På engelsk; det danske står i
   `web/shared/js/lang/da.js` med alle andre tekster, og `tools/check_lang.py` læser tabellens tekster som brugte. Appen
-  spørger `TT.name`, `TT.lower` (navnet inde i en sætning), `TT.info`, `TT.tip`, `TT.label`, `TT.desc` og `TT.guide`.
+  spørger `TT.name`, `TT.lower` (navnet inde i en sætning), `TT.info`, `TT.tip`, `TT.label` og `TT.desc`.
 
 `gen.py` skriver tabellen og `techs.js` (spørgsmålene, `TT`) ind i begge `gradew.js`, og de samme data som konstanter
 ind i `SuguruGrade.java` (med `rank`, `harder`, `max` og resten skrevet i hånden ved siden af). Reglen: **en kode er et
 navn, ikke en plads.** Ingen kode sammenligner koder som tal; den spørger tabellen: `TT.rank`, `TT.harder`, `TT.beyond`
-(sværere end de enkle tal), `TT.max`, `TT.list("drill")`, `TT.family`, `TT.rung`, og `TT.num` for det tal, spilleren
+(sværere end de enkle tal), `TT.max`, `TT.list("train")`, `TT.family`, `TT.rung`, og `TT.num` for det tal, spilleren
 ser (enhedens plads i spillets rækkefølge). Gemte data (spil, øvelser, kampagne, træning) beholder koderne, så en ny
 enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan.
 
@@ -168,8 +183,8 @@ enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan
   tekster, en finder i tutoren (`FIND` i tutor.js; i Java `find` i tutoren og bedømmeren) og dens række i
   `weights.json`.
 - *En ny enhed:* den næste ledige kode (15 og op), sat ind i listen, hvor den hører til, med sit bånd og sine tekster
-  per spil (og et par, hvis den har træning); `gen.py` afviser en enhed uden dem. Derefter det danske
-  (`check_lang.py` viser, hvad der mangler) og guiden.
+  per spil (og `train`, hvis den trænes); `gen.py` afviser en enhed uden dem. Derefter det danske
+  (`check_lang.py` viser, hvad der mangler) og guiden (ordene i `web/shared/js/guide.js`, pladen i `tools/guide/positions.json`).
 - **Én løser i JS:** tutoren finder skridtene til hints, ruten og graden, og dens stige (`rate`) fortæller generatoren,
   om en plade kan løses op til et mål. En opgaves teknik er den sværeste på dens billigste vej (`grade.tech`, `techOf`
   i grade.js), så navnet, det gemte spil og "kræv en teknik" er enige med hints. Sugurus egen bedømmer (omkring 500

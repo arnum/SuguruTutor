@@ -77,6 +77,7 @@ function startRoute(rec) {
         // the solved page, drawn again in one go now that the report is complete
         const sh = document.querySelector(`#sheet:not([hidden]) .solved[data-id="${g.id}"]`);
         if (sh && view === "game") showSolved(g);
+        else if (view === "home") renderHome(); // back home before the analysis was done: the daily card gets its seal
       });
       // Keep the details for the latest games (default 200); older ones keep only the summary. Saved once, after the
       // solved page is drawn (core.js saveGamesSoon)
@@ -598,7 +599,7 @@ function lessonHtml(g, L, nm, tipShown) {
     tipShown.add(lvl);
     tip = `<p class="lstip"><b>${tr("Next time")}</b> ${TT.tip(lvl)}</p>`;
   }
-  const guide = L.e && GAME.guide && TT.guide(L.e.tech) ? `<button class="link" type="button" data-guide="${L.e.tech}">${tr("Read about {tech} in the guide", { tech: inText(TT.label(L.e.tech)) })}</button>` : "";
+  const guide = L.e && guideHas(L.e.tech) ? `<button class="link" type="button" data-guide="${L.e.tech}">${tr("Read about {tech} in the guide", { tech: inText(TT.label(L.e.tech)) })}</button>` : "";
   return (
     `<div class="lshead"><b class="k">${head}</b><span class="lstime">${fmt((L.spent + L.selfDt) * 1000)}</span></div>` +
     `<p class="lsfacts">${facts.join(" · ")}</p>` +
@@ -756,14 +757,16 @@ function showRoute(g, back) {
       ) +
       `</div>` +
       (books.length ? `<p class="caveat">${books.join(" ")}</p>` : "") +
-      (back
-        ? `<div class="actions"><button class="primary big" type="button" id="rtNew">${tr("New puzzle")} · ${esc(BAND[ui.level])}</button>` +
-          `<div class="actions row2" style="margin:0"><button class="secondary" type="button" id="rtAgain">${tr("Play again")}</button><button class="secondary" type="button" id="rtClose">${tr("Back")}</button></div></div>`
-        : `<div class="actions row2"><button class="secondary" type="button" id="rtAgain">${tr("Play again")}</button><button class="primary" type="button" id="rtClose">${tr("Close")}</button></div>`) +
+      // the next puzzle: the same button as on the solved page (same mode, same words). The campaign and the trial have
+      // their own next board on their result page, one step back
+      (back && !g.camp && !g.trial
+        ? `<div class="actions sbtns"><button class="primary big" type="button" id="rtNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button></div>` +
+          `<div class="actions row2"><button class="secondary" type="button" id="rtAgain">${tr("Play again")}</button><button class="secondary" type="button" id="rtClose">${tr("Back")}</button></div>`
+        : `<div class="actions row2"><button class="secondary" type="button" id="rtAgain">${tr("Play again")}</button><button class="primary" type="button" id="rtClose">${back ? tr("Back") : tr("Close")}</button></div>`) +
       noteLink("route"),
     (b2) => {
       bindMboards(b2, g);
-      b2.querySelectorAll("[data-guide]").forEach((b) => (b.onclick = () => openGuide(+b.dataset.guide)));
+      b2.querySelectorAll("[data-guide]").forEach((b) => (b.onclick = () => openGuide(+b.dataset.guide, () => showRoute(g, back))));
       bindNoteLinks(b2, g, () => showRoute(g, back));
       b2.querySelector("#rtClose").onclick = closeSheet;
       const leave = (f) => {
@@ -788,7 +791,8 @@ function showRoute(g, back) {
           hideTip();
           replay(+t.dataset.mi);
         });
-      if (back) b2.querySelector("#rtNew").onclick = () => leave(generateFromUi);
+      const nw = b2.querySelector("#rtNew");
+      if (nw) nw.onclick = () => leave(newSame);
     },
     back ? () => setTimeout(back, 280) : null,
   );
@@ -844,42 +848,33 @@ function boardBefore(P2, list, i) {
 function keyView(h) {
   const steps = h.views.filter((v) => !v.nudge && !v.final);
   if (!steps.length) return h.views[h.views.length - 1];
-  const hard = steps.filter((v) => v.tech === h.hardest);
-  const kv = (hard.length ? hard[hard.length - 1] : steps[steps.length - 1]) || steps[0];
-  // For a what-if, the assumption (with the assumed numbers on the board) says more than the conclusion alone. Its text
-  // already ends with the contradiction, so the conclusion is not repeated.
-  const prev = h.views[h.views.indexOf(kv) - 1];
-  if (prev && prev.hypo && prev.tech === kv.tech && !kv.hypo) return prev;
-  return kv;
+  const hard = steps.filter((v) => v.tech === h.hardest),
+    v = hard.length ? hard[hard.length - 1] : steps[steps.length - 1];
+  return v.why ? Object.assign({}, v, { text: v.why.text + " " + v.text, say: v.why.say + " " + v.say }) : v; // the picture before it, in words
 }
-// All the steps of an explanation, for stepping through them on a board: without the opening nudge, and without the
-// conclusion after a what-if (the what-if's own text ends with it)
-function stepViews(h, nudge) {
-  const out = [];
-  h.views.forEach((v, i) => {
-    const prev = h.views[i - 1];
-    if ((v.nudge && !nudge) || (prev && prev.hypo && !v.hypo && !v.final && v.tech === prev.tech)) return;
-    out.push(v);
-  });
+// All the steps of an explanation, for stepping through them on a board: without the opening nudge (the number is known)
+function stepViews(h) {
+  const out = h.views.filter((v) => !v.nudge);
   return out.length ? out : [h.views[h.views.length - 1]];
 }
-// An explanation on the board, one step at a time (‹ 1 / 3 ›) when it has more than one. The number it ends in (mark) is
-// circled on the last step only, so an assumption in the same cell can be seen on the steps before. The arrows are
-// handled for the whole page (below), so the boards work wherever they are drawn.
-// opts.nudge: start with the hint's nudge, as in the game (the replay after the game)
-function stepsHtml(P2, known, h, mark, head = {}, opts = {}) {
+// An explanation on the board, one step at a time (‹ 1 / 3 ›) when it has more than one. After the game the number
+// comes first (11 Dec. 2026): it is circled from the first step, and the steps say why; only a hint in the game leads
+// up to it. A step with a tried number or a chain's end in the same cell shows that instead. The ‹ › are handled for the
+// whole page (below), so the boards work wherever they are drawn.
+function stepsHtml(P2, known, h, mark, head = {}) {
   if (!h) return miniBoard(P2, known, null, mark, head);
-  const vs = stepViews(h, opts.nudge),
-    n = vs.length;
-  const text = (v) => (viewText(v) ? viewLegend(v) + `<p class="mbtext">${v.title && n > 1 ? `<b>${esc(v.title)}</b> ` : ""}${esc(viewText(v))}</p>` : "");
-  if (n === 1) return miniBoard(P2, known, vs[0], mark, head) + text(vs[0]);
+  const vs = stepViews(h),
+    n = vs.length,
+    markOn = (v) => (mark && !(v.hypo && v.hypo[mark.c] !== undefined) && !(v.ways || []).flat().some((k) => k >> 4 === mark.c) ? mark : null);
+  const text = (v) => (viewText(v) ? `<p class="mbtext">${v.title && n > 1 ? `<b>${esc(v.title)}</b> ` : ""}${esc(viewText(v))}</p>` : "");
+  if (n === 1) return miniBoard(P2, known, vs[0], markOn(vs[0]), head) + text(vs[0]);
   const nav = (k) =>
     `<div class="mbstepnav"><button type="button" data-mbstep="-1" aria-label="${esc(tr("Previous step"))}"${k ? "" : " disabled"}>‹</button>` +
     `<span>${tr("Step {k} of {n}", { k: k + 1, n })}</span>` +
     `<button type="button" data-mbstep="1" aria-label="${esc(tr("Next step"))}"${k === n - 1 ? " disabled" : ""}>›</button></div>`;
   return (
     `<div class="mbsteps" data-k="0">` +
-    vs.map((v, k) => `<div class="mbstep"${k ? " hidden" : ""}>${miniBoard(P2, known, v, k === n - 1 ? mark : null, head)}${nav(k)}${text(v)}</div>`).join("") +
+    vs.map((v, k) => `<div class="mbstep"${k ? " hidden" : ""}>${miniBoard(P2, known, v, markOn(v), head)}${nav(k)}${text(v)}</div>`).join("") +
     `</div>`
   );
 }
@@ -1249,11 +1244,8 @@ function bindFocus(root) {
   root.querySelectorAll("[data-train]").forEach(
     (b) =>
       (b.onclick = () => {
-        const L = +b.dataset.train;
-        // singles to triples have drills; the chains and what-ifs are practised on training boards that start where the
-        // technique is next (train.js, 26 Nov. 2026; before: New game with the technique chosen)
-        if (DRILL_TECHS.includes(L)) return startDrill(L);
-        trainStart(L, "practice");
+        // training (train.js) for the techniques from pairs up; the others by playing (also the Training panel's rows)
+        practise(trainTarget(b.dataset.train));
       }),
   );
   root.querySelectorAll("[data-guide]").forEach((b) => (b.onclick = () => openGuide(+b.dataset.guide)));

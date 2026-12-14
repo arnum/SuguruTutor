@@ -89,7 +89,6 @@ function renderStats() {
       }
     };
   bindFocus(body);
-  bindDrillPanel(body);
   bindGameRows(body);
   // Tap a day in the activity map: show the day's games
   body.querySelectorAll(".heat rect[data-day]").forEach((r) => (r.onclick = () => daySheet(r.dataset.day)));
@@ -119,7 +118,7 @@ function statOverview() {
 }
 // Skill: the level, the techniques, practice, the hints and the time
 function statSkillTab() {
-  let html = skillPanel() + drillPanel();
+  let html = skillPanel() + trainPanel();
   const tc = new Array(TECHS.methods.length).fill(0);
   games.forEach((g) => (g.hintTechs || []).forEach((t) => tc[t]++));
   const totalHints = tc.reduce((a, b) => a + b, 0);

@@ -6,11 +6,12 @@
 //   merge: how an import joins it with what is here: games (by id), list (every entry once, by time), fill (what is
 //          missing here), newer (the side used last, by the key's stamp), or the key's own (DATA_HOOKS).
 //   reset: deleted by "Reset statistics": your games and what is computed from them.
-// Modules with their own merge or upgrade for a key register it in DATA_HOOKS (drill.js, campaign.js, trial.js).
+// Modules with their own merge or upgrade for a key register it in DATA_HOOKS (campaign.js, trial.js).
 const DATA_KEYS = {
   settings: { about: "the settings on this device" },
   ui: { about: "the choices on screen: size, mode, level" },
   guest: { about: "guest mode on, and when the app was last used in it" },
+  test: { about: "test mode on (its own data is a copy of every other key, <game>.test.<key>)" },
   daily: { about: "today's puzzle, made once (a cache)" },
   campex: { about: "the campaign's example boards (a cache)" },
   dataV: { mine: true, about: "the version of the stored data (DATA_V)" },
@@ -21,20 +22,22 @@ const DATA_KEYS = {
   current: { mine: true, about: "the game in progress" },
   statrec: { mine: true, reset: true, about: "the statistics' record, read from the games (a cache)" },
   play: { mine: true, exp: "play", merge: "fill", reset: true, about: "before 3 Dec. 2026: the modes' distances from your Skill (now fixed; emptied by step 6)" },
-  drills: { mine: true, exp: "drills", merge: "drills", about: "practice ratings, rounds and logs, per drill" },
-  drillstash: { mine: true, about: "practice boards made ahead (a cache)" },
-  practicelog: { mine: true, exp: "practiceLog", merge: "list", about: "every practice board (for tuning par)" },
+  drills: { mine: true, about: "before 11 Dec. 2026: the drills' ratings (training replaced the drills; removed at start)" },
+  drillstash: { mine: true, about: "before 11 Dec. 2026: drill boards made ahead (removed at start)" },
+  practicelog: { mine: true, about: "before 11 Dec. 2026: every drill board (removed at start)" },
   campaign: { mine: true, exp: "campaign", merge: "newer", about: "the campaign's steps, ratings and boards" },
   trials: { mine: true, exp: "trials", merge: "newer", about: "the timed trials' ratings and boards" },
-  training: { mine: true, exp: "training", merge: "list", about: "the training boards" },
+  training: { mine: true, exp: "training", merge: "list", about: "the training boards and their results (train.js)" },
 };
 const DATA_HOOKS = {}; // key → { merge(here, there), stamp(value), upgrade(value) }, registered by the key's module
 
 let DATA_NS = "";
+// whose: "guest." has keys of its own for what is yours; "test." for everything, the settings too
+const DATA_MODE = ["guest", "test"]; // which of them is on: the device's own, always
 const keyOf = (k) => {
   const def = DATA_KEYS[k];
   if (!def) console.warn("not in DATA_KEYS:", k);
-  return APP.id + "." + (def && def.mine ? DATA_NS : "") + k;
+  return APP.id + "." + ((def && def.mine) || (DATA_NS === "test." && !DATA_MODE.includes(k)) ? DATA_NS : "") + k;
 };
 // Everything is wrapped in try/catch: in some views storage is turned off, and then the app only remembers in memory.
 // Frozen: a wipe is done and the page reloads; until then nothing more is written (leaving the page saves the game in
@@ -90,10 +93,10 @@ function dataSizes() {
   } catch (e) {}
   return out;
 }
-// A guest's keys, all of them, whatever their names (so a new key needs nothing here)
-function wipeGuest() {
+// A guest's ("guest.") or test mode's ("test.") keys, all of them, whatever their names (so a new key needs nothing here)
+function wipeKeys(ns) {
   try {
-    const pre = APP.id + ".guest.",
+    const pre = APP.id + "." + ns,
       ks = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
@@ -102,11 +105,37 @@ function wipeGuest() {
     ks.forEach((k) => localStorage.removeItem(k));
   } catch (e) {}
 }
+// Test mode's data: a copy of every key. If there is no room for all of it, the copy does without the caches and without
+// the moves of all but the newest TEST_MOVES games (their statistics are in it all the same). false: no room for that either.
+const TEST_MOVES = 20;
+function copyForTest() {
+  const copy = (slim) => {
+    wipeKeys("test.");
+    try {
+      for (const k of Object.keys(DATA_KEYS)) {
+        if (DATA_MODE.includes(k) || (slim && (k === "daily" || k === "campex"))) continue;
+        let v = localStorage.getItem(APP.id + "." + k);
+        if (v == null) continue;
+        if (slim && k === "history") {
+          const l = JSON.parse(v);
+          l.slice(0, -TEST_MOVES).forEach((g) => delete g.moves);
+          v = JSON.stringify(l);
+        }
+        localStorage.setItem(APP.id + ".test." + k, v);
+      }
+      return true;
+    } catch (e) {
+      wipeKeys("test.");
+      return false;
+    }
+  };
+  return copy(false) || copy(true);
+}
 
 // ---------- The data's version, and the steps from older versions (used at start, and on an import's data)
-// d has the export's shape: { history, drills, practiceLog, campaign, trials, training }; at start also { current, ui,
-// settings } (start: true), for the steps that touch this device's own keys. Each step moves d from v - 1 to v.
-const DATA_V = 6;
+// d has the export's shape: { history, campaign, trials, training } (an export from before 11 Dec. 2026 also has drills and
+// practiceLog, which nothing reads); at start also { current, ui, settings } (start: true), for the steps that touch this device's own keys. Each step moves d from v - 1 to v.
+const DATA_V = 7;
 const upL = (L) => (typeof L === "number" && L >= 4 ? L + 1 : L); // numeric: the codes before 26 Nov. 2026, renumbered
 const upLv = (x) => (typeof x === "number" && Math.floor(x / 100) >= 4 ? x + 100 : x);
 const upKeys = (o) => {
@@ -135,8 +164,6 @@ const DATA_STEPS = {
   // grades and step codes are recomputed anyway by the regrade (fit 12).
   2: (d) => {
     (d.history || []).forEach(levelsGame);
-    if (d.drills) d.drills = upKeys(d.drills);
-    if (d.practiceLog) d.practiceLog = d.practiceLog.map((e) => (typeof e.k === "number" ? Object.assign({}, e, { k: upL(e.k) }) : e));
     const c = d.campaign;
     if (c)
       d.campaign = Object.assign({}, c, {
@@ -156,7 +183,7 @@ const DATA_STEPS = {
       if (cur.meta) levelsGame(cur.meta);
     }
     if (typeof d.ui.must === "number" && d.ui.must) d.ui.must = upL(d.ui.must);
-    d.caches = true; // the daily puzzle and the practice boards made ahead are made again
+    d.caches = true; // the daily puzzle is made again
   },
   // 27 Nov. 2026: the route analysis is kept for 200 games instead of 40; a setting of 40 (the old default and maximum)
   // is raised once, a smaller choice is kept
@@ -174,7 +201,7 @@ const DATA_STEPS = {
   },
   // 2 Dec. 2026: the feel question, the old concentration and the stored estimate are gone (each game's expected time
   // is in its seal); the modes keep a distance from your Skill instead of a grade per board size, so the old grades
-  // go and each mode starts again from its default; the practice levels become ratings (drill.js)
+  // go and each mode starts again from its default
   5: (d) => {
     const strip = (g) => {
       if (g && typeof g === "object") for (const f of ["felt", "feltOld", "conc", "est"]) delete g[f];
@@ -183,12 +210,17 @@ const DATA_STEPS = {
     if (d.campaign) (d.campaign.boards || []).forEach(strip);
     if (d.trials) (d.trials.boards || []).forEach(strip);
     if (d.play) d.play = {};
-    if (d.drills && DATA_HOOKS.drills) d.drills = DATA_HOOKS.drills.upgrade(d.drills);
     if (d.start && d.current && d.current.meta) strip(d.current.meta);
   },
   // 3 Dec. 2026: the modes are fixed distances from your Skill (newgame.js MODE), so the stored distances go
   6: (d) => {
     if (d.play) d.play = {};
+  },
+  // 11 Dec. 2026: training replaced the drills and the practice games (train.js). A training board's result is judged
+  // once (r: found, help, lost, left); the boards from before get theirs from what was logged then.
+  7: (d) => {
+    if (d.training)
+      d.training = d.training.map((e) => (e.r ? e : Object.assign({}, e, { r: e.used != null ? (e.uh ? "help" : "found") : e.solved ? "lost" : "left" })));
   },
 };
 function dataUpgrade(d, from) {
@@ -217,16 +249,15 @@ function dataStart() {
     if (d.current) store.set("current", d.current);
     saveUi();
     saveSettings();
-    if (d.caches) {
-      store.del("daily");
-      store.del("drillstash");
-    }
+    if (d.caches) store.del("daily");
   }
   store.set("dataV", DATA_V);
+  if (DATA_NS === "test.") return; // your own keys are not touched in test mode
   try {
-    localStorage.removeItem(APP.id + ".levelsV");
-    localStorage.removeItem(APP.id + ".guest.levelsV");
-    localStorage.removeItem(APP.id + ".keepV");
+    for (const k of ["levelsV", "keepV", "drills", "drillstash", "practicelog"]) {
+      localStorage.removeItem(APP.id + "." + k);
+      localStorage.removeItem(APP.id + ".guest." + k);
+    }
   } catch (e) {}
 }
 
@@ -234,6 +265,7 @@ function dataStart() {
 function dataExport() {
   const d = { app: APP.id, dataV: DATA_V, build: APP_BUILD, exported: new Date().toISOString(), history: games };
   for (const [k, def] of Object.entries(DATA_KEYS)) if (def.exp && k !== "history") d[def.exp] = store.get(k, null);
+  if (DATA_NS === "test.") d.test = true; // only test mode takes it back (settings.js), and the tools leave it out
   return d;
 }
 // The time a list entry or a board happened, for the order of a joined list

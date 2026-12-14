@@ -34,7 +34,8 @@
         "{game}/js/code.js",
         "shared/js/route.js",
         "shared/js/statmodel.js",
-        "shared/js/drillgen.js"
+        "shared/js/trytask.js",
+        "shared/js/traingen.js"
       ]
     },
     {
@@ -61,13 +62,13 @@
         "shared/js/statui.js",
         "shared/js/takeaway.js",
         "shared/js/replay.js",
-        "shared/js/games.js",
-        "shared/js/drill.js",
         "shared/js/campaign.js",
         "shared/js/trial.js",
         "shared/js/train.js",
         "shared/js/chains.js",
         "shared/js/suppose.js",
+        "{game}/js/guidedata.js",
+        "shared/js/guide.js",
         "shared/js/toolguide.js",
         "shared/js/debug.js",
         "shared/js/settings.js"
@@ -94,15 +95,11 @@
     "_about": "Everything else a service worker stores for offline use, besides the scripts and the workers",
     "suguru": [
       "suguru/index.html",
-      "suguru/guide.html",
-      "suguru/guide-da.html",
       "suguru/manifest.webmanifest",
       "shared/css/app.css"
     ],
     "sudoku": [
       "sudoku/index.html",
-      "sudoku/guide.html",
-      "sudoku/guide-da.html",
       "sudoku/manifest.webmanifest",
       "shared/css/app.css"
     ],

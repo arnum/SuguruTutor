@@ -1,8 +1,11 @@
 // The colours (7 Dec. 2026; before, "Chains" with four tools: colour A, colour B, strong and weak links): two
 // highlighters, nothing more. A colour means what you say it means, so the app adds no logic to it.
-//   One gesture: with Colours on, tap a pencil mark to cycle it no colour → A → B → no colour; tap a cell away from its
-//   marks (or a cell without marks) to cycle the cell itself. A on a mark is a disc, B a square; on a cell, a frame.
-//   Choosing a number on the pad is optional: its marks stand out, and a tap anywhere in a cell cycles that number there.
+//   With Colours on, choose a number on the pad: its marks stand out, and a tap anywhere in a cell cycles that number
+//   there: no colour → A → B → no colour. With no number chosen the tap is for the cell itself. A on a mark is a disc, B a
+//   square; on a cell, a frame.
+//   Where the marks are far enough apart for a finger (small boards, large screens) or with a mouse, a mark can be tapped
+//   directly too, with no number chosen. On the larger boards they are not (12 px apart on an 8×10 board on a phone), so
+//   there the number always comes from the pad (14 Dec. 2026; before, the nearest mark was taken, or the cell).
 //   The links went (decided 3 Dec. 2026): they made the tool hard to use. Saved games with links drop them.
 // Colours are not pencil (they do no work, so the game keeps the grade without pencil): they are counted on their own
 // (meta.col, the aid "colours", core.js aidOf). A timed trial has none. Hidden while a hint is shown, saved with the
@@ -58,9 +61,17 @@ function chainPad(d) {
   renderPad();
   renderGrid();
 }
+// Can the marks be tapped one by one? Their smallest distance on the screen against what a finger can tell apart
+const CHAIN_FINGER = 20; // px
+function chainMarksFit(e) {
+  if (e && e.pointerType ? e.pointerType === "mouse" : !(window.matchMedia && matchMedia("(pointer: coarse)").matches)) return true;
+  const pos = Object.values(notePos(P.maxRegion || 5)).filter(Boolean),
+    gap = Math.min(...pos.flatMap((p, i) => pos.slice(0, i).map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))));
+  return (gap * svg.getBoundingClientRect().width) / svg.viewBox.baseVal.width >= CHAIN_FINGER;
+}
 // Which pencil mark a tap hit: the nearest mark drawn in the cell (or coloured) within reach, else 0 (the cell itself)
 function chainMarkAt(cell, e) {
-  if (!e || e.clientX == null) return 0;
+  if (!e || e.clientX == null || !chainMarksFit(e)) return 0;
   const r = svg.getBoundingClientRect(),
     vb = svg.viewBox.baseVal,
     x = ((e.clientX - r.left) / r.width) * vb.width + vb.x - (cell % G.cols) * 100,
@@ -87,7 +98,7 @@ function chainTap(cell, e) {
     chainState.col[k] = next;
     meta.col = (meta.col || 0) + 1;
   } else delete chainState.col[k];
-  setMsg("", "");
+  setMsg(d || !notes[cell] || chainMarksFit(e) ? "" : tr("The cell itself got the colour. To colour a number in it, choose the number first."), "");
   chainChanged();
 }
 function chainChanged() {
@@ -118,14 +129,16 @@ function renderChain() {
   $("chainBtn").setAttribute("aria-pressed", on);
   bar.hidden = !on;
   if (on)
-    $("chainHint").innerHTML = `<i class="cmark a" aria-hidden="true"></i>A <i class="cmark b" aria-hidden="true"></i>B <span>${esc(tr("tap a mark or a cell"))}</span>`;
+    $("chainHint").innerHTML = `<i class="cmark a" aria-hidden="true"></i>A <i class="cmark b" aria-hidden="true"></i>B <span>${esc(chainMarksFit() ? tr("tap a mark or a cell") : tr("choose a number, then tap cells"))}</span>`;
   $("chainClear").disabled = chainEmpty();
 }
 // the line under the numbers while Colours is on (board.js)
 function chainPadHint() {
   return chainD
     ? tr("Tap a cell to colour its {v}: once for A, twice for B, a third time to clear it.", { v: chainD })
-    : tr("Tap a pencil mark: once for A, twice for B, a third time to clear it. Away from the marks, the cell itself gets the colour.");
+    : chainMarksFit()
+      ? tr("Tap a pencil mark: once for A, twice for B, a third time to clear it. Away from the marks, the cell itself gets the colour.")
+      : tr("Choose a number, then tap the cells to colour it there. With no number chosen, the cell itself gets the colour.");
 }
 
 $("chainBtn").onclick = chainToggle;

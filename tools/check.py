@@ -9,15 +9,16 @@ Static:
     lists (tools/files.py --check)
   - the look: the colours, icons and key words are the ones in tools/look/look.json, each with one meaning
     (tools/look/gen.py --check)
+  - the technique guide's boards: every position right, the pictures up to date (tools/guide/build.js --check; needs Node)
   - no technique code is put in order as a number (a code is a name; the order is the table's: TT.harder, TT.rank, ...)
   - every stored key is in the data registry (DATA_KEYS in web/shared/js/data.js), and storage is only reached through it
   - the pure core (the layers the worker loads: web/files.json) does not touch the page, the storage or the app's state
 Headless (Playwright for Python and Chrome): in both apps, a board per mode is made and played to the end, every
-statistics tab opens, a guest's game leaves your record unchanged, and export → import → export gives the same data. The
+statistics tab opens, a guest's game and one in test mode leave your record unchanged, and export → import → export gives the same data. The
 history is made in the run itself, so no one's own data is needed.
 Exit code 1 if anything fails.
 """
-import json, os, re, socket, subprocess, sys, time
+import json, os, re, shutil, socket, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
@@ -67,6 +68,11 @@ def check_generated():
     report(code == 0, "file lists generated from web/files.json", out[-400:])
     code, out = run(sys.executable, "tools/look/gen.py", "--check")
     report(code == 0, "colours, icons and words as in tools/look/look.json", out[-1500:])
+    if shutil.which("node"):
+        code, out = run("node", "tools/guide/build.js", "--check")
+        report(code == 0, "the guide's boards right and up to date", out[-800:])
+    else:
+        print("skip  the guide's boards (no Node here)")
 
 
 # Expressions that hold a technique code. Their order is the table's, so they are compared with TT (harder, max, rank, ...),
@@ -226,8 +232,11 @@ def one_app(b, url, game):
     board("training", "() => trainStart(TT.code('pairs'))")
     board("campaign", "() => { go('camp'); campStart(); }")
     A.evaluate("() => go('practice')")
-    report(wait(A, "view === 'practice' && document.querySelectorAll('#practiceBody [data-drill]').length > 0", 10), f"{game}: the practice screen opens")
-    board("drill", "() => startDrill(TT.code('singles'))", "view === 'drill' && !!D && !!D.cur && !D.cur.failed && !!(D.cur.b || D.cur.board)", play=False)
+    report(wait(A, "view === 'practice' && document.querySelectorAll('#practiceBody [data-train]').length > 0", 10), f"{game}: the practice screen opens")
+
+    # the guide: every technique opens with its pictures
+    A.evaluate("() => { openGuide(3); document.querySelectorAll('.gd').forEach((d) => (d.open = true)); }")
+    report(wait(A, "view === 'guide' && document.querySelectorAll('.gd').length > 10 && [...document.querySelectorAll('.gd')].every((d) => d.querySelectorAll('svg').length > 1)", 10), f"{game}: every technique in the guide opens")
 
     # the statistics: every tab opens
     A.evaluate("() => { go('stats'); }")
@@ -254,6 +263,21 @@ def one_app(b, url, game):
     back = A.evaluate("JSON.stringify([games.map((g) => g.id), store.get('statrec', null)])")
     report(ok and back == mine, f"{game}: a guest's game leaves your games and record unchanged")
     report(A.evaluate("Object.keys(localStorage).filter((k) => k.includes('.guest.')).length") == 0, f"{game}: no guest data left")
+
+    # test mode: everything on a copy, and your own keys are untouched to the letter
+    own = f"JSON.stringify(Object.keys(localStorage).filter((k) => !/\\.test(\\.|$)/.test(k)).sort().map((k) => [k, localStorage.getItem(k)]))"
+    n = A.evaluate("games.length")
+    A.evaluate("() => { window.oldPage = true; startTest(); setTimeout(() => document.getElementById('cOk').click(), 0); }")
+    wait(A, "!window.oldPage && typeof TEST !== 'undefined' && !!TEST && typeof go === 'function' && !!document.getElementById('modeBand')", 30)
+    ok = A.evaluate("!!TEST && games.length") == n
+    before = A.evaluate(own)
+    board("test mode game", "() => { P = null; go('new'); ui.mode = 'manual'; renderNew(); document.getElementById('startBtn').click(); }")
+    ok = ok and A.evaluate(own) == before and A.evaluate("games.length") == n + 1
+    A.evaluate("() => { window.oldPage = true; endTest(); setTimeout(() => document.getElementById('cOk').click(), 0); }")
+    wait(A, "!window.oldPage && typeof TEST !== 'undefined' && !TEST && typeof statRec === 'function' && !!statRec()", 30)
+    back = A.evaluate("JSON.stringify([games.map((g) => g.id), store.get('statrec', null)])")
+    report(ok and back == mine, f"{game}: a game in test mode leaves your own data unchanged")
+    report(A.evaluate("Object.keys(localStorage).filter((k) => k.includes('.test')).length") == 0, f"{game}: no test data left")
 
     # export → import on a new device → export
     e1 = A.evaluate("JSON.stringify(dataExport())")

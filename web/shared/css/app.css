@@ -23,18 +23,18 @@
   --good: #2e7d4f; /* better than your normal: faster, in the zone, passed */
   --warn: #c17924; /* needs attention: slower than your normal, below the band, a warning (an orange, apart from the stamp's red-orange and the errors' red) */
   --warnText: #8d5d2b; /* the warning colour as small text: the orange darkened until it reads (light theme) */
-  --pat: #dde4f7; /* the pattern ("the blue cells") */
+  --pat: #dde4f7; /* the reason in a hint ("the blue cells"): the pattern, and the numbers that do the work */
   --optbg: rgba(44, 71, 160, 0.16); /* an option that belongs to the pattern */
   --tgt: #f5e9bd; /* the cells the step takes options from ("the yellow cells") */
-  --outline: #7a4fc9; /* the region or house it is about (an outline) */
-  --why: #0e7c93; /* the reasoning: the numbers that do the work (a ring), what is assumed, what follows (arrows) */
+  --outline: #3d5afe; /* the reason in a hint, as a line: the region or house it is about (an outline), the nook's arrow */
+  --why: #0e7c93; /* numbers placed in your head (after the game), and a move worth a look for its technique */
   --cellA: #2c8fd0; /* colour A of the colours (the highlighters), on a cell (a frame) */
   --cellB: #b8338f; /* colour B of the colours (the highlighters), on a cell (a frame) */
   --colA: rgba(44, 143, 208, 0.3); /* colour A on a pencil mark (a disc) */
   --colB: rgba(184, 51, 143, 0.28); /* colour B on a pencil mark (a square) */
   --colInk: #17191e; /* a coloured option's number */
-  --supA: #573d0f; /* Suppose: the assumption and what you play inside it (the first way); in charts and strips, a Suppose (a brown, apart from the orange of needs attention) */
-  --supB: #5f7a00; /* Suppose: the other way (both ways) */
+  --supA: #573d0f; /* one way it could be: Suppose's first way, what a what-if tries, the one colour of a chain; in charts and strips, a Suppose (a brown, apart from the orange of needs attention) */
+  --supB: #5f7a00; /* the other way it could be: Suppose's other way, the second of both ways, the other colour of a chain */
   --fam1: #dfe3e8; /* technique family on a strip, the lightest: the singles */
   --fam2: #b3bfcc; /* technique family: neighbour elimination */
   --fam3: #8394a8; /* technique family: pairs and triples */
@@ -85,7 +85,7 @@
     --pat: #26304f;
     --optbg: rgba(147, 169, 242, 0.28);
     --tgt: #3d3520;
-    --outline: #e08ee0;
+    --outline: #8fe3ff;
     --why: #2fc4a0;
     --cellA: #2f86d0;
     --cellB: #d77ac4;
@@ -139,7 +139,7 @@
   --pat: #26304f;
   --optbg: rgba(147, 169, 242, 0.28);
   --tgt: #3d3520;
-  --outline: #e08ee0;
+  --outline: #8fe3ff;
   --why: #2fc4a0;
   --cellA: #2f86d0;
   --cellB: #d77ac4;
@@ -459,8 +459,7 @@ svg.i {
   text-align: left;
   cursor: pointer;
 }
-.dsum > .link,
-.dhelp .link {
+.dsum > .link {
   align-self: flex-end;
 }
 .primary {
@@ -945,6 +944,32 @@ svg#grid {
 .tools button:disabled {
   opacity: 0.35;
 }
+/* the pencil's badge: the grade this puzzle has with pencil; filled once the game counts so (penStake in core.js) */
+.tools button#noteBtn {
+  position: relative;
+}
+.penstake {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 8px);
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.penstake.used {
+  background: var(--you);
+  color: var(--onaccent);
+}
+.tools button[aria-pressed="true"] .penstake {
+  background: var(--cell);
+  color: var(--you);
+}
 /* the colours' bar (chains.js): what A and B look like, Clear, and the guide */
 .chainbar {
   display: grid;
@@ -987,6 +1012,12 @@ svg#grid {
   width: 10px;
   height: 10px;
   border-radius: 50%;
+}
+.supbar.asks {
+  border-color: var(--grid);
+}
+.supbar.asks .supwhat {
+  margin: 0;
 }
 .supbar .supbtns {
   display: grid;
@@ -1171,7 +1202,8 @@ svg#grid {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin: 2px 0;
   font-size: 14px;
   font-weight: 500;
@@ -1246,6 +1278,7 @@ svg#grid {
   gap: 8px;
   align-items: center;
 }
+.hint-try,
 .hint-nav button {
   border: 0;
   border-radius: 10px;
@@ -1256,6 +1289,9 @@ svg#grid {
   box-shadow: inset 0 0 0 1.5px var(--grid);
   cursor: pointer;
   min-width: 84px;
+}
+.hint-try {
+  align-self: flex-start;
 }
 .hint-nav button.go {
   background: var(--you);
@@ -1664,15 +1700,6 @@ svg#grid {
 table.data td.num,
 table.data th.num {
   text-align: right;
-}
-table.data tr.grp td {
-  font-weight: 700;
-  color: var(--mute);
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding-top: 10px;
-  border-top: 0;
 }
 
 .keypts {
@@ -2162,21 +2189,109 @@ textarea.io {
 }
 
 /* Guide */
-#v-guide {
-  padding: 10px 0 0;
-  gap: 0;
-  max-width: 560px;
+.gdbox {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 40px;
 }
-#v-guide .bar {
-  margin: -10px 0 0;
+.gdintro {
+  margin: 0;
+  font-size: 15px;
 }
-#guideFrame {
+.gdkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.gdkey li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gdkey i {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--grid);
+}
+.gdkey i.way {
+  border-radius: 50%;
+  background: var(--supA);
+  box-shadow: none;
+}
+.gdkey i.way.b {
+  margin-left: -4px;
+  border-radius: 4px;
+  background: var(--supB);
+}
+.gdkey i.ring {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2.5px var(--you);
+}
+.gdnote {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+.gdbox h3 {
+  margin: 26px 0 0;
+  font-size: 18px;
+}
+.gdabout {
+  margin: 2px 0 10px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.gd {
+  margin: 0 0 8px;
+  border-radius: 14px;
+  background: var(--cell);
+  box-shadow: inset 0 0 0 1px var(--grid);
+  scroll-margin-top: 64px;
+}
+.gd summary {
   display: block;
-  width: 100%;
-  border: 0;
-  height: calc(100vh - 58px);
-  height: calc(100dvh - 58px - env(safe-area-inset-top));
-  background: var(--paper);
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.gd summary::-webkit-details-marker {
+  display: none;
+}
+.gd summary b {
+  display: block;
+  font-size: 16px;
+}
+.gd summary span {
+  display: block;
+  margin-top: 1px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+.gdbody {
+  padding: 2px 14px 14px;
+}
+.gdbody .mbsteps {
+  max-width: 380px;
+  margin: 0 auto;
+}
+/* the room of four lines, so the board and the arrows stay where they are from picture to picture */
+.gdbody .mbtext {
+  min-height: 5.8em;
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.gdlook {
+  margin: 6px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--grid);
+  font-size: 14px;
 }
 
 /* Waiting */
@@ -2906,86 +3021,7 @@ textarea.io.note {
   }
 }
 
-/* ---------- Practice drills */
-.dsegs {
-  display: flex;
-  gap: 6px;
-}
-.dsegs i {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--grid);
-}
-.dsegs i.on {
-  background: var(--you);
-}
-.dsegs i.now {
-  background: color-mix(in srgb, var(--you) 40%, var(--grid));
-}
-.dsegs i.miss {
-  background: var(--bad);
-}
-.dsegs i.skip {
-  background: color-mix(in srgb, var(--mute) 45%, var(--grid));
-}
-.dwait {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  margin: 70px 0;
-  color: var(--mute);
-}
-.drillboard svg {
-  display: block;
-  width: 100%;
-  max-width: min(560px, calc(100dvh - 330px));
-  min-width: 260px;
-  height: auto;
-  margin: 4px auto 0;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  font-family: "Zen Kaku Gothic New", system-ui, sans-serif;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .drillboard.pop svg {
-    animation: dpop 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
-  }
-  @keyframes dpop {
-    from {
-      transform: scale(0.985);
-    }
-    to {
-      transform: none;
-    }
-  }
-}
-.drilltask h3 {
-  margin: 6px 0 4px;
-  font-family: var(--font-display);
-  font-size: 22px;
-}
-.drilltask h3.ok {
-  color: var(--good);
-}
-.drilltask p {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
-}
-.drilltask .dmsg {
-  margin-top: 6px;
-  color: var(--warnText);
-  font-weight: 500;
-}
-.dhelp {
-  display: flex;
-  justify-content: space-between;
-  margin-top: auto;
-}
+/* ---------- Training: a set's summary (train.js) */
 .dsum {
   display: flex;
   flex-direction: column;
@@ -3040,29 +3076,6 @@ textarea.io.note {
 .dmark.x {
   color: var(--mute);
 }
-.dlevel .dlhead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-}
-.dlevel .dlhead span {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--you);
-}
-.dchart {
-  display: block;
-  width: 100%;
-  max-width: 460px;
-  height: auto;
-  margin: 8px 0 4px;
-}
-.dlevel p {
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.45;
-}
 .dhead {
   margin: 4px 0 0;
   font-size: 12px;
@@ -3090,9 +3103,14 @@ textarea.io.note {
   color: var(--ink);
   cursor: pointer;
 }
-/* training rows (train.js): no level bars */
+/* training rows (train.js): the technique, where its next boards start under it, and your consistency */
 .drow.trow {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+.drow .dname small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--mute);
 }
 .drow.cur {
   background: var(--chip);
@@ -3100,86 +3118,22 @@ textarea.io.note {
 .drow:active {
   background: var(--chip);
 }
-.dbar {
-  display: flex;
-  gap: 4px;
-}
-.dbar i {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--grid);
-}
-.dbar i.on {
-  background: var(--you);
-}
 .dlv {
   font-size: 13px;
   color: var(--mute);
   text-align: right;
 }
+.trow .dlv b {
+  color: var(--ink);
+}
+.trow .dlv small {
+  display: block;
+  font-size: 11.5px;
+}
 .card.practice svg.i:first-child {
   width: 30px;
   height: 30px;
   color: var(--you);
-}
-#v-drill .bar .drillcount {
-  font-size: 14px;
-  color: var(--mute);
-  text-align: right;
-  padding-right: 6px;
-  font-variant-numeric: tabular-nums;
-}
-#drillBody {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  flex: 1;
-}
-.practiceslot {
-  display: flex;
-  flex-direction: column;
-}
-.practiceslot:empty {
-  display: none;
-}
-/* Phone on its side: the practice board on the left, the task on the right */
-@media (orientation: landscape) and (max-height: 500px) {
-  #v-drill {
-    max-width: 760px;
-  }
-  #drillBody:has(.drillboard) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr auto;
-    column-gap: 22px;
-    row-gap: 10px;
-  }
-  #drillBody .dsegs {
-    grid-column: 1 / -1;
-  }
-  #drillBody .drillboard {
-    grid-row: 2 / 6;
-  }
-  #drillBody .drilltask,
-  #drillBody .dpad {
-    grid-column: 2;
-  }
-  #drillBody .drillboard svg {
-    width: calc(100dvh - 120px);
-    max-width: none;
-    min-width: 0;
-    margin: 0;
-  }
-  #drillBody .dhelp,
-  #drillBody .actions {
-    grid-column: 2;
-    grid-row: 5;
-    align-self: end;
-  }
-}
-.dbar i[style] {
-  background: linear-gradient(to right, var(--you) var(--f), var(--grid) var(--f));
 }
 
 /* A short line that opens to the whole text (tldr in core.js): quiet, with a small chevron to show there is more */
@@ -3292,203 +3246,20 @@ details.fold.lead[open] .more {
   display: none;
 }
 
-/* ---------- Practice games (games.js) */
-.drilltask .dprog {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--mute);
-  font-variant-numeric: tabular-nums;
-}
-.dpad {
-  margin-top: 2px;
-}
-.drow .dblurb {
-  grid-column: 1 / -1;
-  margin-top: -8px;
-  font-size: 12.5px;
-  color: var(--mute);
-  line-height: 1.35;
-}
-#drillBody .dhead + .sub,
+/* ---------- A list's heading and its line (the practice screen, the statistics) */
+#practiceBody .dhead + .sub,
 .panel .dhead + .sub {
   margin: 2px 0 6px;
   font-size: 13px;
 }
 
-/* ---------- Quick call (games.js) */
-.dtime {
-  position: relative;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--grid);
-}
-.dtime > i {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--you);
-  transition: width 0.1s linear;
-}
-.dcost {
-  position: absolute;
-  right: 0;
-  top: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--bad);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .dcost {
-    animation: dcost 0.9s ease-out both;
-  }
-  @keyframes dcost {
-    from {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    to {
-      opacity: 0;
-      transform: translateY(-8px);
-    }
-  }
-}
-.dqdots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-height: 8px;
-}
-.dqdots i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--you);
-}
-.dqdots i.miss {
-  background: var(--bad);
-}
-.dqdots.big {
-  max-width: 190px;
-  justify-content: flex-end;
-}
-.dclaim {
-  margin: 4px 0 0;
-  font-size: 19px !important;
-  font-weight: 600;
-  line-height: 1.35 !important;
-  min-height: 52px;
-}
-.dtf {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.dtf .tf {
-  min-height: 64px;
-  border: 0;
-  border-radius: 16px;
-  font-size: 19px;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.dtf .tf.no {
-  background: var(--chip);
-  color: var(--ink);
-}
-.dtf .tf.yes {
-  background: var(--you);
-  color: var(--onaccent);
-}
-.dtf .tf:active {
-  filter: brightness(0.92);
-}
-.drillboard.wait svg {
-  filter: blur(5px);
-  opacity: 0.45;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .drillboard.okflash svg {
-    animation: dok 0.3s ease-out;
-  }
-  .drillboard.badflash svg {
-    animation: dbad 0.35s ease-out;
-  }
-  @keyframes dok {
-    from {
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--you) 45%, transparent);
-    }
-    to {
-      box-shadow: 0 0 0 0 transparent;
-    }
-  }
-  @keyframes dbad {
-    0%,
-    100% {
-      transform: none;
-    }
-    25% {
-      transform: translateX(-5px);
-    }
-    75% {
-      transform: translateX(5px);
-    }
-  }
-}
-.qmiss {
-  margin: 12px 0 18px;
-}
-.qmiss p {
-  margin: 0 0 6px;
-  font-size: 14px;
-  line-height: 1.45;
-}
-.qmiss svg {
-  display: block;
-  width: 100%;
-  max-width: 300px;
-  height: auto;
-  font-family: "Zen Kaku Gothic New", system-ui, sans-serif;
-}
-.dscore .dexp {
-  display: block;
-  margin-top: 2px;
-  font-size: 13px;
-}
-.dsum /* after a round: each board, what it was and how far it moved your step */
-.dboards {
-  list-style: none;
-  margin: 10px 0 4px;
-  padding: 0;
-  font-size: 13px;
-  color: var(--mute);
-}
-.dboards li {
-  padding: 3px 0;
-}
-.dboards b {
-  color: var(--ink);
-  font-weight: 600;
-  margin-right: 4px;
-}
-.dboards .ddr {
-  float: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.dpace {
-  margin: -4px 0 0;
-  font-size: 13.5px;
-  color: var(--mute);
-  line-height: 1.45;
-}
 /* no double-tap zoom anywhere (see the end of core.js for the pinch) */
 html {
   touch-action: manipulation;
 }
 
-/* Guest mode: a band at the bottom of every screen (under sheets and dialogs), and room for it */
-.guestband {
+/* Guest mode and test mode: a band at the bottom of every screen (under sheets and dialogs), and room for it */
+.modeband {
   position: fixed;
   left: 0;
   right: 0;
@@ -3506,10 +3277,10 @@ html {
   letter-spacing: 0.01em;
   cursor: pointer;
 }
-body.guest .view {
+body.banded .view {
   padding-bottom: calc(28px + 34px + env(safe-area-inset-bottom));
 }
-body.guest .dock {
+body.banded .dock {
   bottom: calc(34px + env(safe-area-inset-bottom));
 }
 
@@ -3544,62 +3315,6 @@ body.guest .dock {
   margin-bottom: 2px;
 }
 
-/* The legend under a board (legendHtml in draw.js): each role's colour and shape, named once */
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--mute);
-}
-.legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.legend .lg {
-  display: inline-block;
-  flex: none;
-  width: 13px;
-  height: 13px;
-  font-style: normal;
-}
-.legend .lg.cell {
-  border-radius: 3px;
-  border: 1px solid var(--grid);
-}
-.legend .lg.ring {
-  border-radius: 50%;
-  border: 2.5px solid;
-}
-.legend .lg.ring.dash {
-  border-style: dashed;
-}
-.legend .lg.box {
-  border: 3px solid;
-  border-radius: 2px;
-}
-.legend .lg.opt {
-  border-radius: 50%;
-  background: var(--optbg);
-  box-shadow: inset 0 0 0 1px var(--you);
-}
-.legend .lg.arrow {
-  width: auto;
-  height: auto;
-  font-weight: 800;
-  line-height: 1;
-}
-.legend .lg.strike {
-  width: auto;
-  height: auto;
-  color: var(--bad);
-  font-weight: 700;
-  text-decoration: line-through;
-  line-height: 1;
-}
-
 /* A number named in a caption or sentence, drawn as it is marked on the board (cvTag in draw.js): the colour and the ring
    find it there; the cell name is only for screen readers */
 .cvtag {
@@ -3625,10 +3340,6 @@ body.guest .dock {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-/* the hint's legend sits above its text */
-#hintLegend .legend {
-  margin: 0 0 6px;
 }
 
 /* Campaign (campaign.js): the card on the home screen and the path */
@@ -3934,6 +3645,9 @@ body.guest .dock {
 .tmeter.shape .tm-lab {
   top: 25px;
 }
+.tmeter.shape .tm-zero {
+  left: 0;
+}
 /* elsewhere: the time in words, with the expected time and your normal's range */
 .tmeter.words {
   align-items: start;
@@ -3968,25 +3682,6 @@ body.guest .dock {
   font-size: 11.5px;
   color: var(--mute);
   white-space: nowrap;
-}
-
-/* Quick call (26 Nov. 2026): the claim in a few big words right under the board; the board shows the rest */
-.dclaim.big {
-  margin: 0;
-  min-height: 44px;
-  font-size: 30px !important;
-  font-weight: 800;
-  line-height: 1.25 !important;
-  text-align: center;
-  letter-spacing: 0.01em;
-}
-.dclaim.full {
-  margin: 2px 0 0;
-  min-height: 0;
-  font-size: 14px !important;
-  font-weight: 400;
-  color: var(--mute);
-  text-align: center;
 }
 
 /* ---------- The statistics model (statui.js): the seal, the three indices, the technique ladder */
@@ -4065,6 +3760,12 @@ body.guest .dock {
   .sheet.open .seal {
     animation: stampin 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.1s both;
   }
+}
+/* the seal on the home screen's daily card */
+.seal.plain {
+  width: 74px;
+  height: 74px;
+  padding: 4px 2px;
 }
 .sealrow {
   display: grid;

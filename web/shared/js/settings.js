@@ -105,14 +105,7 @@ function renderSettings() {
       : "") +
     menuItem("dReset", IC.delete, tr("Reset statistics"), "", "danger") +
     `</div>` +
-    `<div class="menu">` +
-    menuItem(
-      "dGuest",
-      IC.guest,
-      GUEST ? tr("End guest mode") : tr("Let someone else play"),
-      GUEST ? "" : tr("guest mode"),
-    ) +
-    `</div>` +
+    (GUEST ? "" : `<div class="menu">` + menuItem("dTest", IC.test, TEST ? tr("End test mode") : tr("Test mode"), TEST ? "" : tr("play as normal, keep nothing")) + `</div>`) +
     `<div class="group">${sw("debug", tr("Debug tab in the statistics"), tr("The statistics model's reference, how it fits, and the grades against your times. For checking the app."))}</div>` +
     shareSection() +
     `<p class="about">${tr("Data is only stored on this device and in this browser. Use export and import to move it.")}</p>` +
@@ -187,12 +180,14 @@ function renderSettings() {
   $("dExport").onclick = exportData;
   $("dImport").onclick = importData;
   $("dStorage").onclick = storageSheet;
-  $("dGuest").onclick = () => (GUEST ? endGuest() : startGuest());
+  if ($("dTest")) $("dTest").onclick = () => (TEST ? endTest() : startTest());
   if ($("dNotes")) $("dNotes").onclick = notesSheet;
   $("dReset").onclick = () =>
     confirmSheet({
       title: tr("Reset statistics?"),
-      text: tr("All {n} saved games will be deleted from this device. This cannot be undone.", { n: games.length }),
+      text: TEST
+        ? tr("Test mode: only the copy is reset. Your own games stay.")
+        : tr("All {n} saved games will be deleted from this device. This cannot be undone.", { n: games.length }),
       ok: tr("Delete statistics"),
       onOk: () => {
         dataReset(); // your games and what is computed from them (data.js)
@@ -298,7 +293,7 @@ function exportData() {
         b.querySelector("#ioFile").onclick = () => {
           const a = document.createElement("a");
           a.href = URL.createObjectURL(new Blob([data], { type: "application/json" }));
-          a.download = APP.id + "-statistik-" + dayKey(new Date()) + ".json";
+          a.download = APP.id + (TEST ? "-test-" : "-statistik-") + dayKey(new Date()) + ".json";
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -326,6 +321,7 @@ function importData() {
           toast(tr("That is not a {name} export", { name: APP.name }));
           return;
         }
+        if (d.test && !TEST) return toast(tr("That export is from test mode, so it is not added to your statistics."));
         // every exported key joined with what is here (data.js); the new games are regraded before the statistics read
         // them again (main.js, statui.js)
         const added = dataImport(d);

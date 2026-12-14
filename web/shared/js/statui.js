@@ -32,7 +32,7 @@ function statWhen(fn) {
 }
 // One game into the record; its seal into the game. An older seal stays where the game's moves are gone and the new one
 // would say less (a rebuild after a model change reads such games from their summary only).
-// band: Skill's band in the seal too (statmodel.js smBandAt: each new game, and part of the latest in a rebuild)
+// band: Skill's band in the seal too (statmodel.js smBandAt: each new game, and in a rebuild the last of each day or week)
 function statFeed(R, g, rebuild, band = true) {
   let s = null;
   try {
@@ -57,7 +57,7 @@ function statBuild() {
   const step = () => {
     const t0 = Date.now();
     while (i < list.length && Date.now() - t0 < 30) {
-      statFeed(R, list[i], true, late || smBandAt(i, list.length));
+      statFeed(R, list[i], true, late || smBandAt(list, i));
       i++;
     }
     if (i < list.length) return setTimeout(step, 0);
@@ -165,6 +165,7 @@ function sessionIndex(list) {
 }
 
 // ---------- The seal (the solved page; the square hanko of the 解 stamp)
+// o.plain: a picture, not a button (on the home screen's daily card, which is a button itself)
 function sealHtml(s, o = {}) {
   if (!s || (s.focus == null && s.perf == null)) return `<div class="smallstamp" aria-hidden="true">解</div>`;
   const label = [
@@ -179,6 +180,7 @@ function sealHtml(s, o = {}) {
       ? `<span class="sp">${sic(SIC.perf)}<b>${gr1(s.perf)}</b></span><span class="sl"></span>` +
         `<span class="sr"><span>${sic(SIC.skill)}${gr1(s.skill)}</span><i></i><span>${sic(SIC.focus)}${pc0(s.focus)}</span></span>`
       : `<span class="sp">${sic(SIC.focus)}<b>${pc0(s.focus)}</b></span>`;
+  if (o.plain) return `<span class="seal plain${s.perf != null ? "" : " one"}" role="img" aria-label="${esc(label)}">${inner}</span>`;
   return `<button type="button" class="seal${s.perf != null ? "" : " one"}"${o.id ? ` id="${o.id}"` : ""} aria-label="${esc(label)}">${inner}</button>`;
 }
 const bandTxt = (lo, hi, f) => (lo == null || hi == null ? "" : f(lo) + "–" + f(hi));
@@ -311,9 +313,14 @@ function timeMeterHtml(ms, ex, o = {}) {
     return (
       `<div class="tmeter shape" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">` +
       `<b class="tm-t">${fmt(ms)}</b>` +
-      `<span class="tm-bar"><svg class="tm-svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">${realShape(d, at2, H, max2)}` +
+      `<span class="tm-bar"><svg class="tm-svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true">` +
+      // the time axis, from zero: the shape alone looked as if the scale began at your fastest (14 Dec. 2026)
+      `<line x1="0" x2="100" y1="${H / 2}" y2="${H / 2}" stroke="var(--mute)" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.6"/>` +
+      `<line x1="0" x2="0" y1="${H / 2 - 4}" y2="${H / 2 + 4}" stroke="var(--mute)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` +
+      realShape(d, at2, H, max2) +
       `<line x1="${tick2.toFixed(2)}" x2="${tick2.toFixed(2)}" y1="3" y2="${H - 3}" stroke="var(--ink)" stroke-width="1.2" vector-effect="non-scaling-stroke" opacity="0.65"/>` +
       `<line x1="${at2(t).toFixed(2)}" x2="${at2(t).toFixed(2)}" y1="0" y2="${H}" stroke="var(--you)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>` +
+      `<span class="tm-lab tm-zero">0</span>` +
       `<span class="tm-lab" style="left:${tick2.toFixed(1)}%;transform:${align2}">${esc(tr("expected"))} ${estFmt(ref)}</span></span></div>` +
       (place ? `<p class="tm-place">${esc(place)}</p>` : "")
     );
@@ -406,76 +413,101 @@ function yTicks(lo, hi, max = 5) {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Math.round(v * 10) / 10);
   return out.length > max ? out.filter((_, i) => i % 2 === 0) : out;
 }
-// Skill as a line with its band as a ribbon (how sure Skill was at each game: the seals that have a band, joined, and the
-// current one at the end; 6 Dec. 2026), each game's Performance as a dot (orange: below the band at that game, a weaker
-// game than your level)
+// The games of the Skill chart, put together by date: a day each, a week each from 45 days, a month each from 11 months
+// (with games on fewer than 3 days: each game on its own). t: the last game's end; skill and its band: as they were
+// then; perf: the middle game's Performance
+function skillSpans(list) {
+  const at = (g) => Date.parse(g.end),
+    days = (Date.now() - at(list[0])) / 864e5,
+    month = (t) => new Date(t).getFullYear() * 12 + new Date(t).getMonth();
+  let unit = days <= 45 ? "day" : days <= 335 ? "week" : "month";
+  if (new Set(list.map((g) => smDay(at(g)))).size < 3) unit = "game";
+  const key = { game: null, day: smDay, week: smWeek, month }[unit],
+    out = [];
+  list.forEach((g, i) => {
+    const k = key ? key(at(g)) : i;
+    if (!out.length || out[out.length - 1].k !== k) out.push({ k, games: [] });
+    out[out.length - 1].games.push(g);
+  });
+  for (const b of out) {
+    const last = b.games[b.games.length - 1],
+      sure = b.games.filter((g) => g.seal.skillLo != null && g.seal.skillHi != null).pop();
+    b.t = at(last);
+    b.skill = last.seal.skill;
+    b.band = sure ? [sure.seal.skillLo, sure.seal.skillHi] : null;
+    b.perf = medianOf(b.games.map((g) => g.seal.perf));
+  }
+  return { unit, spans: out };
+}
+// Skill over time (14 Dec. 2026: the axis is the date; before, one step per game, so a busy day was as wide as a quiet
+// month): a line with its band as a ribbon (how sure Skill was), and a dot per day, week or month: the middle game's
+// Performance (orange: below the band then, weaker than your level)
 function skillChart(list, now) {
   const H = 170,
     X0 = 26,
     R = 30,
     T = 10,
     B = 20;
-  const pts = list.map((g) => g.seal);
-  const vals = pts.flatMap((s) => [s.perf, s.skill]).concat(now ? [now.lo, now.hi] : []).filter((v) => v != null && isFinite(v));
-  // the band at each game: from the seals that have one, joined straight between them; before the first, none
-  const known = pts.map((s, i) => (s.skillLo != null && s.skillHi != null ? [i, s.skillLo, s.skillHi] : null)).filter(Boolean);
-  if (now && now.lo != null) known.push([pts.length, now.lo, now.hi]);
-  const bandAt = (i) => {
-    if (!known.length || i < known[0][0]) return null;
-    for (let k = 0; k < known.length; k++) {
-      const [j, l, h] = known[k];
-      if (j === i) return [l, h];
-      if (j > i) {
-        const [j0, l0, h0] = known[k - 1],
-          f = (i - j0) / (j - j0);
-        return [l0 + (l - l0) * f, h0 + (h - h0) * f];
-      }
-    }
-    return [known[known.length - 1][1], known[known.length - 1][2]];
-  };
-  // below the band at that game (before the first band: below the current band's width around that game's Skill)
-  const half0 = now && now.lo != null ? (now.hi - now.lo) / 2 : 0.5,
-    below = (i, q) => {
-      const b = bandAt(i);
-      return b ? q.perf < b[0] : q.perf < q.skill - half0;
-    };
+  const { unit, spans } = skillSpans(list),
+    t0 = spans[0].t,
+    t1 = Math.max(Date.now(), spans[spans.length - 1].t + 1);
+  const vals = spans
+    .flatMap((b) => [b.perf, b.skill].concat(b.band || []))
+    .concat(now ? [now.grade, now.lo, now.hi] : [])
+    .filter((v) => v != null && isFinite(v));
   const lo = Math.floor(Math.min(...vals) - 0.2),
     hi = Math.ceil(Math.max(...vals) + 0.2);
-  const n = pts.length + (now ? 1 : 0),
-    x = (i) => X0 + (n <= 1 ? (CW - X0 - R) / 2 : (i * (CW - X0 - R)) / (n - 1)),
-    y = (v) => T + (H - T - B) * (1 - (Math.max(lo, Math.min(hi, v)) - lo) / Math.max(0.5, hi - lo));
-  const line = pts.map((s, i) => [x(i), s.skill]).concat(now ? [[x(pts.length), now.grade]] : []);
-  let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Skill and each game's Performance over time"))}">`;
+  const x = (t) => X0 + ((t - t0) / (t1 - t0)) * (CW - X0 - R),
+    y = (v) => T + (H - T - B) * (1 - (v - lo) / Math.max(0.5, hi - lo));
+  // the bands, joined straight between the dates that have one
+  const known = spans.filter((b) => b.band).map((b) => [b.t, b.band[0], b.band[1]]);
+  if (now && now.lo != null) known.push([t1, now.lo, now.hi]);
+  const half0 = now && now.lo != null ? (now.hi - now.lo) / 2 : 0.5,
+    floorAt = (b) => {
+      if (b.band) return b.band[0];
+      const k = known.findIndex((q) => q[0] > b.t);
+      if (k < 1) return b.skill - half0; // before the first band: the current band's width around that Skill
+      const p = known[k - 1],
+        q = known[k];
+      return p[1] + ((q[1] - p[1]) * (b.t - p[0])) / (q[0] - p[0]);
+    };
+  const line = spans.map((b) => [x(b.t), b.skill]).concat(now ? [[x(t1), now.grade]] : []);
+  let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Skill and Performance over time"))}">`;
   yTicks(lo, hi).forEach((v) => {
     s += `<line x1="${X0}" x2="${CW - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dec(v, v % 1 ? 1 : 0)}</text>`;
   });
   if (known.length >= 2) {
-    const idx = [];
-    for (let i = known[0][0]; i <= known[known.length - 1][0]; i++) idx.push(i);
-    const top = idx.map((i) => `${x(i)},${y(bandAt(i)[1])}`),
-      bot = idx.map((i) => `${x(i)},${y(bandAt(i)[0])}`).reverse();
+    const top = known.map((q) => `${x(q[0])},${y(q[2])}`),
+      bot = known.map((q) => `${x(q[0])},${y(q[1])}`).reverse();
     s += `<polygon points="${top.concat(bot).join(" ")}" fill="var(--you)" opacity="0.13"/>`;
   } else if (now && now.lo != null)
-    s += `<line x1="${x(pts.length)}" x2="${x(pts.length)}" y1="${y(now.lo)}" y2="${y(now.hi)}" stroke="var(--you)" stroke-width="8" stroke-linecap="round" opacity="0.2"/>`;
+    s += `<line x1="${x(t1)}" x2="${x(t1)}" y1="${y(now.lo)}" y2="${y(now.hi)}" stroke="var(--you)" stroke-width="8" stroke-linecap="round" opacity="0.2"/>`;
   s += `<polyline points="${line.map((p) => p[0] + "," + y(p[1])).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round"/>`;
-  list.forEach((g, i) => {
-    const q = g.seal,
+  for (const b of spans) {
+    const n = b.games.length,
+      from = dShort(b.games[0].end),
+      to = dShort(b.t),
       tip =
-        `${dShort(g.end)} · ${esc(BAND[gBand(g)])} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${fmt(g.ms)}: ` +
-        tr("Performance {p}, Skill {s}", { p: gr1(q.perf), s: gr1(q.skill) }) +
-        (g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : "");
-    s += aidDot(x(i), y(q.perf), g, below(i, q) ? "var(--warn)" : "var(--ink)", 3.6) + `<circle cx="${x(i)}" cy="${y(q.perf)}" r="11" fill="transparent" data-tip="${esc(tip + (aidText(g) ? " · " + aidText(g) : ""))}"/>`;
-  });
+        (from === to ? from : from + " – " + to) +
+        ` · ${n === 1 ? tr("1 game") : tr("{n} games", { n })}: ` +
+        tr("Performance {p}, Skill {s}", { p: gr1(b.perf), s: gr1(b.skill) });
+    s +=
+      `<circle cx="${x(b.t)}" cy="${y(b.perf)}" r="3.2" fill="${b.perf < floorAt(b) ? "var(--warn)" : "var(--ink)"}" stroke="var(--cell)" stroke-width="1.2"/>` +
+      `<circle cx="${x(b.t)}" cy="${y(b.perf)}" r="9" fill="transparent" data-tip="${esc(tip)}"/>`;
+  }
   const last = line[line.length - 1];
   s += `<text x="${last[0] + 6}" y="${y(last[1]) + 4}" font-size="11" font-weight="700" fill="var(--ink)">${gr1(last[1])}</text>`;
-  s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${dShort(list[0].end)}</text><text x="${CW - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("now")}</text></svg>`;
+  const mid = (t0 + t1) / 2;
+  s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${dShort(t0)}</text>`;
+  if (t1 - t0 > 6 * 864e5) s += `<text x="${x(mid)}" y="${H - 4}" font-size="10" text-anchor="middle" fill="var(--mute)">${dShort(mid)}</text>`;
+  s += `<text x="${CW - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${tr("now")}</text></svg>`;
+  const dot = { game: tr("a game's Performance"), day: tr("a day's middle Performance"), week: tr("a week's middle Performance"), month: tr("a month's middle Performance") }[unit];
   s +=
     `<div class="legendrow lg2">` +
     lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("Skill")) +
     lgi(`<i style="background:var(--you);opacity:.2"></i>`, tr("how sure")) +
-    lgi(`<i style="background:var(--ink);border-radius:50%"></i>`, tr("a game's Performance")) +
+    lgi(`<i style="background:var(--ink);border-radius:50%"></i>`, dot) +
     lgi(`<i style="background:var(--warn);border-radius:50%"></i>`, tr("below the band")) +
-    aidLegend(list) +
     `</div>`;
   return s;
 }
@@ -621,12 +653,14 @@ function statIndicesHtml() {
   html += `</div>`;
   return html;
 }
-// Overview: the Skill chart for the last 30 games
+// Overview: the Skill chart for the last 30 days (with fewer than 3 games in them: all of them)
 function statSkillLine() {
   if (!showsSkill() || !statRec()) return "";
   const pl = sealedGames().filter(hasPerf);
   if (pl.length < 3) return "";
-  return `<div class="panelcard" data-tab="skill"><h3>${sic(SIC.skill)} ${tr("Skill")}</h3>${skillChart(pl.slice(-30), smSkillNow(ST.R))}</div>`;
+  const late = pl.filter((g) => Date.now() - Date.parse(g.end) <= 30 * 864e5),
+    month = late.length >= 3;
+  return `<div class="panelcard" data-tab="skill"><h3>${sic(SIC.skill)} ${tr("Skill")}${month ? ` <small>${tr("last 30 days")}</small>` : ""}</h3>${skillChart(month ? late : pl, smSkillNow(ST.R))}</div>`;
 }
 
 // ---------- Skill
@@ -750,7 +784,7 @@ function practiseHtml(R, sk) {
     `<div class="fcard weak"><span class="eyebrow">${tr("Practise next")}</span><strong>${esc(cap(TT.lower(p.L)))}</strong>` +
     `<p class="pfacts">${facts.join(" · ")}</p>` +
     `<div class="actions row2" style="margin-top:6px">` +
-    (GAME.guide ? `<button class="secondary" type="button" data-guide="${guideTechOf(p.L)}">${tr("Read the guide")}</button>` : "") +
+    `<button class="secondary" type="button" data-guide="${guideTechOf(p.L)}">${tr("Read the guide")}</button>` +
     `<button class="primary" type="button" data-train="${p.L}">${tr("Practise the technique")}</button></div></div>`
   );
 }
@@ -762,8 +796,8 @@ function skillPanel() {
     pl = sealedGames().filter(hasPerf);
   let html =
     `<div class="panelcard"><h3>${sic(SIC.skill)} ${tr("Skill")} <span class="hval">${gr1(sk.grade)}<small>${bandTxt(sk.lo, sk.hi, gr1)}</small></span></h3>` +
-    `<p>${tr("Your level: the techniques you find, and how fast. The dots are each game's Performance.")}</p>`;
-  if (pl.length >= 3) html += skillChart(pl.slice(-60), sk);
+    `<p>${tr("Your level over time: the techniques you find, and how fast. The dots are your Performance.")}</p>`;
+  if (pl.length >= 3) html += skillChart(pl, sk);
   html +=
     `<table class="data"><tr><td>${tr("What you can solve")}</td><td class="num"><b>${gr1(sk.repertoire)}</b></td></tr>` +
     `<tr><td>${tr("Speed")}</td><td class="num"><b>${sgn1(sk.speed)}</b></td></tr></table>` +

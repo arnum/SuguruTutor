@@ -3,18 +3,20 @@
 // board moves a rating for the step (Glicko,
 // below), shown as a bar; a full bar passes the step. A step you already master goes in a board or two; when a board does
 // not go well you practise outside the campaign before you try again. The practice in between is not part of the
-// campaign: normal games and the practice drills count. A step opens with an example board of its technique (open when
+// campaign: normal games and training count. A step opens with an example board of its technique (open when
 // the technique is new to you, folded away when you know it).
 // Campaign boards have no hints (the button is simply not there) and stay out of the statistics: they are kept in the
 // store "campaign", the latest with their route analysis, so the sheet after a board can show it as after any game.
 // First version 25 Nov. 2026, the rating 27 Nov. 2026; the numbers below are a first guess, to be tuned.
 
 // The rating per step (Glicko-1, Glickman 1999). Each board is a game against a standard board of the technique (rating
-// CAMP_OPP, no uncertainty). The score is how it went, by the time's place in your own spread (statui.js expectedBefore):
-// 1 at your normal or faster, falling to 0 when slower than CAMP_PZERO of your normal, and 0 when it was not solved
-// without help. The rating moves a lot while it is uncertain (rd) and little once
+// CAMP_OPP, no uncertainty). The score is how it went: 1 for a board solved without help within your normal (its whole
+// range, 8 games in 10: statui.js expectedBefore), then falling to 0 at CAMP_SLOW times the slow end of it, and 0 when it was
+// not solved without help. (14 Dec. 2026; before, 1 only at the middle of your normal or faster. A small board of easy
+// numbers takes about a minute, so one number that stuck for 20 seconds cost more than half the score.)
+// The rating moves a lot while it is uncertain (rd) and little once
 // it has settled, and the uncertainty grows again after a break. A step is passed when rating - rd reaches CAMP_BAR: with
-// nothing known, two quick clean boards; slower boards need more. The bar shows rating - rd from where it started to CAMP_BAR.
+// nothing known, two clean boards within your normal; slower boards need more. The bar shows rating - rd from where it started to CAMP_BAR.
 const CAMP_OPP = 1500,
   CAMP_R0 = 1500, // the start when the technique is new to you...
   CAMP_RD0 = 350,
@@ -23,9 +25,7 @@ const CAMP_OPP = 1500,
   CAMP_KNOWN = 3,
   CAMP_BAR = 1450,
   CAMP_DAY = 30, // rd grows by this per day without a board (added as squares), up to CAMP_RD0
-  CAMP_PFAST = 0.5, // score 1 at this place or better (faster than half your normal) ...
-  CAMP_PZERO = 0.05, // ... falling to 0 here (slower than 95 % of your normal)
-  CAMP_PSLOW = 0.05; // slower than this, or not solved without help: practise outside the campaign first
+  CAMP_SLOW = 2; // this many times the slow end of your normal: score 0, and you practise outside the campaign first
 const CAMP_PART = 2; // the first boards of a step (over all its tries) start part-solved, where the technique is the next step
 // After a board that did not go well: practice outside the campaign until it adds up to a new try (3 Dec. 2026; before,
 // a count of one kind: 3 puzzles, 15 practice boards or 5 training boards). Practice unlocks a try; it never moves the
@@ -33,8 +33,8 @@ const CAMP_PART = 2; // the first boards of a step (over all its tries) start pa
 const CAMP_PRACTICE = 3, // a puzzle that needs the technique, solved without help, counts up to 1/3 of a try ...
   CAMP_PERF_SPAN = 1; // ... by how well you played it: its Performance against your Skill, all of it at your Skill or
 // above, nothing a grade or more below (half when it has no Performance: too small a board, or not analysed yet)
-const CAMP_DRILLS = 15; // a practice board of it counts 1/15 (techniques with a practice drill) ...
-const CAMP_TRAIN = 5; // ... a training board where you find it without a hint 1/5 (the chains and what-ifs, no drill)
+const CAMP_TRAIN = 5; // ... a training board where you find it on your own 1/5 (pairs and up; 11 Dec. 2026: before, the
+// drilled techniques counted a practice board 1/15)
 const CAMP_KEEP = 20, // campaign boards kept (for the sheet afterwards, the route analysis and the export)
   CAMP_KEEP_MOVES = 5; // of which the latest keep their moves
 
@@ -55,8 +55,8 @@ function campState() {
     for (const e of c.log) {
       if (e.L !== L || e.s !== undefined) continue;
       const r = e.est ? e.ms / 1000 / e.est : null,
-        p = e.est ? curvePlace({ median: e.est, spread: CURVE_SPREAD }, e.ms / 1000) : null;
-      rt = Object.assign(campGlicko(campAged(rt, +new Date(e.end)), campScore(e.solved && (e.ok || (r != null && r > 1.5)), p)), { t: e.end });
+        hi = e.est ? e.est * Math.exp(1.2816 * CURVE_SPREAD) : 0; // the slow end: 9 in 10 are faster
+      rt = Object.assign(campGlicko(campAged(rt, +new Date(e.end)), campScore(e.solved && (e.ok || (r != null && r > 1.5)), e.ms / 1000, hi)), { t: e.end });
       if (campDone(rt)) {
         c.passed[L] = e.end;
         delete c.practice[L];
@@ -101,25 +101,23 @@ function campPuzzleShare(g) {
   return q / CAMP_PRACTICE;
 }
 // Practice since a board did not go well, as one amount towards a new try (0 to 1): puzzles outside the campaign that
-// needed the technique (solved without help) by how well they went, practice boards and training boards of it
+// needed the technique (solved without help) by how well they went, and training boards of it
 function campPracticeDone(L, since) {
-  const lvOf = (x) => Math.floor(x / 100),
-    drill = DRILL_TECHS.includes(L);
+  const lvOf = (x) => Math.floor(x / 100);
   const gs = games.filter((g) => g.end > since && g.solved && !g.hints && !g.revealed && (g.lv || []).some((x) => lvOf(x) === L));
   const fromGames = gs.reduce((a, g) => a + campPuzzleShare(g), 0),
-    d = drill ? store.get("practicelog", []).filter((e) => e.d > since && e.k === L && e.r !== "miss").length : 0,
-    t = drill ? 0 : trainFound(L, since),
-    amount = Math.min(1, fromGames + d / CAMP_DRILLS + t / CAMP_TRAIN);
-  return { n: gs.length, d, t, amount, ok: amount >= 0.999 };
+    t = trainFor(L) ? trainFound(L, since) : 0,
+    amount = Math.min(1, fromGames + t / CAMP_TRAIN);
+  return { n: gs.length, t, amount, ok: amount >= 0.999 };
 }
 // How the practice counts, in words (the result sheet and the campaign screen)
 const campPracticeRule = (L) =>
   tr("A puzzle that needs {tech}, solved without hints, counts up to a third, by how well you played it.", { tech: TT.lower(L) }) +
-  " " +
-  (DRILL_TECHS.includes(L) ? tr("A practice board of it counts a fifteenth.") : tr("A training board where you find it without a hint counts a fifth."));
-// Practice for a step: the drill (the techniques with a drill), or training boards that start where the technique is next (train.js)
-const campCanPractise = (L) => (DRILL_TECHS.includes(L) ? typeof startDrill === "function" : TT.known(L) && TT.beyond(L));
-const campPractise = (L) => (DRILL_TECHS.includes(L) ? startDrill(L) : trainStart(L, "practice"));
+  (trainFor(L) ? " " + tr("A training board of {tech} done on your own counts a fifth.", { tech: TT.targetLower(trainFor(L)) }) : "");
+// Practice for a step: training (train.js) from pairs up, the nook for Suguru's neighbour elimination; the easy numbers by
+// playing
+const campCanPractise = (L) => !!trainFor(L);
+const campPractise = (L) => trainStart(trainFor(L), "practice");
 // Where a step stands: passed, practise first, ready (to start or go on)
 function campStatus(L, c = campState()) {
   if (c.passed[L]) return { kind: "passed", when: c.passed[L] };
@@ -148,8 +146,8 @@ function campFresh(L) {
 const campGlicko = (rt, s) => glickoAdd(rt, CAMP_OPP, s);
 // The uncertainty grows with the days since the last board
 const campAged = (rt, now = Date.now()) => glickoAged(rt, now, CAMP_DAY, CAMP_RD0);
-// p: the time's place in your normal (the share of it that is slower)
-const campScore = (clean, p) => (!clean ? 0 : p == null ? 0.75 : Math.max(0, Math.min(1, (p - CAMP_PZERO) / (CAMP_PFAST - CAMP_PZERO))));
+// sec: the time; hi: the slow end of your normal (0: not known)
+const campScore = (clean, sec, hi) => (!clean ? 0 : !hi ? 0.75 : Math.max(0, Math.min(1, 1 - Math.log(sec / hi) / Math.log(CAMP_SLOW))));
 // The step's rating now. A step without one starts fresh, after the boards played before the rating came in (27 Nov.
 // 2026, logged without a score) are replayed: "ok" then meant solved without help within 1.5 times your usual time.
 // The step's rating now (boards from before the rating are replayed into it by campState)
@@ -158,7 +156,7 @@ function campRating(L, c = campState(), now = Date.now()) {
 }
 const campDone = (rt) => rt.r - rt.rd >= CAMP_BAR;
 const campPct = (rt) => Math.max(0, Math.min(1, (rt.r - rt.rd - rt.lb0) / (CAMP_BAR - rt.lb0)));
-// How many quick clean boards would pass the step from here (at least that many more)
+// How many clean boards within your normal would pass the step from here (at least that many more)
 function campMore(rt) {
   let x = rt,
     n = 0;
@@ -190,8 +188,8 @@ function campPracticeBar(x) {
 }
 
 // ---------- The example board at the start of a step: a board where the technique is the next step, found in the
-// background the first time (drillgen.js, findExample) and kept. At a glance: the step that decides it (keyView), with
-// the legend; "Step by step" has the whole explanation. Open when the technique is new to you, folded away when you know it.
+// background the first time (traingen.js, findExample) and kept. At a glance: the step that decides it (keyView), with
+// its line; "Step by step" has the whole explanation. Open when the technique is new to you, folded away when you know it.
 const CAMP_EX_V = 1;
 let campExBusy = {},
   campExMemo = {};
@@ -237,7 +235,7 @@ function campExampleHtml(L) {
     mark = { c: m.h.cell, v: m.h.v, col: "var(--you)" };
   return (
     `<details class="campex" data-cex="${L}"${campKnows(L) ? "" : " open"}><summary>${esc(tr("Example: {tech}", { tech: TT.lower(L) }))}</summary>` +
-    `<div class="campexb">${miniBoard(m.P2, ex.givens, kv, null)}${viewLegend(kv)}</div>` +
+    `<div class="campexb">${miniBoard(m.P2, ex.givens, kv, null)}${viewText(kv) ? `<p class="mbtext">${esc(viewText(kv))}</p>` : ""}</div>` +
     `<details class="campsteps"><summary>${tr("Step by step")}</summary>${stepsHtml(m.P2, ex.givens, m.h, mark)}</details></details>`
   );
 }
@@ -299,8 +297,8 @@ function campRecord(rec) {
   const clean = rec.solved && !rec.hints && !rec.checks && !rec.revealed,
     ex = rec.solved ? expectedBefore(rec.lv, rec.rows, rec.cols, gradeFor(rec)) : null,
     p = ex ? ex.place(rec.ms / 1000) : null,
-    s = campScore(clean, p),
-    bad = !clean || (p != null && p < CAMP_PSLOW);
+    s = campScore(clean, rec.ms / 1000, ex && ex.hi),
+    bad = !s;
   if (ex) rec.exp = { median: ex.median, lo: ex.lo, hi: ex.hi, place: p }; // for the bar on the sheet
   const before = campRating(L, c, +new Date(rec.end)),
     after = Object.assign(campGlicko(before, s), { t: rec.end });
@@ -360,10 +358,10 @@ function campHead(rec) {
     : out === "next"
       ? pg.s >= 0.6
         ? pg.more === 1
-          ? tr("Good board: one more quick board can pass {tech}", { tech })
+          ? tr("Good board: one more like it can pass {tech}", { tech })
           : tr("Good board: at least {n} more to pass {tech}", { n: pg.more, tech })
         : pg.more === 1
-          ? tr("Slow board: one more quick board can pass {tech}", { tech })
+          ? tr("Slow board: one within your normal can pass {tech}", { tech })
           : tr("Slow board: at least {n} more to pass {tech}", { n: pg.more, tech })
       : !rec.solved
         ? tr("Given up: practise {tech} first", { tech })
@@ -388,12 +386,14 @@ function campResult(rec) {
         : out === "next"
           ? pg && pg.to < pg.from
             ? tr("Slower than your normal, so the bar went down a little.")
-            : tr("Quick boards count most.")
+            : pg && pg.s >= 1
+              ? tr("Within your normal, so it counts in full.")
+              : tr("Slower than your normal, so it counts for less.")
           : !rec.solved
             ? ""
-            : rec.campPlace != null && rec.campPlace < CAMP_PSLOW
-              ? tr("Slower than {n} % of your normal, so practise first.", { n: Math.round(100 * (1 - rec.campPlace)) })
-              : tr("Help was used.");
+            : rec.hints || rec.checks || rec.revealed
+              ? tr("Help was used.")
+              : tr("Much slower than your normal, so practise first.");
   const after =
     out === "practice"
       ? tr("A new try opens when your practice adds up to a whole one.") + " " + campPracticeRule(L)
@@ -403,7 +403,7 @@ function campResult(rec) {
   const primary =
     out === "practice"
       ? `<button class="primary big" type="button" id="cPlay">${esc(tr("Play a puzzle with {tech}", { tech }))}</button>` +
-        (campCanPractise(L) ? `<button class="secondary" type="button" id="cDrill">${esc(tr("Practise {tech}", { tech }))}</button>` : "")
+        (campCanPractise(L) ? `<button class="secondary" type="button" id="cPractise">${esc(tr("Practise {tech}", { tech: TT.targetLower(trainFor(L)) }))}</button>` : "")
       : next
         ? `<button class="primary big" type="button" id="cNext">${esc(out === "next" ? tr("Next board") : tr("Next step: {tech}", { tech: TT.lower(next) }))}</button>`
         : "";
@@ -433,7 +433,7 @@ function campResult(rec) {
         closeSheet();
         campPracticeGame(L);
       });
-      on("cDrill", () => {
+      on("cPractise", () => {
         closeSheet();
         campPractise(L);
       });
@@ -497,14 +497,14 @@ function renderCamp() {
           tldr(esc(tr("Practice towards a new try")), esc(campPracticeRule(L)), "about");
         act =
           `<button class="primary" type="button" data-cplay="${L}">${esc(tr("Play a puzzle with {tech}", { tech: TT.lower(L) }))}</button>` +
-          (campCanPractise(L) ? `<button class="secondary" type="button" data-cdrill="${L}">${esc(tr("Practise {tech}", { tech: TT.lower(L) }))}</button>` : "");
+          (campCanPractise(L) ? `<button class="secondary" type="button" data-cpractise="${L}">${esc(tr("Practise {tech}", { tech: TT.targetLower(trainFor(L)) }))}</button>` : "");
       } else if (isCur) {
         // short; the rule in full is a tap away
         sub = tldr(
-          esc(tr("Quick, clean boards fill the bar.")),
+          esc(tr("Boards solved within your normal time, without help, fill the bar.")),
           esc(
             (TT.beyond(L) && campRating(L, c).n < CAMP_PART ? tr("The first boards start where {tech} is the next step.", { tech: TT.lower(L) }) + " " : "") +
-              tr("Quick, clean boards fill the bar; a full bar passes the step."),
+              tr("A full bar passes the step. Slower boards count for less."),
           ),
         );
         act = `<button class="primary" type="button" id="campGo">${esc(st.board ? tr("Next board") : c.practice[L] ? tr("Try again") : tr("Start"))}</button>`;
@@ -521,7 +521,7 @@ function renderCamp() {
   $("campBody").innerHTML =
     tldr(
       esc(tr("One step per technique. No hints.")),
-      esc(tr("One step per technique, in order. Boards have no hints and stay out of your statistics. Quick, clean boards fill a step's bar, slow ones a little; after a long break it drops a little. If a board does not go well, practise the technique in normal games or practice and come back.")),
+      esc(tr("One step per technique, in order. Boards have no hints and stay out of your statistics. Boards solved within your normal time fill a step's bar, slower ones count for less; after a long break it drops a little. If a board does not go well, practise the technique in normal games or practice and come back.")),
       "about",
     ) +
     `<ol class="campath">${rows}</ol>`;
@@ -531,6 +531,6 @@ function renderCamp() {
     .querySelectorAll("[data-cplay]")
     .forEach((b) => (b.onclick = () => campPracticeGame(+b.dataset.cplay)));
   $("campBody")
-    .querySelectorAll("[data-cdrill]")
-    .forEach((b) => (b.onclick = () => campPractise(+b.dataset.cdrill)));
+    .querySelectorAll("[data-cpractise]")
+    .forEach((b) => (b.onclick = () => campPractise(+b.dataset.cpractise)));
 }

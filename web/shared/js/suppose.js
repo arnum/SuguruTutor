@@ -12,6 +12,9 @@
 // the game gets the grade with Suppose, grade.js), and marked like a hint in the route analysis and Go through your game
 // (route.js). Inside the layer, numbers are not moves. Not in a timed trial. A Suppose that was dropped without a number
 // placed in it is not counted.
+//
+// The training of the what-ifs, the chains and both ways begins as tasks in Suppose (train.js): there the start can be
+// given, and the end is checked ("Rule out" is only there).
 
 let supArmed = false, // Suppose pressed: the next number placed starts the assumption
   sup = null; // the layer: { c, v, t0, base: { entries, notes, chain }, u, way: 1 | 2, n, first: { vals }, wait, c2, v2 }
@@ -43,7 +46,7 @@ function supArm(on) {
   renderGrid();
 }
 function supButton() {
-  if (sup) return setMsg(tr("End the Suppose first: It fails, Keep or Drop."), "warn");
+  if (sup) return trainTask() ? undefined : setMsg(tr("End the Suppose first: It fails, Keep or Drop."), "warn");
   supArm(!supArmed);
 }
 // the number placed while armed: the assumption (the first way, or the other way)
@@ -82,7 +85,13 @@ function supOther() {
   sup.u = undoStack.length;
   supArmed = true;
   noteMode = false;
-  setMsg(tr("The other way: choose a cell and the number to suppose."), "");
+  setMsg(trainTask() ? "" : tr("The other way: choose a cell and the number to suppose."), "");
+  // a training task with both starts given: the second one starts by itself (train.js)
+  const t = trainTask();
+  if (t && t.part === "follow") {
+    selected = t.ways[1].c;
+    return supStart(t.ways[1].c, t.ways[1].v);
+  }
   afterChange();
 }
 // how: "fail" | "keep" | "shared" | "drop"
@@ -160,28 +169,35 @@ function renderSup() {
   btn.setAttribute("aria-pressed", !!(sup || supArmed));
   btn.hidden = !!(meta && meta.trial);
   btn.disabled = solved;
-  bar.hidden = !sup || solved;
+  const task = trainTask(), // a training task: its words, and only the ends that are judged (train.js)
+    ways = trainSup();
+  bar.hidden = (!sup && !task) || solved;
   const box = svg.parentNode;
   box.classList.toggle("supon", !!sup && !solved);
   if (sup) $("v-game").style.setProperty("--supc", supCol(sup.way)); // the frame and the bar, in the way's colour
-  if (!sup) return;
+  const show = (id, on) => ($(id).hidden = !on);
+  show("supFail", sup && !sup.wait && ways < 2);
+  show("supKeep", sup && !sup.wait && !ways);
+  show("supShared", sup && sup.way === 2 && !sup.wait && !task);
+  show("supBoth", sup && sup.way === 2 && !sup.wait && ways === 2);
+  show("supOther", sup && sup.way === 1 && ways !== 1);
+  show("supDrop", sup);
+  $("supWhat").parentNode.classList.toggle("asks", !sup);
+  if (ways && (sup || task)) $("supWhat").innerHTML = (sup && !sup.wait ? `<i class="supdot" style="background:${supCol(sup.way)}" aria-hidden="true"></i>` : "") + `<span>${esc(trainAsk())}</span>`;
+  if (!sup || ways) return;
   const v = sup.way === 2 && !sup.wait ? sup.v2 : sup.v;
   $("supWhat").innerHTML = sup.wait
     ? esc(tr("The other way: choose a cell and the number to suppose. The first way's numbers are the small ones."))
     : `<i class="supdot" style="background:${supCol(sup.way)}" aria-hidden="true"></i>` +
       esc(sup.way === 2 ? tr("The other way: the ringed {v}. Play on, then end it.", { v }) : tr("Suppose the ringed {v}. Play on, then end it.", { v }));
-  const show = (id, on) => ($(id).hidden = !on);
-  show("supFail", !sup.wait);
-  show("supKeep", !sup.wait);
-  show("supShared", sup.way === 2 && !sup.wait);
-  show("supOther", sup.way === 1);
 }
 // the line under the numbers while armed (board.js)
 const supPadHint = () => tr("Suppose: choose an empty cell and the number to try.");
 
 $("supBtn").onclick = supButton;
-$("supFail").onclick = () => supEnd("fail");
+$("supFail").onclick = () => (trainSup() ? trainFails() : supEnd("fail"));
+$("supBoth").onclick = trainBoth;
 $("supKeep").onclick = () => supEnd("keep");
-$("supShared").onclick = () => supEnd("shared");
+$("supShared").onclick = () => (trainSup() ? trainShared() : supEnd("shared"));
 $("supOther").onclick = supOther;
-$("supDrop").onclick = () => supEnd("drop");
+$("supDrop").onclick = () => (trainTask() ? trainDrop() : supEnd("drop"));

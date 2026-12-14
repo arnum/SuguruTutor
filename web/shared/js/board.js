@@ -54,7 +54,7 @@ function renderGrid() {
   if (sl) for (const i in sl.color) if (!color[i]) color[i] = sl.color[i];
   const parts = boardParts(
     { rows: G.rows, cols: G.cols, region: P.region, givens: P.givens, values, color, crossed, notes, reveal: reveal ? P.solution : null, maxR: P.maxRegion },
-    Object.assign(viewLayers(hv), hv ? {} : chainLayer(), sl ? { supRing: sl.ring, side: sl.side } : {}, {
+    Object.assign(viewLayers(hv), hv ? {} : chainLayer(), sl ? { supRing: sl.ring, side: sl.side } : {}, hv ? {} : trainMarks(), {
       fill,
       dashed: hintCell,
       ring: selected >= 0 && !chainOn() ? { c: selected, warn: !!(pendingOverwrite && pendingOverwrite.cell === selected) } : null,
@@ -103,7 +103,18 @@ function renderPad() {
     b.dataset.d = d;
     pad.appendChild(b);
   }
-  $("noteBtn").setAttribute("aria-label", tr("Pencil"));
+  const stake = penStake(),
+    sb = $("penStake"),
+    say = !stake
+      ? ""
+      : stake.used
+        ? tr("This game now counts as played with pencil: {a}.", { a: dec(stake.pen) })
+        : tr("With pencil the puzzle counts as {a} instead of {b}.", { a: dec(stake.pen), b: dec(stake.nopen) });
+  sb.hidden = !stake;
+  sb.textContent = stake ? dec(stake.pen) : "";
+  sb.classList.toggle("used", !!(stake && stake.used));
+  $("noteBtn").title = say;
+  $("noteBtn").setAttribute("aria-label", tr("Pencil") + (say ? ". " + say : ""));
   // The line below the numbers: the chain tool's hint; guidance on use (tap a cell, which numbers a
   // cell can have, etc.) only for new players (the first BEGINNER_GAMES games), not for those who know the game.
   $("padhint").textContent = solved
@@ -128,7 +139,7 @@ function renderPad() {
   renderSup(); // Suppose's button and bar (suppose.js)
   ["noteBtn", "chainBtn", "eraseBtn", "undoBtn", "hintBtn"].forEach((id) => ($(id).disabled = solved));
   if (chainOn()) $("eraseBtn").disabled = true; // the colours have their own Clear
-  if (sup) $("hintBtn").disabled = true; // no hint inside an assumption
+  if (sup && !trainTask()) $("hintBtn").disabled = true; // no hint inside an assumption (a training task has its own)
   $("hintBtn").hidden = !!(meta && (meta.camp || meta.trial)); // the campaign and the timed trials have no hints
   $("noteBtn").hidden = $("chainBtn").hidden = !!(meta && meta.trial); // ... and a trial has no pencil, nor colours, nor Suppose
   $("eraseBtn").hidden = $("undoBtn").hidden = !!(meta && meta.trial && meta.trial.fl === "hard"); // hardcore: nothing to correct
@@ -137,7 +148,7 @@ function renderPad() {
 // the campaign; elsewhere the technique would give the puzzle away), or the daily puzzle; nothing in Manual
 function gameSubText() {
   if (!meta) return "";
-  if (meta.train) return tr("Training · {tech}", { tech: TT.lower(meta.train.L) });
+  if (meta.train) return tr("Training · {tech}", { tech: TT.targetLower(meta.train.L) });
   if (meta.camp) return tr("Campaign · {tech}", { tech: TT.lower(meta.camp.L) });
   if (meta.trial) return modeName("trial") + " · " + trialName(meta.trial.fl);
   if (meta.daily) return tr("Daily");
@@ -176,7 +187,7 @@ function setMsg(text, kind) {
   m.className = "msg " + (kind || "");
 }
 
-// ---------- input, shared by the main game and the practice screens (drill.js, games.js)
+// ---------- input, shared by the main game and the small boards (the campaign's examples, the guides)
 // Fast taps: we react to pointerdown, not click. A click needs the finger to be lifted on the same element,
 // and both the number buttons and the grid are redrawn after every tap, so fast taps got lost.
 function fastTap(node, fn) {
@@ -198,12 +209,6 @@ function svgCellAt(svg, cols, rows, e) {
   const c = Math.floor(x / 100),
     row = Math.floor(y / 100);
   return x < 0 || y < 0 || c >= cols || row >= rows ? -1 : row * cols + c;
-}
-// Number buttons as in the game: same look, same size on phone and tablet, data-d for the number
-function padButtonsHtml(top, disabled) {
-  let s = "";
-  for (let d = 1; d <= top; d++) s += `<button type="button" data-d="${d}"${disabled ? " disabled" : ""}>${d}</button>`;
-  return s;
 }
 
 // ---------- Region colours (setting "regionTint", off by default): every region gets one of six faint tints, and

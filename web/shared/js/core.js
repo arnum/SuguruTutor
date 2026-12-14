@@ -11,7 +11,8 @@ const noPen = () => settings.pencil !== "med";
 // the cells around it. Off, the pencil is just a pencil.
 const penHelp = () => settings.penHelp !== false;
 // The grade shown for the game in progress: as the setting. Nothing switches during play (since 2 Dec. 2026; before, the
-// heading switched to the grade with pencil at the third note): whether the game counts as with pencil is settled when it
+// heading switched to the grade with pencil at the third note; what the pencil does to the grade is on its button,
+// penStake): whether the game counts as with pencil is settled when it
 // ends (gradeFor). With the setting "with pencil" a game counts as with pencil from the start (decided 25 Nov. 2026).
 const gamePen = () => (typeof meta !== "undefined" && meta && meta.trial ? false : !noPen());
 const showNoPenTrial = () => typeof meta !== "undefined" && meta && meta.trial; // a timed trial has no pencil
@@ -22,6 +23,15 @@ const PEN_MIN = 3; // this many pencil notes before a game counts as played with
 // null: the game from before the app stored it. penOn: played with the setting "with pencil", so it counts as with pencil
 // whether or not notes were written (the calibration in tools/grade still goes by the notes actually written)
 const penUsed = (g) => (g.pen == null ? null : g.pen >= PEN_MIN || !!g.penOn);
+// What the pencil does to this puzzle's grade, on the pencil's button (back 14 Dec. 2026; the heading still does not
+// switch during play): { pen, nopen, used }. used: enough notes are written, so the game counts as with pencil. null when
+// there is nothing to tell: the same grade, a game that is over, training (it counts in nothing), the setting "with
+// pencil" (it counts so from the start) or a Suppose (which has its own grade)
+function penStake() {
+  if (!P || !P.grade || !P.grade.np || solved || !meta || meta.trial || meta.train || meta.sups || !noPen()) return null;
+  if (dec(P.grade.np.value) === dec(P.grade.value)) return null;
+  return { pen: P.grade.value, nopen: P.grade.np.value, used: (meta.pen || 0) >= PEN_MIN };
+}
 // The grade that matches how the game was played: with pencil (3+ notes), without, or, for games from before pencil use was
 // recorded, as you used to play (g.tg: the grade the weights are fitted to, so their numbers are the same as before).
 const gradeFor = (g) => {
@@ -78,7 +88,6 @@ const DOW = [tr("Sun"), tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), t
 const DOW_LONG = [tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")];
 const $ = (id) => document.getElementById(id);
 const svg = $("grid");
-const NS = "http://www.w3.org/2000/svg";
 const FRAMED = (() => {
   try {
     return window.self !== window.top;
@@ -102,11 +111,17 @@ const tldr = (short, full, cls = "") => `<details class="tldr${cls ? " " + cls :
 const GUEST_AWAY = 30 * 60000;
 let GUEST = false,
   GUEST_ENDED = false; // ended by itself at start: say so once
+// Test mode (14 Dec. 2026): the whole app runs on a copy of your data (copyForTest, data.js), so everything works as
+// normal, the statistics too, and nothing done in it reaches your own. Your own keys are neither read nor written until it
+// ends; then the copy is deleted. Unlike guest mode it never ends by itself. TEST: { on, notes: the uncopied debug notes
+// when it started }, or null.
+const TEST = store.get("test", null);
+if (TEST) DATA_NS = "test.";
 (() => {
-  const st = store.get("guest", null);
+  const st = TEST ? null : store.get("guest", null);
   if (!st || !st.on) return;
   if (Date.now() - (st.last || 0) > GUEST_AWAY) {
-    wipeGuest();
+    wipeKeys("guest.");
     store.del("guest");
     GUEST_ENDED = true;
     return;
@@ -366,8 +381,9 @@ function syncClock() {
 }
 
 // ---------- Navigation between screens
-const ORDER = { home: 0, new: 1, stats: 1, settings: 1, camp: 1, practice: 1, trial: 2, guide: 2, game: 2, tools: 3, drill: 3 };
-let backTo = "home";
+const ORDER = { home: 0, new: 1, stats: 1, settings: 1, camp: 1, practice: 1, trial: 2, guide: 2, game: 2, tools: 3 };
+let backTo = "home",
+  backSheet = null; // opens the sheet again that a link to the guide was on
 function go(v, opts = {}) {
   const prev = view;
   hideTip();
@@ -376,6 +392,7 @@ function go(v, opts = {}) {
   el.classList.add("active", opts.back || ORDER[v] < ORDER[prev] ? "back" : "fwd");
   if (!opts.back && v !== "home") backTo = prev === v ? backTo : prev;
   view = v;
+  if (v !== "guide" && v !== "tools") backSheet = null; // left another way than by Back (Practise in the guide)
   window.scrollTo(0, 0);
   if (v === "home") renderHome();
   if (v === "new") renderNew();
@@ -384,6 +401,7 @@ function go(v, opts = {}) {
   if (v === "camp") renderCamp();
   if (v === "trial") renderTrial();
   if (v === "practice") renderPractice();
+  if (v === "guide") renderGuide();
   if (v === "tools") renderToolGuide();
   if (v === "game") renderAll();
   syncClock();
@@ -391,7 +409,16 @@ function go(v, opts = {}) {
 }
 document
   .querySelectorAll("[data-back]")
-  .forEach((b) => (b.onclick = () => go((view === "guide" || view === "tools") && backTo === "game" ? "game" : "home", { back: true })));
+  .forEach(
+    (b) =>
+      (b.onclick = () => {
+        // the help pages go back to where they were opened, and to the sheet the link was on (guide.js openGuide)
+        const help = view === "guide" || view === "tools",
+          sheet = help ? backSheet : null;
+        go(help && backTo !== "guide" && backTo !== "tools" ? backTo : "home", { back: true });
+        if (sheet) sheet();
+      }),
+  );
 
 // ---------- Sheets, toast and tooltip
 let sheetToken = 0,

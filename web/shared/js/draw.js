@@ -14,18 +14,24 @@
 //   v, what is shown on top (all optional):
 //     fill       {cell: colour}: the state (selection, the selected cell's neighbours, the same number)
 //     pattern, target, bad   cells (arrays or sets): the teaching highlights (the pattern, the cells it changes, a contradiction)
-//     cand, strike           {cell: mask}: the options in a cell, the struck ones in red
-//     hypo       {cell: number}: an assumption and what follows from it (teal, in a dashed ring); hypoStart: the cell it
-//                starts from (a solid ring); hypoNew: when given, only these get the dashed ring (the rest are plain teal
-//                numbers: earlier stages of a long what-if), and an assumed number that does the work (work) is ringed solid;
-//                hypoCol: its colour (both ways: one colour per way), teal by default
+//     cand, strike           {cell: mask}: the options in a cell, the struck ones in red. A cell with two options shows
+//                them side by side and larger: "it is this or that" is what most explanations turn on
+//     hypo       {cell: number}: an assumption and what follows from it, in Suppose's colour as in the game: plain numbers,
+//                and a ring on the one it starts from (hypoStart). hypoWay 2: the other way, in its colour
+//     tone       {cell: 0 to 1}: how strong an assumed number stands, as a mark in its way's colour: 1 is filled (it
+//                counts), less is paler (it only follows; the paler, the later)
+//     ways       [[cell*16+d, …], […]]: the two ways of a chain (or of both ways), each from where they part to its end.
+//                Each has its colour (Suppose's one way and other way, a disc and a square), and only its end is
+//                filled, because only the ends count. No line joins them: it made the board harder to read. With digit (a chain of one number) the marks are large
+//     out        [[cell*16+d, …], […]]: what each step of the two ways rules out, struck in the way's colour
 //     head       {cell: number}: numbers placed in your head first (dashed)
 //     marks      [{c, v, col}]: circled numbers (the answer, the numbers to choose from)
-//     work       cells whose numbers do the work (rule the options out): a green ring around the number
+//     work       cells whose numbers do the work (rule the options out): blue, as the pattern
 //     opts       {cell: mask}: options that belong to the pattern, picked out in blue (the pair's two numbers)
 //     digit      only this number matters: the other options are drawn faintly
-//     outline    cells (or [{cells, col}]) whose outer border is drawn in colour: the region or house it is about
-//     links      [{from, to, col}]: arrows between cells (a chain, what follows from an assumption), in order
+//     outline    cells (or [{cells, col, way}]) whose outer border is drawn in colour: the region or house it is about;
+//                thinner for one that belongs to one of the ways
+//     links      [{from, to, col}]: arrows between cells (the nook's two cells)
 //     badges     {cell: n}: small step numbers in the corner, when the order matters
 //     reach      [{from, to}]: a shading from a number to a cell it rules out (under the numbers)
 //     focus      cells that play a part: the rest is dimmed
@@ -53,6 +59,21 @@ const notePos = (maxR) => (maxR >= 7 ? NOTE_POS9 : maxR >= 6 ? NOTE_POS6 : maxR 
 const asSet = (x) => (x instanceof Set ? x : new Set(x || []));
 const num = (x, y, size, weight, fill, txt, extra = "") =>
   `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-family="${FONT_UI}" font-weight="${weight}" font-size="${size}" fill="${fill}"${extra}>${txt}</text>`;
+// A mark in the colour of one way (a disc) or the other (a square): what is tried, and a chain's options. full: 1 filled,
+// less a paler fill, 0 only the outline (with the cell's own colour inside, over the chain's line).
+function wayMark(x, y, r, way, full, txt, struck) {
+  const col = `var(--sup${way === 2 ? "B" : "A"})`,
+    box = (size, extra) =>
+      way === 2
+        ? `<rect x="${x - size}" y="${y - size}" width="${2 * size}" height="${2 * size}" rx="${(size * 0.3).toFixed(1)}" ${extra}/>`
+        : `<circle cx="${x}" cy="${y}" r="${size}" ${extra}/>`,
+    size = way === 2 ? r * 0.9 : r; // as large to the eye as the disc
+  return (
+    (full === 1 ? box(size, `fill="${col}"`) : full ? box(size, `fill="${col}" fill-opacity="${full}"`) : box(size, `fill="var(--cell)" stroke="${col}" stroke-width="${r > 20 ? 4 : 2.5}"`)) +
+    num(x, y + 1, Math.round(r * 1.4), full === 1 ? 800 : 700, full === 1 ? "var(--onaccent)" : col, txt) +
+    (struck ? `<line x1="${x - r}" y1="${y + r * 0.85}" x2="${x + r}" y2="${y - r * 0.85}" stroke="var(--bad)" stroke-width="${r > 20 ? 7 : 3.5}" stroke-linecap="round"/>` : "")
+  );
+}
 const ringAt = (x, y, r, col, w, dash) => `<circle cx="${x + 50}" cy="${y + 50}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
 
 function boardParts(b, v = {}) {
@@ -78,6 +99,29 @@ function boardParts(b, v = {}) {
     badges = v.badges || {},
     focus = v.focus && v.focus.length ? asSet(v.focus) : null,
     ucol = v.ucol || {},
+    ways = v.ways || [],
+    wayOut = v.out || [],
+    byWay = (lists) => new Map(lists.flatMap((w, i) => w.map((k) => [k, i + 1]))),
+    wayOf = byWay(ways),
+    outOf = byWay(wayOut),
+    wayFull = new Set(ways.map((w) => w[w.length - 1])),
+    // a cell in a chain shows only the numbers that play a part there, large: one in the middle, or two side by side (the
+    // cell's two options). Small, at their own places, only when the cell also loses other options.
+    wayNums = (i) => {
+      const own = [];
+      for (let d = 1; d <= 9; d++) if (wayOf.has(i * 16 + d) || outOf.has(i * 16 + d)) own.push(d);
+      if (!own.length || [1, 2, 3, 4, 5, 6, 7, 8, 9].some((d) => (strike[i] || 0) & (1 << d) && !own.includes(d))) return null;
+      const opt = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (cand[i] || 0) & (1 << d)),
+        ds = opt.length === 2 && own.every((d) => opt.includes(d)) ? opt : own;
+      return ds.length > 2 ? null : ds;
+    },
+    bigWay = new Map([...new Set([...wayOf.keys(), ...outOf.keys()].map((k) => k >> 4))].map((i) => [i, wayNums(i)]).filter(([, ds]) => ds)),
+    bigAt = (i, d) => [bigWay.get(i).length === 1 ? 50 : d === bigWay.get(i)[0] ? 27 : 73, 50],
+    wayCol = (w) => `var(--sup${w === 2 ? "B" : "A"})`,
+    // a number ruled out on the way, at x, y: struck in the way's colour
+    outMark = (x, y, size, way, d) =>
+      num(x, y + 1, size, 500, "var(--ink)", d, ` opacity="0.75"`) +
+      `<line x1="${x - size * 0.5}" y1="${y + size * 0.42}" x2="${x + size * 0.5}" y2="${y - size * 0.42}" stroke="${wayCol(way)}" stroke-width="${size > 30 ? 6 : 4}" stroke-linecap="round"/>`,
     supRing = v.supRing || {},
     side = v.side || {};
   let cells = "",
@@ -95,14 +139,13 @@ function boardParts(b, v = {}) {
       val = values[i],
       given = !!givens[i];
     let f = fill[i] || baseFill(i, region, rows, cols, given);
-    if (pat.has(i)) f = "var(--pat)";
+    if (pat.has(i) || work.has(i)) f = "var(--pat)"; // blue: the reason (the pattern, the numbers that do the work)
     if (tgt.has(i)) f = "var(--tgt)";
     if (bad.has(i)) f = "var(--badbg)";
     cells +=
       `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${f}" data-i="${i}" class="cellbg"` +
       (v.aria ? ` role="gridcell" aria-label="${esc(tr("Row {r}, column {c}", { r: Math.floor(i / cols) + 1, c: (i % cols) + 1 }) + ", " + (val || tr("empty")))}"` : "") +
       `/>`;
-    if (val && work.has(i)) texts += ringAt(x, y, 42, "var(--why)", 5);
     if (val && given)
       texts += `<text x="${x + 50}" y="${y + 52}" text-anchor="middle" dominant-baseline="central" font-family="${FONT_GIVEN}" font-weight="800" font-size="64" fill="${color[i] || "var(--ink)"}">${val}</text>`;
     else if (val) {
@@ -115,26 +158,48 @@ function boardParts(b, v = {}) {
       const m = marks.get(i);
       texts += ringAt(x, y, 40, m.col, 6) + num(x + 50, y + 52, 56, 800, m.col, m.v);
     } else if (hypo[i] !== undefined) {
-      const hc = v.hypoCol || "var(--why)";
-      texts +=
-        (i === v.hypoStart
-          ? ringAt(x, y, 39, hc, 6)
-          : work.has(i)
-            ? ringAt(x, y, 39, "var(--why)", 6)
-            : !v.hypoNew || v.hypoNew.includes(i)
-              ? ringAt(x, y, 38, hc, 3, "5 6")
-              : "") + num(x + 50, y + 53, 52, 700, hc, hypo[i]);
-    }
-    else if (cand[i] !== undefined) {
+      const t = v.tone && v.tone[i],
+        gone = (strike[i] || 0) & (1 << hypo[i]);
+      if (t) texts += wayMark(x + 50, y + 50, t === 1 ? 34 : 31, v.hypoWay, t, hypo[i], gone);
+      else {
+        const hc = `var(--sup${v.hypoWay === 2 ? "B" : "A"})`; // as a Suppose in the game
+        texts += (i === v.hypoStart ? ringAt(x, y, 39, hc, 6) : "") + num(x + 50, y + 53, 52, 700, hc, hypo[i]);
+      }
+    } else if (bigWay.has(i)) {
+      const ds = bigWay.get(i),
+        two = ds.length > 1;
+      for (const d of ds) {
+        const k = i * 16 + d,
+          [px, py] = bigAt(i, d),
+          end = wayFull.has(k);
+        texts += outOf.has(k)
+          ? outMark(x + px, y + py, two ? 38 : 46, outOf.get(k), d)
+          : wayOf.has(k)
+            ? wayMark(x + px, y + py, (end ? 34 : 28) * (two ? 0.68 : 1), wayOf.get(k), end ? 1 : 0, d, (strike[i] || 0) & (1 << d))
+            : num(x + px, y + py + 1, 38, 500, "var(--ink)", d);
+      }
+    } else if (cand[i] !== undefined) {
+      const two = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => cand[i] & (1 << d)),
+        z = two.length === 2 ? 1.6 : 1; // larger
       for (let d = 1; d <= 9; d++) {
         if (!(cand[i] & (1 << d)) || !pos[d]) continue;
-        const [px, py] = pos[d],
+        const [px, py] = two.length === 2 ? [d === two[0] ? 27 : 73, 50] : pos[d],
           st = (strike[i] || 0) & (1 << d),
           mine = (opts[i] || 0) & (1 << d),
-          faint = v.digit && d !== v.digit && !st;
-        if (mine) texts += `<circle cx="${x + px}" cy="${y + py}" r="15" fill="var(--optbg)"/>`;
-        texts += num(x + px, y + py, st ? 26 : mine ? 25 : 23, st || mine ? 700 : 500, st ? "var(--bad)" : mine ? "var(--you)" : "var(--ink)", d, faint ? ` opacity="0.3"` : "");
-        if (st) texts += `<line x1="${x + px - 13}" y1="${y + py + 11}" x2="${x + px + 13}" y2="${y + py - 11}" stroke="var(--bad)" stroke-width="3.5" stroke-linecap="round"/>`;
+          way = wayOf.get(i * 16 + d),
+          faint = (ways.length || v.digit) && d !== v.digit && !st; // with a chain, the options that are not in it
+        if (outOf.has(i * 16 + d) && !st) {
+          texts += outMark(x + px, y + py, 26, outOf.get(i * 16 + d), d);
+          continue;
+        }
+        if (way) {
+          const full = wayFull.has(i * 16 + d);
+          texts += wayMark(x + px, y + py, full ? 18 : 16, way, full ? 1 : 0, d, st);
+          continue;
+        }
+        if (mine) texts += `<circle cx="${x + px}" cy="${y + py}" r="${15 * Math.min(z, 1.5)}" fill="var(--optbg)"/>`;
+        texts += num(x + px, y + py, (st ? 26 : mine ? 25 : 23) * z, st || mine ? 700 : 500, st ? "var(--bad)" : mine ? "var(--you)" : "var(--ink)", d, faint ? ` opacity="0.45"` : "");
+        if (st) texts += `<line x1="${x + px - 13 * z}" y1="${y + py + 11 * z}" x2="${x + px + 13 * z}" y2="${y + py - 11 * z}" stroke="var(--bad)" stroke-width="${3.5 * z}" stroke-linecap="round"/>`;
       }
     } else if (b.reveal && b.reveal[i]) texts += num(x + 50, y + 52, 44, 400, "var(--mute)", b.reveal[i], ` opacity="0.7"`);
     else if ((b.notes && b.notes[i]) || v.ucol) {
@@ -199,9 +264,9 @@ function boardParts(b, v = {}) {
       if (c === 0 || !set.has(i - 1)) d += `M${x} ${y}V${y + S}`;
       if (c === cols - 1 || !set.has(i + 1)) d += `M${x + S} ${y}V${y + S}`;
     });
-    if (d) lines += `<path d="${d}" stroke="${o.col || "var(--outline)"}" stroke-width="8" stroke-linecap="round" fill="none" pointer-events="none"/>`;
+    if (d) lines += `<path d="${d}" stroke="${o.col || "var(--outline)"}" stroke-width="${o.way ? 5 : 8}" stroke-linecap="round" fill="none" pointer-events="none"/>`;
   }
-  // arrows from cell to cell, slightly bent so a chain stays readable, with the head drawn at the end
+  // arrows from cell to cell, slightly bent, with the head drawn at the end
   for (const l of v.links || []) {
     const c = (k) => [(k % cols) * S + 50, Math.floor(k / cols) * S + 50],
       [x1, y1] = c(l.from),
@@ -223,7 +288,7 @@ function boardParts(b, v = {}) {
       tl = Math.hypot(tx, ty) || 1,
       hx = tx / tl,
       hy = ty / tl,
-      col = l.col || "var(--why)";
+      col = l.col || "var(--outline)";
     lines +=
       `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" pointer-events="none"/>` +
       `<path d="M${(ex + hx * 12).toFixed(1)} ${(ey + hy * 12).toFixed(1)}L${(ex - hx * 10 - hy * 10).toFixed(1)} ${(ey - hy * 10 + hx * 10).toFixed(1)}L${(ex - hx * 10 + hy * 10).toFixed(1)} ${(ey - hy * 10 - hx * 10).toFixed(1)}Z" fill="${col}" pointer-events="none"/>`;
@@ -235,7 +300,7 @@ function boardParts(b, v = {}) {
       ay = Math.floor(r.from / cols) * S + S / 2,
       bx = (r.to % cols) * S + S / 2,
       by = Math.floor(r.to / cols) * S + S / 2;
-    reach += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--why)" stroke-width="26" stroke-linecap="round" opacity="0.16" pointer-events="none"/>`;
+    reach += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--outline)" stroke-width="26" stroke-linecap="round" opacity="0.16" pointer-events="none"/>`;
   }
   // the answer of a hint: a ring in your colour (yellow is only for cells that lose options)
   if (v.answer != null && v.answer >= 0) lines += ringAt((v.answer % cols) * S, Math.floor(v.answer / cols) * S, 44, "var(--you)", 5);
@@ -252,45 +317,9 @@ function boardSvg(b, v = {}) {
   return `<svg viewBox="${p.viewBox}" role="img" aria-label="${esc(v.label || tr("The board before the move"))}">${p.inner}</svg>`;
 }
 
-// ---------- The legend under a board: the roles that are shown, each with its colour and shape, so the explanation can
-// point at them ("the blue cells") without explaining the colours in its sentences
-const ROLE_SWATCH = {
-  pattern: `<i class="lg cell" style="background:var(--pat)"></i>`,
-  opts: `<i class="lg opt"></i>`,
-  target: `<i class="lg cell" style="background:var(--tgt)"></i>`,
-  bad: `<i class="lg cell" style="background:var(--badbg)"></i>`,
-  work: `<i class="lg ring" style="border-color:var(--why)"></i>`,
-  hypo: `<i class="lg ring dash" style="border-color:var(--why)"></i>`,
-  head: `<i class="lg ring dash" style="border-color:var(--why)"></i>`,
-  outline: `<i class="lg box" style="border-color:var(--outline)"></i>`,
-  links: `<i class="lg arrow" style="color:var(--why)">→</i>`,
-  answer: `<i class="lg ring" style="border-color:var(--you);border-width:3px"></i>`,
-  strike: `<i class="lg strike">2</i>`,
-};
-function legendHtml(v, names) {
-  const has = (x) => x && (x instanceof Set ? x.size : Array.isArray(x) ? x.length : Object.keys(x).length);
-  const on = {
-    pattern: has(v.pattern),
-    opts: has(v.opts),
-    target: has(v.target),
-    bad: has(v.bad),
-    work: has(v.work),
-    hypo: has(v.hypo),
-    outline: has(v.outline),
-    links: has(v.links),
-    strike: has(v.strike) && Object.values(v.strike).some(Boolean),
-  };
-  const items = Object.keys(names || {})
-    .filter((k) => on[k] || k === "answer")
-    .map((k) => `<span>${k === "hypo" && v.hypoCol ? ROLE_SWATCH.hypo.replace("var(--why)", v.hypoCol) : ROLE_SWATCH[k] || ""}${esc(names[k])}</span>`);
-  return items.length ? `<div class="legend">${items.join("")}</div>` : "";
-}
-
 // ---------- An explanation's text: without cell names, pointing at the board (say), or with them when the setting "Cell
 // names in explanations" is on (text, which is also what screen readers get)
 const viewText = (v) => (!v ? "" : settings.coords || !v.say ? v.text || "" : v.say);
-// The legend's names for a view (from the tutor), only when the explanation points at the board
-const viewLegend = (v) => (!v || !v.legend || settings.coords || !v.say ? "" : legendHtml(v, v.legend));
 // The teaching layers of an explanation view (a hint's step) for boardParts/boardSvg
 function viewLayers(hv) {
   if (!hv) return {};
@@ -302,8 +331,10 @@ function viewLayers(hv) {
     strike: hv.strike,
     hypo: hv.hypo,
     hypoStart: hv.hypoStart,
-    hypoNew: hv.hypoNew,
-    hypoCol: hv.hypoCol,
+    hypoWay: hv.hypoWay,
+    tone: hv.tone,
+    ways: hv.ways,
+    out: hv.out,
     work: hv.work,
     opts: hv.opts,
     digit: hv.digit,

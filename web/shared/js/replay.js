@@ -1,7 +1,7 @@
 "use strict";
 // ---------- Step through a finished game (3 Dec. 2026): your own moves in your order, the board just before each one, and
-// the hint the game would have given there (the cheapest way to the next number), shown as in the game: the nudge, the
-// steps, the answer. The moves worth a look are marked in a strip, and ‹‹ ›› jump between them.
+// the hint the game would have given there (the cheapest way to the next number), with its number first and then the
+// steps that lead to it (in the game a hint leads up to the number; here it is known). The moves worth a look are marked in a strip, and ‹‹ ›› jump between them.
 // Opened from the solved page, the route analysis (so also after campaign, trial and training boards) and a game in the
 // statistics, for any game that kept its moves and its puzzle.
 
@@ -173,10 +173,10 @@ function showReplay(g, back, start) {
                   ? tr("The hint leads to {cell} = {v} instead: {tech}.", { cell: nm(h.cell), v: h.v, tech: TT.lower(h.hardestLevel) })
                   : tr("The hint leads to {num} instead: {tech}.", { num: cvTag(nm, h.cell, h.v, "var(--you)"), tech: TT.lower(h.hardestLevel) })
             }</p>` +
-            `<div class="rpboard">${stepsHtml(P2, known, h, { c: h.cell, v: h.v, col: "var(--you)" }, {}, { nudge: true })}</div>` +
-            (GAME.guide && TT.guide(h.hardest) ? `<button class="link" type="button" data-guide="${h.hardest}">${tr("Read about {tech} in the guide", { tech: inText(TT.label(h.hardest)) })}</button>` : "");
+            `<div class="rpboard">${stepsHtml(P2, known, h, { c: h.cell, v: h.v, col: "var(--you)" })}</div>` +
+            (guideHas(h.hardest) ? `<button class="link" type="button" data-guide="${h.hardest}">${tr("Read about {tech} in the guide", { tech: inText(TT.label(h.hardest)) })}</button>` : "");
         }
-        body.querySelectorAll("[data-guide]").forEach((x) => (x.onclick = () => openGuide(+x.dataset.guide)));
+        body.querySelectorAll("[data-guide]").forEach((x) => (x.onclick = () => openGuide(+x.dataset.guide, () => showReplay(g, back, k))));
         body.querySelectorAll(".mswitch button").forEach(
           (x) =>
             (x.onclick = () => {
