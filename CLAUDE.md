@@ -96,11 +96,12 @@ Building is on hold until the user asks for a build; collect changes under `## N
   (`solveProfile`), on which the grade is priced. A puzzle's technique is the hardest on that route.
 - **Skill, Performance, Focus:** the statistics model, one file each behind one interface (`skill.js`, `perf.js`,
   `focus.js`; what they share in `statmodel.js`). Skill is what you can do (on the grade scale): **comfortable up to**
-  (Danish "Komfortabelt op til"), the grade where 1 game in 4 has a **struggle**, plus your speed on the hard steps.
-  A struggle is a long search in seconds (a hard step that needed help or took over 3 × your usual hard step); being
-  **stuck** is slow for that technique (the move judgement, teaching): two words, two things. Skill models live side
-  by side (`SKILL_MODELS`), one in use. Performance how one game went (on the grade scale), Focus your concentration
-  on the easy moves (100 = your usual). In Danish the three are names, capitalised everywhere ("din Færdighed").
+  (Danish "Komfortabelt op til"), the grade where 1 game in 4 has a **struggle** (Danish "modstand"; "udfordring" is
+  Challenge's), plus your speed on the hard steps. A struggle is a long search in seconds (a hard step that needed
+  help or took over 3 × your usual hard step); being **stuck** is slow for that technique (the move judgement,
+  teaching): two words, two things. Skill models live side by side (`SKILL_MODELS`), one in use. Performance how one
+  game went (on the grade scale), Focus your concentration on the easy moves (100 = your usual). In Danish the three
+  are names, capitalised everywhere ("din Færdighed").
 - **Your normal** and **the place:** a game's expected time is the median of your normal (the model's draws), with its
   range; a time is told by its place in that range ("faster than 70 % of your normal"), never as a share of it.
 - **The modes:** Manual, Relax, Challenge, Learn, each with its own aim: Relax flow, where 1 game in 10 is a struggle

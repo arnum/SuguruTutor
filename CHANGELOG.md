@@ -5,7 +5,7 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
-## Next build
+## 2026-12-18a
 
 ### Changed
 - **Autopencil, a switch in the pencil's bar** (as the New York Times' auto-candidate mode). On, every empty cell shows
@@ -251,7 +251,8 @@ changes.
 - **Errors in the model are counted and shown on Debug** (`R.err`): a game the model could not seal kept its old seal
   without a word, and a failed "practise next" fell back to the campaign without one.
 - **Danish names the indices with a capital letter everywhere** ("din Færdighed", 3 of 12 had it, like "dit Fokus"),
-  and `check_lang.py` catches one in lower case.
+  and `check_lang.py` catches one in lower case. A struggle is "modstand" (the puzzle puts up resistance): "besvær"
+  read as made up, and "udfordring", the closest word, is Challenge's.
 - **The simulated players' games have a grade** (`sim.js`). The struggle model reads each game's grade, and every
   simulated game had none (so 0). They now carry the puzzle's grade and play it as the fitted typical player does
   (longer searches before the easy moves, the reference time by grade), as `realpath.js` already did. `sim.js` and
