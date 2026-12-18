@@ -5,6 +5,47 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-18b
+
+### Changed
+- **Skill reads one fitted curve, not grade buckets.** The chance that a game is a struggle rises with the grade as a
+  logistic (as in Elo and the Rasch model), fitted to your 100 hardest games (those your usual hard step comes from),
+  each at its own grade, recent ones weighing more. You are comfortable up to where it reaches 1 game in 4. No buckets
+  and no cap: above your games the curve is an estimate. On your record: Skill 6.53 (5.92–7.14), comfortable up to
+  6.54 (6.55 with the buckets), 70 % of games a struggle at grade 9. Why: the buckets' edges and pooling, the cap at
+  your 12 hardest games and Challenge's fallback all go; on games left out of the fit the curve predicts better (log
+  loss 0.410 against 0.418). Its width (2.7 grades from 1 in 4 to 3 in 4) is your record's and fixed: 100 games do
+  not hold one of their own.
+- **The Skill tab draws the curve with its band:** solid where you have games, dashed above them, each game a tick (a
+  struggle at the top, none at the bottom; pale if not among your 100 hardest), the level with its band, and where
+  Relax and Challenge aim. A tap on a grade gives its share with the band ("at grade 8: 51 % (31–72 %)").
+- **Relax and Challenge sit at fixed distances from your level:** Relax 1.35 under it (1 game in 10 a struggle),
+  Challenge 0.50 over it (1 in 3). On your record 5.19 and 7.04 (5.36 and 6.77).
+- **Skill's band comes from the curve:** the uncertainty of its middle, a game of 30 days ago giving half a game's
+  certainty, joined with speed's; no random draws.
+
+### Fixed
+- **Autopencil's mark in the charts is a star.** It was a hexagon, which at the size of a chart's dots on a phone
+  (about 9 px) could not be told from the disc of a game without an aid.
+
+### Changed (behind the scenes)
+- **Why your 100 hardest games** (`reqs.js`, 18 Dec.): Skill is what you can do, not what you play. Fitted to all
+  your games, the one shape let far grades move the level: 300 easy games without a struggle lifted it 0.45, and in a
+  Challenge run the few games above grade 7 flattened the top until the aim ran off (a move of 20.9). Weights by the
+  density of games (+0.44 to +0.49), micro buckets (5 to 7 checks failed), a fixed width on all games (easy games
+  +1.75) and weights halving by rank (+0.65, +0.22) did not stop it. From your 100 hardest: easy games ±0.00, Relax for
+  120 days −0.07 (−0.32 with the buckets), all 12 checks pass. Why 100: 50 and 75 are too few (30 games at the level
+  as played move it −0.32 and +0.34), 150 and 200 reach down to where Relax plays (Relax ends −0.11 and −0.29).
+- **The Challenge run plays a player who does not change.** It replayed your own games near the aim: circular, and
+  above your games unrealistic (with two games above grade 8 to replay, copies of one filled your hardest 100 and
+  jumped your usual from 148 s to 247 s, a move of 6.1). Now a game at the aim is a struggle with the chance the curve
+  gives it at the start, so the run tests the mode's loop: at most 0.08 a game, and the level ends inside its band.
+- **The simulated players:** `sim.js` 34 of 34 (the same player on 5×5 and 7×7 now 0.06 apart, 0.46 with the
+  buckets); `realpath.js` 16 of 16 on one saved pool of puzzles (its pool otherwise changes with the machine's load:
+  TODO.md); the app's runs in both languages without errors. `SM.V` 2026-12-18a, so every seal is rebuilt.
+- **Debug's struggle model numbers:** the curve's middle and width, the level with its band, the modes, and how well
+  the curve fits (log loss against one share for every grade).
+
 ## 2026-12-18a
 
 ### Changed

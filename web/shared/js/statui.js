@@ -393,8 +393,9 @@ function focusNoteHtml(g) {
 // ---------- Charts
 const CW = 320;
 // A game's dot by its aid (7 Dec. 2026; its shape is in grade.js AIDS): no aid a disc, colours a diamond, pencil a
-// square, Autopencil a hexagon, Suppose a triangle; with a hint the same shape hollow. So games with the same aid can be
-// compared in every chart.
+// square, Autopencil a star, Suppose a triangle; with a hint the same shape hollow. So games with the same aid can be
+// compared in every chart. The shapes differ by outline, not by corners: at about 9 px on a phone a hexagon (Autopencil's
+// until 18 Dec.) was a disc.
 function aidDot(cx, cy, g, fill, r = 4, edge = "var(--cell)") {
   return aidShape(cx, cy, aidTools(g), !!(g.hints || g.revealed), fill, r, edge);
 }
@@ -414,10 +415,13 @@ function aidShape(cx, cy, a, hint, fill, r = 4, edge = "var(--cell)") {
     const k = r * 0.92;
     return `<rect x="${(cx - k).toFixed(1)}" y="${(cy - k).toFixed(1)}" width="${(2 * k).toFixed(1)}" height="${(2 * k).toFixed(1)}" rx="1" fill="${f}" stroke="${st}" stroke-width="${w}"/>`;
   }
-  if (dot === "hexagon") {
-    const k = r * 1.1,
-      pt = (i) => `${(cx + k * Math.cos((Math.PI / 3) * i)).toFixed(1)} ${(cy + k * Math.sin((Math.PI / 3) * i)).toFixed(1)}`;
-    return p(`M${[0, 1, 2, 3, 4, 5].map(pt).join("L")}Z`);
+  if (dot === "star") {
+    const pt = (i) => {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5,
+        k = r * (i % 2 ? 0.68 : 1.5);
+      return `${(cx + k * Math.cos(a)).toFixed(1)} ${(cy + k * Math.sin(a)).toFixed(1)}`;
+    };
+    return p(`M${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(pt).join("L")}Z`);
   }
   if (dot === "triangle") {
     const k = r * 1.25;
@@ -831,62 +835,86 @@ function skillPanel() {
     `<table class="data"><tr><td>${tr("Comfortable up to")}</td><td class="num"><b>${gr1(sk.level)}</b></td></tr>` +
     `<tr><td>${tr("Speed")}</td><td class="num"><b>${sgn1(sk.speed)}</b></td></tr></table>` +
     `</div>`;
-  if (sk.line && sk.line.length) html += struggleHtml(sk);
+  if (sk.share) html += struggleHtml(sk);
   html += `<div class="panelcard"><h3>${tr("Techniques")}</h3>${practiseHtml(R)}${ladderHtml(R)}</div>`;
   return html;
 }
 
-// Skill's struggle curve (the struggle model, skill.js), as Skill reads it: per grade, the share of your games with a
-// struggle (a dot per grade, its size the games; recent games weighing more), the line through them that only rises,
-// where it reaches 1 game in 4 (comfortable up to), the cap (the mean grade of your hardest games) and the modes' aims
+// Skill's struggle curve (the struggle model, skill.js), as Skill reads it: the chance that a game at a grade is a
+// struggle, fitted to your hardest games, with its band (9 in 10); solid where you have games, dashed beyond them (the
+// estimate); each game a tick (a struggle at the top, none at the bottom, older ones fainter, pale if not among the
+// games the curve reads); where it reaches 1 game in 4 (comfortable up to) with that level's band, and the modes' aims
 function struggleHtml(sk) {
-  const H = 160,
+  const H = 170,
     X0 = 34,
     RM = 14,
-    T = 12,
+    T = 14,
     B = 30,
-    gs = sk.grades,
-    line = sk.line,
+    gs = sk.games.map((e) => e[0]),
+    lo = Math.min(...gs),
+    top = Math.max(...gs),
     relax = smModeAim(sk, "relax").grade,
     chal = smModeAim(sk, "challenge").grade;
-  const g0 = Math.floor(line[0].g),
-    g1 = Math.ceil(Math.max(gs[gs.length - 1].k + 1, sk.shown || 0, chal || 0));
-  const x = (g) => X0 + ((g - g0) / Math.max(1, g1 - g0)) * (CW - X0 - RM),
-    y = (p) => T + (H - T - B) * (1 - p);
+  const g0 = Math.floor(Math.min(lo, relax)),
+    g1 = Math.min(Math.ceil(Math.max(top + 1, chal, sk.mid)), Math.ceil(top) + 3);
+  const x = (g) => X0 + ((Math.min(g1, Math.max(g0, g)) - g0) / Math.max(1, g1 - g0)) * (CW - X0 - RM),
+    y = (p) => T + (H - T - B) * (1 - p),
+    pts = (a, b, f) => {
+      const r = [];
+      for (let g = a; g <= b + 1e-9; g += 0.05) r.push(x(g).toFixed(1) + "," + y(f(g)).toFixed(1));
+      return r.join(" ");
+    };
   let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Struggles by grade"))}">`;
   for (const v of [0, 0.25, 0.5, 0.75, 1])
     s += `<line x1="${X0}" x2="${CW - RM}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${pc0(100 * v)} %</text>`;
   for (let k = g0; k <= g1; k++) s += `<text x="${x(k)}" y="${H - 16}" font-size="10" text-anchor="middle" fill="var(--mute)">${k}</text>`;
-  // beyond your hardest games (the cap: the level stops there)
-  if (sk.shown != null && sk.shown < g1) s += `<rect x="${x(sk.shown)}" y="${y(1)}" width="${x(g1) - x(sk.shown)}" height="${y(0) - y(1)}" fill="var(--grid)" opacity="0.5"/>`;
-  // the modes' aims, named at the top (Relax to the left of its line, Challenge to the right)
-  const aim = (g, t, a) => (g != null ? `<line x1="${x(g)}" x2="${x(g)}" y1="${y(1)}" y2="${y(0)}" stroke="var(--mute)" stroke-dasharray="1 3"/><text x="${x(g) + (a === "end" ? -3 : 3)}" y="${T - 2}" font-size="9" text-anchor="${a}" fill="var(--mute)">${esc(t)}</text>` : "");
-  s += aim(relax, tr("Relax"), "end") + aim(chal, tr("Challenge"), "start");
-  // the curve Skill reads
-  s += `<polyline points="${line.map((p) => x(p.g) + "," + y(p.r)).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2.5" stroke-linejoin="round"/>`;
-  for (const p of line.slice(1)) s += `<circle cx="${x(p.g)}" cy="${y(p.r)}" r="2.5" fill="var(--you)"/>`;
-  // each grade's share
-  for (const q of gs) {
-    const tip = tr("grade {k}: a struggle in {s} of {n} games ({p} % with recent games counting more)", { k: q.k, s: q.struggles, n: q.games, p: pc0((100 * q.y) / q.n) });
-    s +=
-      `<circle cx="${x(q.k + 0.5)}" cy="${y(q.y / q.n)}" r="${Math.min(8, 2 + Math.sqrt(q.games) / 1.5).toFixed(1)}" fill="var(--ink)" opacity="0.45"/>` +
-      `<rect x="${x(q.k)}" y="${T}" width="${x(q.k + 1) - x(q.k)}" height="${H - T - B}" fill="transparent" data-tip="${esc(tip)}"/>`;
+  // the curve's band, then the curve: solid where you have games, dashed beyond (the estimate)
+  const up = [],
+    dn = [];
+  for (let g = g0; g <= g1 + 1e-9; g += 0.05) {
+    const b = sk.shareBand(g);
+    up.push(x(g).toFixed(1) + "," + y(b[1]).toFixed(1));
+    dn.unshift(x(g).toFixed(1) + "," + y(b[0]).toFixed(1));
   }
-  // comfortable up to
-  const lq = sk.share != null ? sk.share : SK.Q;
+  s += `<polygon points="${up.concat(dn).join(" ")}" fill="var(--you)" opacity="0.15"/>`;
+  // the modes' aims, named at the top (Relax to the left of its line, Challenge to the right)
+  const aim = (g, t, a) => `<line x1="${x(g)}" x2="${x(g)}" y1="${y(1)}" y2="${y(0)}" stroke="var(--mute)" stroke-dasharray="1 3"/><text x="${x(g) + (a === "end" ? -3 : 3)}" y="${T - 4}" font-size="9" text-anchor="${a}" fill="var(--mute)">${esc(t)}</text>`;
+  s += aim(relax, tr("Relax"), "end") + aim(chal, tr("Challenge"), "start");
   s +=
-    `<line x1="${x(sk.level)}" x2="${x(sk.level)}" y1="${y(0)}" y2="${y(lq)}" stroke="var(--ink)" stroke-dasharray="3 3"/>` +
-    `<circle cx="${x(sk.level)}" cy="${y(lq)}" r="3.5" fill="var(--ink)"/>` +
-    `<text x="${x(sk.level) + 6}" y="${y(lq) - 6}" font-size="11" font-weight="700" fill="var(--ink)">${gr1(sk.level)}</text>`;
+    `<polyline points="${pts(g0, Math.min(top, g1), sk.share)}" fill="none" stroke="var(--you)" stroke-width="2.5" stroke-linejoin="round"/>` +
+    (top < g1 ? `<polyline points="${pts(top, g1, sk.share)}" fill="none" stroke="var(--you)" stroke-width="2" stroke-dasharray="5 4"/>` : "");
+  // each game: a tick at the top (a struggle) or the bottom (none), older ones fainter, pale if the curve does not read it
+  for (const [g, st, w, read] of sk.games) {
+    const yy = st ? y(1) : y(0) - 7;
+    s += `<line x1="${x(g).toFixed(1)}" x2="${x(g).toFixed(1)}" y1="${yy}" y2="${yy + 7}" stroke="${read ? "var(--ink)" : "var(--mute)"}" stroke-width="1.2" opacity="${((read ? 0.12 : 0.06) + (read ? 0.5 : 0.2) * w).toFixed(2)}"/>`;
+  }
+  // each whole grade's share on the curve, as a tip
+  for (let k = g0; k <= g1; k++) {
+    const b = sk.shareBand(k),
+      v = { k, p: pc0(100 * sk.share(k)), a: pc0(100 * b[0]), b: pc0(100 * b[1]) },
+      tip = k > top ? tr("at grade {k}: about {p} % of your games a struggle ({a}–{b} %), an estimate beyond your games", v) : tr("at grade {k}: {p} % of your games a struggle ({a}–{b} %)", v),
+      xa = x(k - 0.5),
+      xb = x(k + 0.5);
+    s += `<rect x="${xa}" y="${T}" width="${Math.max(0, xb - xa)}" height="${H - T - B}" fill="transparent" data-tip="${esc(tip)}"/>`;
+  }
+  // comfortable up to, with its band
+  const lb = sk.levelBand;
+  if (lb[0] != null) s += `<line x1="${x(lb[0])}" x2="${x(lb[1])}" y1="${y(SK.Q)}" y2="${y(SK.Q)}" stroke="var(--ink)" stroke-width="6" stroke-linecap="round" opacity="0.2"/>`;
+  s +=
+    `<line x1="${x(sk.level)}" x2="${x(sk.level)}" y1="${y(0)}" y2="${y(SK.Q)}" stroke="var(--ink)" stroke-dasharray="3 3"/>` +
+    `<circle cx="${x(sk.level)}" cy="${y(SK.Q)}" r="3.5" fill="var(--ink)"/>` +
+    `<text x="${x(sk.level) + 6}" y="${y(SK.Q) - 6}" font-size="11" font-weight="700" fill="var(--ink)">${gr1(sk.level)}</text>`;
   s += `<text x="${X0}" y="${H - 2}" font-size="10" fill="var(--mute)">${tr("games with a struggle ↑ · grade →")}</text></svg>`;
   return (
     `<div class="panelcard"><h3>${tr("Struggles by grade")}</h3>` +
-    `<p>${tr("A struggle: a hard step you needed help with, or one that took far longer than your usual. You are comfortable up to the grade where 1 game in 4 has one, and no further than your hardest games.")}</p>` +
+    `<p>${tr("A struggle: a hard step you needed help with, or one that took far longer than your usual. You are comfortable up to the grade where 1 game in 4 has one.")}</p>` +
     s +
     `<div class="legendrow lg2">` +
     lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("the curve Skill reads")) +
-    lgi(`<i style="background:var(--ink);opacity:.45;border-radius:50%"></i>`, tr("a grade's games")) +
-    lgi(`<i style="background:var(--grid)"></i>`, tr("beyond your hardest games")) +
+    lgi(`<i style="background:var(--you);opacity:.2"></i>`, tr("its band, 9 in 10")) +
+    lgi(`<i style="background:repeating-linear-gradient(90deg,var(--you) 0 5px,transparent 5px 9px);height:2px"></i>`, tr("an estimate beyond your games")) +
+    lgi(`<i style="background:var(--ink);width:1.5px;height:9px;opacity:.6"></i>`, tr("a game: a struggle at the top, none at the bottom")) +
+    lgi(`<i style="background:var(--mute);width:1.5px;height:9px;opacity:.3"></i>`, tr("pale: not among your {n} hardest, which the curve reads", { n: SK.TOP })) +
     `</div></div>`
   );
 }
@@ -1232,22 +1260,23 @@ function skillModelsHtml(R, kv) {
     const cells = (z) => z.split("x").reduce((p, q) => p * q, 1),
       sizes = [...new Set(sg.map((e) => e[2]))].sort((a, b) => cells(a) - cells(b)),
       one = (q) => tr("1 in {n}", { n: Math.round(1 / q) }),
-      at = (q) => (st.at(q) != null ? gr1(st.at(q)) : tr("not within your games")),
-      aim = (m) => (smModeAim(st, m).on === "curve" ? gr1(smModeAim(st, m).grade) : tr("not within your games: {g}", { g: gr1(smModeAim(st, m).grade) }));
+      at = (q) => (st.at ? gr1(st.at(q)) : "–"),
+      lb = st.levelBand;
     html +=
       `<h4 class="dh">${tr("Your usual hard step")}</h4><table class="data">` +
       sizes.map((z) => kv(z.replace("x", "×"), fmtS(st.usual(z)) + " · " + tr("{n} games", { n: sg.filter((e) => e[2] === z).length }))).join("") +
       `</table><h4 class="dh">${tr("The struggle model's numbers")}</h4><table class="data">` +
       [
         [tr("A struggle: help, or a hard step longer than"), tr("{k} × your usual", { k: SK.LONG })],
-        [tr("Your usual hard step: from your hardest"), tr("{n} games", { n: SK.TOP })],
-        [tr("Comfortable up to: games with a struggle"), one(SK.Q) + " · " + at(SK.Q)],
-        [tr("At most: the mean grade of your hardest"), tr("{n} games", { n: SK_SHOWN }) + " · " + gr1(st.shown)],
-        [tr("Relax: games with a struggle"), one(SK.MODES.relax.q) + " · " + aim("relax")],
-        [tr("Challenge: games with a struggle"), one(SK.MODES.challenge.q) + " · " + aim("challenge")],
-        [tr("Half the games have a struggle from grade"), at(0.5)],
+        [tr("Your usual hard step and the curve: from your hardest"), tr("{n} games, {s} with a struggle", { n: Math.min(SK.TOP, sg.length), s: st.games.filter((e) => e[1] && e[3]).length })],
+        [tr("Games with a hard step"), tr("{n} games, {s} with a struggle", { n: sg.length, s: st.games.filter((e) => e[1]).length })],
+        [tr("Half your games are a struggle at"), gr1(st.mid)],
+        [tr("From 1 in 4 to 3 in 4 games with a struggle"), tr("{g} grades", { g: dec(SK.WIDTH, 1) })],
+        [tr("Comfortable up to: games with a struggle"), one(SK.Q) + " · " + at(SK.Q) + (lb[0] != null ? " (" + gr1(lb[0]) + "–" + gr1(lb[1]) + ")" : "")],
+        [tr("Relax: games with a struggle"), one(SK.MODES.relax.q) + " · " + at(SK.MODES.relax.q)],
+        [tr("Challenge: games with a struggle"), one(SK.MODES.challenge.q) + " · " + at(SK.MODES.challenge.q)],
         [tr("A game counts half after"), tr("{n} days", { n: SK.HALF })],
-        [tr("Games with a hard step"), tr("{n} games", { n: sg.length })],
+        [tr("How well the curve fits (log loss)"), st.fit ? tr("{a}; one share for every grade {b}", { a: dec(st.fit.loss, 3), b: dec(st.fit.flat, 3) }) : "–"],
       ]
         .map(([k, v]) => kv(k, v))
         .join("") +

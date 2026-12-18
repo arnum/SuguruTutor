@@ -162,18 +162,29 @@ Ideas from how others grade, run on the exports.
 
 ### Skill's struggle model: its conventions (since 17 Dec.)
 - **Set by judgement, not from data** (tools/stats/README.md): a struggle is help or a hard step over `LONG` = 3 × your
-  usual; your usual from your `TOP` = 100 hardest games; the level where 1 game in 4 has one (`Q`), at most the mean
-  grade of your 12 hardest games (3 ÷ Q, the rule of three); a game counts half after 30 days within its grade (`HALF`,
-  for speed too); Relax where 1 game in 10 has a struggle, Challenge where 1 in 3 has (`SK.MODES`). `LONG` sets the
-  level most: on the exports of 17 Dec. 4.4 at 2 ×, 6.3 at 3 ×, 7.1 at 4 ×.
+  usual; your usual and the curve from your `TOP` = 100 hardest games; the level where 1 game in 4 has one (`Q`); a
+  game counts half after 30 days (`HALF`, for speed too); Relax where 1 game in 10 has a struggle, Challenge where 1 in
+  3 has (`SK.MODES`). `LONG` sets the level most: on the exports of 17 Dec. 4.4 at 2 ×, 6.3 at 3 ×, 7.1 at 4 ×.
+- **The curve's width** (`WIDTH` = 2.7 grades from 1 in 4 to 3 in 4, 18 Dec.) is fitted on your record (all 240
+  games, the middle and the width together: 2.71) and then fixed: 100 games do not hold a width of their own (it
+  wandered from 1.5 to 2.7 between your 160th and 240th game). It sets the modes' distances (Relax 1.35 under the
+  level, Challenge 0.50 over it) and the estimate above your games. Refit it when the record has doubled, and from
+  other players' exports to see whether it is a player's or the grade scale's.
+- **Your hardest `TOP` = 100** (the games your usual and the curve read; what you can do, not what you play), measured
+  on your record (18 Dec., `reqs.js`): 50 and 75 are too few (30 games at the level as played move the level −0.32 and
+  +0.34, one game up to 0.46 and 0.33); 150 and 200 reach down to where Relax plays (your 150th hardest is at grade 5.4,
+  your 200th at 5.0, Relax at 5.19: 120 days of Relax end −0.11 and −0.29, and 300 easy games lift the level +0.36 at
+  200). The level is the same from 100 to 200 (6.53 to 6.54). The rule behind it: your `TOP`-th hardest game must stay
+  above Relax's games, and the set must hold enough struggles (25 of 100). As the record grows the edge rises (more
+  games near the level), so check again when it has doubled.
 - **A sanity check, not a fit:** the level should sit at or a little above the grades you choose yourself (games
   without a mode, not the daily, over the last 14 days; `needs.js`). On the exports of 17 Dec.: the level 6.6, your
   choice 5.7 over 36 games. A level below your choice says `LONG` is too short; one far above, too long. (Checking
   `LONG` against the struggles in Relax and Challenge games was circular: the curve is made from the same definition,
   so it fits itself for any `LONG`.)
-- **From grade 7 up** the curve rests on 6 games (the band 5.98 to 7.43): games there narrow it.
+- **From grade 7 up** you have 6 games (the level's band 5.96 to 7.12): games there narrow it.
 - **The modes' shares** (1 in 10 for flow, 1 in 3 for a stretch) are the user's choice of 17 Dec.: on your record
-  Relax 5.36 and Challenge 6.77. Whether Relax feels like flow and Challenge like a stretch is for you to say after a
+  Relax 5.19 and Challenge 7.04. Whether Relax feels like flow and Challenge like a stretch is for you to say after a
   few weeks of each.
 
 ### Easy games read quicker against the reference

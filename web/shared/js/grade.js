@@ -312,7 +312,7 @@ const AIDS = [
   { id: "none", name: tr("no aid"), with: "", grade: "none", dot: "disc" },
   { id: "colours", name: tr("colours"), with: tr("with colours"), grade: "none", dot: "diamond" },
   { id: "pencil", name: tr("pencil"), with: tr("with pencil"), grade: "pencil", dot: "square" },
-  { id: "auto", name: tr("Autopencil"), with: tr("with Autopencil"), grade: "pencil", dot: "hexagon" },
+  { id: "auto", name: tr("Autopencil"), with: tr("with Autopencil"), grade: "pencil", dot: "star" },
   { id: "suppose", name: tr("Suppose"), with: tr("with Suppose"), grade: "suppose", dot: "triangle" },
   { id: "hint", name: tr("hint"), with: "", grade: null, dot: null },
 ];

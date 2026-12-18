@@ -101,7 +101,8 @@ to, and which `reqs.js` checks on your record:
 - Skill measures capability, not speed alone; it compares with the grade.
 - Playing many easy games does not lower it, and a long stretch of Relax is not a sign of getting worse.
 - Struggling with games at your level lowers it; games a grade above without a struggle raise it.
-- It cannot pass what you have shown.
+- Above your games it is an estimate, with its band (no cap, the user's ruling, 18 Dec.).
+- It reads the games that show where you are: easy games do not move it, whatever their number.
 - **It is slow and never flips:** every game contributes a little; no single game moves the level by much (the user,
   17 Dec.: "The skill is not a fast parameter, it is meant to be slow. And NEVER flip/flop").
 
@@ -120,38 +121,49 @@ The parts:
   two answers a grade apart (6.94 found from the top, 3.51 from the bottom). Per size and in seconds, not against each
   step's reference: a long search is uncomfortable whatever the step, and against the reference the curve lay nearly
   flat (24 % of games at grades 4 and 5, 30 % at 6, 38 % at 7); in seconds it rises (14 %, 14 %, 28 %, 32 %).
-- **The curve**: per whole grade (by the grade the game was played at, `gradeFor`), the share of your games with a
-  struggle, a game weighing half for every `HALF` = 30 days before your last game: within a grade only, so a grade you
-  have not played keeps its share. It only rises: neighbouring grades whose shares fall are pooled by their weight into
-  one point at their grades' weighted middle (pool-adjacent-violators). Straight lines join the points, from none at
-  your lowest grade's lower edge; beyond your games there is no line. On your record (exports of 17 Dec.): 4.5: 5 %,
-  5.5: 11 %, 6.55: 25 % (grades 6 and 7 pooled), 8.5 and 10.5: 100 %. The Skill tab draws this line, the grades' shares
-  as dots, the level, the cap and the modes' aims.
-- **The level** ("comfortable up to") is where the line reaches `Q` = 1 game in 4, but no higher than **what you have
-  shown**: the mean grade of your 12 hardest games (3 ÷ Q, the rule of three: 12 games without a struggle show that
-  fewer than 1 in 4 struggle). Without a crossing, the cap; before any game with a hard step, `START` = 3. On your
-  record 6.55, the cap 7.43. A lucky game far up moves the cap by a twelfth of its distance (100 games at 5.0–5.2 and
-  one lucky 7.4: 5.20, then 5.38).
-- **Chosen over** (all measured on your record, 17 Dec.): bands that start at half a struggle weighing 5 games ("half
-  after five"), whose shares sank as your games faded and jumped at the bands' edges; fading by replacement, a smooth
-  line and a soft count, which jumped 16 to 23 times over 0.3 in a replay (100 easy games −0.50); a top-5 set; a
-  logistic fit, which has no upper bound for a player who never struggles. Every flip came from a hard edge: floored
-  windows, pooled flat runs read as several points, the k-th hardest game as a bound, the median jumping between equal
-  values, a crossing on a flat stretch. A pooled run read as one point at its middle (not as a flat stretch) is what
-  stopped the level sitting at the cap (7.43) on your record.
-- **The information limit:** near the level the share rises slowly (21 % at grade 6, 25 % at 7, 29 % at 7.5 on your
-  games), so the level is known to about ±8 ÷ √(games near it) grades: a bootstrap of your record gives 5.7 to 7.2,
-  whatever the method.
-- **The band (90 %)**: 200 draws of each grade's share (a Beta of its weighed games and struggles, plus a half each,
-  Jeffreys), pooled and crossed again and capped, and of speed (1.09 × `spreadHard` ÷ √(finds + K_OWN)). On your record
-  5.98 to 7.43.
+- **The curve** (since 18 Dec.): the chance that a game at a grade is a struggle, a logistic (as in Elo and the Rasch
+  model: the chance depends only on how far the grade is above you), fitted to your `TOP` = 100 hardest games (the
+  games your usual comes from), each at its own grade (the grade it was played at, `gradeFor`), a struggle or not, a
+  game weighing half for every `HALF` = 30 days before your last game. No buckets. One number is fitted: its
+  **middle**, where half your games are a struggle. Its **width**, the grades from 1 in 4 to 3 in 4, is `WIDTH` = 2.7,
+  your record's (fitted with the rest on all your games, 18 Dec.). Without a struggle, or without a game that was
+  none, among your hardest, there is no curve: as with no games, `START` = 3, and the modes go by your usual grade. On
+  your record (exports of 17 Dec.): middle 7.89; 17 % at grade 6, 32 % at 7, 51 % at 8, 70 % at 9. Above your games
+  the curve is the estimate: the Skill tab draws it dashed there, with its band, each game as a tick (a struggle at
+  the top; pale if not among your hardest), the level with its band and the modes' aims.
+- **The level** ("comfortable up to") is where the curve reaches `Q` = 1 game in 4: the middle less half the width.
+  No cap. On your record 6.54.
+- **Why your hardest games, and a fixed width** (measured with `reqs.js` on your record, 18 Dec.): a curve with one
+  shape for every grade lets games far from the level move it. Fitted to all your games, 300 easy games without a
+  struggle lifted the level 0.45 (fewer struggles at the bottom tilt the whole curve), and in a Challenge run the few
+  games above grade 7 flattened its top until the 1-in-3 point ran off (a move of 20.9). Neither the number of games
+  (weights by the density of your games near a grade, capped at 10, 30 or 100 games a grade: +0.44 to +0.49), micro
+  buckets (5 to 7 checks failed) nor a stronger pull on the width (easy games +1.25 to +1.75) stopped the tilt: any
+  weight on the easy games moves the level when they show fewer struggles than the curve expects (weights halving
+  for every 100 or 50 games harder: +0.65, +0.22). Read from your 100 hardest, easy games never reach the curve
+  (±0.00), and your 100th hardest (grade 5.8) is 0.8 under the level, so a game crossing that edge moved the level
+  0.29 at most. With the width fitted too, 100 games do not hold it (30 games a grade above without a struggle: −3.6
+  to +6.2 across draws), so it is fixed. Why 100 (TUNING.md): fewer is noisy, more reaches down to Relax's games.
+- **Chosen over** (on your record, 18 Dec.): the whole-grade buckets of 17 Dec. (shares pooled so they only rise,
+  straight lines between them, capped at the mean grade of your 12 hardest games). On games left out of the fit (10
+  parts, 5 times, all games) the logistic predicts better: log loss 0.410 against 0.418, and 0.430 for one share at
+  every grade; a quadratic fits the games fitted best (0.401) but those left out worse (0.411): its third number fits
+  noise; an exponential does as well as the logistic within your games (0.409) but reaches 100 % at 8.95. Grade
+  explains little of whether a game is a struggle, so the level is known only from many games: within your 100
+  hardest the curve's log loss is 0.514 against 0.523 for one share. Before 17 Dec.: bands that start at half a
+  struggle weighing 5 games, fading by replacement, a smooth line and a soft count (all flipped at hard edges), a
+  top-5 set.
+- **The band (90 %)**: the uncertainty of the middle (a game counting by its weight, so a game of 30 days ago gives
+  half a game's certainty), ± 1.645 of it around the level; the curve's band at every grade is the curve moved by as
+  much. Skill's band joins the level's and speed's (1.09 × `spreadHard` ÷ √(finds + K_OWN)) as the root of their
+  squares. On your record: the level 5.96 to 7.12, Skill 5.92 to 7.14 (the buckets': 5.98 to 7.43). No draws.
 - **Speed**: the middle-half mean of the logs of your hard finds (÷ reference) in all games (an easy game's finds are
   as much your speed, the user's ruling), recent ones weighing more by the same `HALF`, pulled towards the typical
   player by `K_OWN` = 10 finds' weight, in grades: log(typical ÷ yours) ÷ log `PER_GRADE`. On your record −0.01.
-- **The modes** (`smModeAim`, `SK.MODES`): Relax where 1 game in 10 has a struggle (never over the level), Challenge
-  where 1 in 3 has (never under it); where your games have not reached that share, a grade under the level and half a
-  grade over it. The curve alone, not speed. On your record 5.36 and 6.77. Without a curve (the techniques model, Sudoku,
-  4×4, the first games): Skill − 1 and + 0.5, or your usual grade.
+- **The modes** (`smModeAim`, `SK.MODES`): Relax where 1 game in 10 is a struggle, Challenge where 1 in 3 is, on the
+  curve: with its width fixed, Relax is half a width under the level (1.35) and Challenge 0.50 over it. The curve
+  alone, not speed. On your record 5.19 and 7.04. Without a curve (Sudoku, 4×4, the first games, no struggle yet):
+  your usual grade − 1 and + 0.5; on the techniques model, Skill − 1 and + 0.5.
 - **Practise next** (`smPractise`, the same for every model): the technique that held you up most against its own
   usual: per technique, the share of its steps that needed help or took more than `LONG` × that technique's median,
   recent games weighing more, counted as if 5 more had gone fine. Against the usual hard step of any kind, as before,
@@ -160,28 +172,33 @@ The parts:
 - **The record** (`R.sg`): one entry per game with a hard step, every game kept (until 17 Dec. 240 days): its end,
   grade as played, board size, help, its hard steps (technique, seconds, help) and its finds (÷ reference).
 - **The requirements on your record** (`reqs.js`, exports of 17 Dec.; games are your own, added after your last, 4 a
-  day): 100 easy games +0.05, 300 over 90 days +0.06 (the level +0.00 in both); 30 at the level as played +0.02; with
-  twice the time −0.43, with one hard step in four at 5 × −0.36; in half the time −0.07; 30 a grade above without a
-  struggle +0.70; your record game by game, the largest move of the level after game 40: 0.28; Challenge for 60 days
-  0.20 at most, Relax for 120 days 0.13 at most. **Fails:** after the 120 days of Relax, Skill is 0.32 lower (the
-  level 0.37), see below.
+  day; 18 Dec., the curve from your 100 hardest): 100 easy games +0.05, 300 over 90 days +0.06 (the level +0.00 in
+  both); 30 at the level as played +0.06; with twice the time −0.63, with one hard step in four at 5 × −0.61; in half
+  the time +0.11; 30 a grade above without a struggle +1.07; your record game by game, the largest move of the level
+  after game 40: 0.29; Relax for 120 days 0.00 at most, Skill at the end −0.07 (the level +0.00); Challenge for 60
+  days 0.08 at most, the level at the end +0.31, inside its band (on 8 more seeds −0.32 to +0.15, at most 0.17 a
+  game). All pass. The Challenge run plays a player who does not change (a game at the aim is a struggle with the
+  chance the curve gives it at the start), so it tests the mode's loop, the aim following the curve. Until 18 Dec. it
+  replayed your own games near the aim, which was circular and above your games unrealistic: with only two games
+  above grade 8 to replay, copies of one filled your hardest 100 and jumped your usual from 148 s to 247 s (a move of
+  6.1).
 - **Known: the yardstick re-judges your old games.** Every game is judged against your usual as it is now (judged once
   when added, the level depended on where the record began: 4.5 on the export of 17 Dec., whose older games had lost
-  their moves, against 6.4 on all exports). So whatever shortens your usual turns old games into struggles. Quicker hard
-  steps in your hardest games: 30 games at the level in half the time lower the level 0.29 (speed makes up for it,
-  Skill −0.07). Relax games entering your 100 hardest (your 100th hardest is at grade 5.8, 1.2 under the level): in
-  the Relax run your usual on 6×6 went from 117 s to 106 s and grade 6 from 21 to 27 struggles of 71. With it, the
-  few recent games at the bottom of a grade outweigh its older ones (after 120 days, 71 games weigh as 4), and Relax's
-  aim follows the curve down (5.36 to 4.46 in one run). Measured: a slower `HALF` (60, 90, 180 days, or none) leaves
-  Relax at −0.12 to −0.50 and makes quicker play lower Skill (−0.23 to −0.40, failing); `TOP` = 50 fixes Relax only
-  without fading and then fails the replay (0.44). With the aim held, the level does not move (6.55 to 6.55). TODO.md
-  has it.
-- **The simulated players** (18 Dec.): `sim.js` 33 of 34 (fails: the same player on 5×5 and on 7×7 0.46 apart, limit
-  0.2; a game is one yes or no where the techniques model read every step's time, so its level is noisier); triples
-  learned +0.52, the board mix 0.02 apart, a player who spots everything 9.13 of 9.25. `realpath.js` 16 of 16. On the
-  techniques model 34 of 34 and 16 of 16. A habit (TV in a third of the games) costs 0.14; a player who never misses,
-  with the measured spread of a find, is comfortable up to 6.35, since one hard step in six takes over 3 × the usual by
-  chance.
+  their moves, against 6.4 on all exports). So whatever changes your usual re-judges old games. Quicker hard steps in
+  your hardest games: 30 games at the level in half the time lower the level 0.10 (speed makes up for it, Skill
+  +0.11). When one kind of game fills your 100 hardest, the usual jumps: in the Challenge run, copies of one game of
+  grade 8.7 took the usual on 6×6 from 148 s to 247 s in one game (a test that replayed one game; real play brings new
+  games, whose steps move the usual a little each). With the bucket curve, Relax games
+  entering your 100 hardest shortened the usual and lowered Skill 0.32 after 120 days; Relax now stays below your
+  100th hardest (Relax 5.19, your 100th hardest 5.8), and the curve reads only those 100.
+- **The simulated players** (18 Dec., the curve from your 100 hardest): `sim.js` 34 of 34 (the same player on 5×5
+  and on 7×7 0.06 apart; with the bucket curve 0.46, failing). `realpath.js` 16 of 16 on one saved pool
+  (`POOL_CACHE`; the pool is made on a time budget, so without it the checks move with the machine's load: one TV
+  evening 0.016 to 0.124 on three runs). One TV evening moves Skill 0.058; a new player's band after 10 games (1.99 to
+  5.98) holds where they settle (5.81). On the same pool `TOP` = 50 fails the TV evening (0.18), 200 the busy room
+  (0.77); 75 and 150 pass. A habit (TV in a third of the
+  games) costs 0.21; a player who never misses, with the measured spread of a find, is comfortable up to 7.76, since
+  one hard step in six takes over 3 × the usual by chance. On the techniques model 34 of 34 and 16 of 16.
 
 ### The techniques model (until 17 Dec 2026; kept beside it, read on Debug)
 Skill = the repertoire + your speed: how far up the grade profile the techniques you find carry you.

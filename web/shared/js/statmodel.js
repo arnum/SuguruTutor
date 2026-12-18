@@ -14,7 +14,7 @@
 // loaded first. Numbers come out unrounded: the screens round them (grades to one decimal, Focus to a whole %).
 
 const SM = {
-  V: "2026-12-17d", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
+  V: "2026-12-18a", // the model's version: a stored record from another version is rebuilt from the games (statui.js)
   N_NORMAL: 15, // your normal: the median of your last N readings on a board size
   FOCUS_MIN: 3, // Focus waits for this many readings of your own: before that there is no usual to compare with
   SESSION_GAP: 1800, // seconds without play that end a session; the normal is held still during a session

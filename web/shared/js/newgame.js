@@ -47,15 +47,16 @@ function usualGrade(s) {
 function skillNow(s) {
   if (s.r * s.c < SM.MIN_CELLS || microNow() || !smFitted()) return null;
   try {
-    const R = statRec();
-    return R && R.n >= 5 ? smSkillNow(R, shownAid()) : null;
+    const R = statRec(),
+      k = R && R.n >= 5 ? smSkillNow(R, shownAid()) : null;
+    return k && k.known !== false ? k : null; // the struggle model knows Skill from a struggle and a game that was none
   } catch (e) {
     return null;
   }
 }
 // The modes' aims (17 Dec. 2026): Relax and Challenge from your Skill (skill.js smModeAim: where your struggle curve
-// reaches their share of games with a struggle); without a Skill (Sudoku, 4×4, the first games), their distance
-// (SK.MODES) from your usual grade. Learn: half a grade from the technique's band.
+// reaches their share of games with a struggle); without a Skill (Sudoku, 4×4, the first games, no struggle yet),
+// their distance (SK.MODES) from your usual grade. Learn: half a grade from the technique's band.
 const LEARN_D = 0.3,
   AIMED = ["relax", "challenge", "learn"]; // the modes that pick the grade for you
 function modePlan(mode) {
@@ -73,21 +74,16 @@ function modePlan(mode) {
     from = sk != null ? tr("your Skill {g}", { g: dec(sk) }) : u ? (u.same ? tr("your usual {g} on this size", { g: dec(u.g) }) : tr("your usual {g}", { g: dec(u.g) })) : "";
   const dist = (d) => (d >= 0 ? "+ " : "− ") + dec(Math.abs(d));
   const aim = A && K ? smModeAim(K, mode) : null;
-  if (aim && aim.on !== "skill") {
+  if (aim && aim.on === "curve") {
     t = aim.grade;
-    why =
-      aim.on === "curve"
-        ? tr("Where 1 game in {n} is a struggle for you.", { n: Math.round(1 / A.q) })
-        : mode === "relax"
-          ? tr("A grade under what you are comfortable up to: your games have not shown where 1 in {n} is a struggle yet.", { n: Math.round(1 / A.q) })
-          : tr("Half a grade over what you are comfortable up to: your games have not shown where 1 in {n} is a struggle yet.", { n: Math.round(1 / A.q) });
+    why = tr("Where 1 game in {n} is a struggle for you.", { n: Math.round(1 / A.q) });
     more =
       mode === "relax"
         ? tr("For flow: grades where you seldom struggle. It follows your games, so it rises as you get better.")
         : tr("For a stretch: grades where you struggle now and then. It follows your games, so it rises as you get better.");
   } else if (mode === "relax" || mode === "challenge") {
     const d = A.d;
-    t = aim ? aim.grade : base + d;
+    t = base + d;
     why = from ? tr("{from} {d}.", { from: cap(from), d: dist(d) }) : tr("A first guess, until you have played a few games.");
     more =
       mode === "relax"

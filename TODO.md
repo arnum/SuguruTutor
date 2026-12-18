@@ -4,6 +4,17 @@ Open work only. When something is built it leaves this file (the changelog has i
 from data are in [TUNING.md](TUNING.md). Each item says what is wrong today and what it should become; how to build it
 is left open unless that matters. The aim, the rules and the words used are in [CLAUDE.md](CLAUDE.md).
 
+## Every term in two lines
+- **Every term in the game, in one line what and one line how.** Today the terms are explained in many places and at
+  many lengths (CLAUDE.md's "Words used", the READMEs, the screens' texts, Debug), and nothing tests whether a term is
+  simple. It should become one list with, for every term, one line saying what it is (as the screens say it) and one
+  line saying how it is worked out: the grade and its band, each aid, technique and method, Skill, comfortable up to,
+  speed, a struggle, stuck, Performance, Focus, your normal and the place, the modes (Manual, Relax, Challenge, Learn,
+  Trial), the daily puzzle, the campaign, Practice (training boards, found, with help, lost, steps, progress), the route
+  analysis (moments, the seal, the map, the plan, the GPS), Suppose, a what-if, a chain, both ways, a hint, test mode
+  and guest mode. A term whose "how" will not fit in one line is too complex: it is flagged to the user, to simplify the
+  term, not to lengthen the line.
+
 ## Check on a real phone
 The first two were checked on a simulated phone (Chrome, 390 px, 4× slower CPU) only. The last four have been played
 through in code, but not seen in any browser yet.
@@ -35,16 +46,11 @@ through in code, but not seen in any browser yet.
   the app already finds. Suguru has them since 28 Nov. (a Suguru fish was counted and dropped).
 
 ## Statistics
-- **A long stretch of Relax lowers Skill.** `reqs.js` on your record: 120 days of Relax (4 of your own games a day at
-  Relax's grade) end with Skill 0.32 lower (the level 0.37), against the requirement that Relax is not a sign of
-  getting worse; the level moves by at most 0.13 a game, so it is a drift, not a flip. Cause: every game is judged
-  against your usual as it is now, and your usual comes from your 100 hardest games, whose lower edge (grade 5.8) is
-  within Relax's reach; Relax games entering it shorten the usual (117 s → 106 s on 6×6), which turns older games at
-  the level into struggles (grade 6: 21 → 27 of 71). The same makes quicker play lower the level (half the time: −0.29,
-  speed makes up for it). Recent games then outweigh a grade's older ones, and Relax's aim follows the curve down.
-  It should become a yardstick that Relax games cannot shift and that does not re-judge the past when you get quicker,
-  without bringing back a circle or a hard edge. Measured, and not enough: a slower `HALF` (Relax −0.12 to −0.50, and
-  quicker play then −0.23 to −0.40); `TOP` = 50 (passes Relax only without fading, then a replay jump of 0.44).
+- **`realpath.js` gives other results on a busy machine.** Its pool of puzzles is generated with a budget in
+  milliseconds (`generateGraded`'s `budget`), so a loaded machine makes other puzzles, and the checks move with it: on
+  18 Dec., with the same model, one TV evening moved Skill 0.124, 0.016 and 0.058 on three runs, and a new player's band
+  after 10 games held the settled Skill on two of them. It should give the same puzzles on every run (a
+  budget in tries, or a pool kept with the tools), so a change in a check is a change in the model.
 - **Delete the techniques model** (`skill.js` `skTechniques` and what only it uses: `smRepertoire`, `smWeights`,
   `smSpeedShift`, the grade profile `STAT_PROFILE` if nothing else reads it), once the struggle model has run a few weeks
   without a reason to switch back. Kept until then so Debug sets the two side by side.

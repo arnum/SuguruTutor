@@ -6,7 +6,11 @@
 // (twice the time, ...), dated after your last game, 4 a day. Each check prints its limit and PASS or FAIL. The easy
 // games are your own without a struggle: a player at your level would rarely have one there, so this is the case the
 // requirement is about, not a sample of your easy games. The modes' runs pick their grades as the app does (skill.js
-// smModeAim).
+// smModeAim). Relax plays your own games at its grade. Challenge aims above most of your games, where you have few or
+// none to replay (copies of one game filled your hardest and jumped your usual, 18 Dec.), so there the player is one
+// who does not change: a game at the aim is a struggle with the chance your curve gives it now, its hard steps at your
+// usual and a struggle's with help. That run tests the mode's loop (the aim follows the curve, the curve the games at
+// the aim), not what you would do above your games, which no record shows.
 const M = require("../lib/load").load("suguru", "return { SK, smSkill, sgStruggle, statRebuild, smModeAim };");
 const list = require("./exports").loadExports(process.argv.slice(2));
 const { R } = M.statRebuild(list);
@@ -100,6 +104,7 @@ for (const [mode, days] of [
   ["relax", 120],
   ["challenge", 60],
 ]) {
+  if (mode === "challenge" && !B.share) continue;
   const C = SG.slice();
   let prev = skill(C).level,
     jumps = 0,
@@ -107,9 +112,19 @@ for (const [mode, days] of [
   for (let d = 0; d < days; d++)
     for (let j = 0; j < 4; j++) {
       const aim = M.smModeAim(skill(C), mode).grade;
-      let pool = SG.filter((e) => Math.abs(e[1] - aim) <= 0.5);
-      if (!pool.length) pool = SG.slice().sort((a, c) => Math.abs(a[1] - aim) - Math.abs(c[1] - aim)).slice(0, 10);
-      const e = pool[Math.floor(rnd() * pool.length)].slice();
+      let e;
+      if (mode === "challenge") {
+        const e0 = pick();
+        e = as(e0, () => B.usual(e0[2]));
+        e[1] = aim;
+        e[3] = 0;
+        e[4].forEach((s) => (s[2] = 0));
+        if (rnd() < B.share(aim)) e[4][0][2] = 1;
+      } else {
+        let pool = SG.filter((x) => Math.abs(x[1] - aim) <= 0.5);
+        if (!pool.length) pool = SG.slice().sort((a, c) => Math.abs(a[1] - aim) - Math.abs(c[1] - aim)).slice(0, 10);
+        e = pool[Math.floor(rnd() * pool.length)].slice();
+      }
       e[0] = last + (d + 1) * DAY + j * 3600;
       C.push(e);
       const l = skill(C).level,
@@ -119,10 +134,14 @@ for (const [mode, days] of [
       prev = l;
     }
   const k = skill(C),
-    name = `${mode === "relax" ? "Relax" : "Challenge"} for ${days} days, 4 of your games a day at the mode's grade`;
+    name = mode === "relax" ? `Relax for ${days} days, 4 of your games a day at its grade` : `Challenge for ${days} days, 4 games a day at its grade, a struggle as your curve says`;
   check(`${name}: the largest move of the level`, `${mx.toFixed(2)} (${jumps} over 0.3)`, mx <= 0.3, "≤ 0.30");
   // a stretch of Relax is not a sign of getting worse (the games are your own at that grade, struggles and all)
   if (mode === "relax") check(`${name}: Skill at the end`, `${fmt(k.grade - B.grade)} (level ${fmt(k.level - lv)})`, k.grade - B.grade >= -0.1, "≥ −0.10");
-  else console.log(`      ${name}: Skill at the end ${fmt(k.grade - B.grade)} (level ${fmt(k.level - lv)})`);
+  // a player who does not change stays inside the band their level had (where they are, 9 in 10)
+  else {
+    const [a, b] = B.levelBand;
+    check(`${name}: the level at the end`, `${k.level.toFixed(2)} (${fmt(k.level - lv)})`, a <= k.level && k.level <= b, `inside ${a.toFixed(2)} to ${b.toFixed(2)}`);
+  }
 }
 console.log(fails ? `${fails} failed` : "all pass");
