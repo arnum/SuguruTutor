@@ -126,7 +126,8 @@ function median(arr) {
 }
 // Remove the moves (the full route analysis) for all but the `keep` newest games with moves. Before that, make sure the game
 // has every summary the statistics use: the route summary with times and context, concentration, pace and
-// errors/hints per third. Afterwards the route analysis cannot be opened for those games, but every number in the statistics is the same.
+// errors/hints per third, and the step log (core.js dropMoves). Afterwards the route analysis cannot be opened for those
+// games, but every number in the statistics is the same.
 // Returns the number of games cleared.
 // Which games keep their moves (the full route analysis: the boards, the moments, the replay) when older ones are cleared
 // (decided 25 Nov. 2026), so an export still has the games that matter:
@@ -184,7 +185,7 @@ function trimMoves(keep, opts) {
     markErrors(g.moves);
     keepWhy(g); // stays with the summary
     if (!g.route || g.route.ctx === undefined) g.route = routeSummary(g.moves);
-    delete g.moves;
+    dropMoves(g);
   }
   return list.length;
 }
@@ -205,21 +206,10 @@ function fmtS(sec) {
   sec = Math.round(sec);
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 }
-// Times per technique level (seconds) for a game; older games without a summary are computed from the moves
-function timesOf(g) {
-  if (g.route && g.route.times) return g.route.times;
-  if (!g.moves) return {};
-  const o = {};
-  g.moves.forEach((m) => {
-    const L = moveLevel(m);
-    if (L && judged(m) && m.cls !== "wrong") (o[L] = o[L] || []).push(Math.round(m.dt / 1000));
-  });
-  return o;
-}
-// Your normal search time per level from earlier games (at least 3 moves)
-// Your typical seconds per level, so the route analysis can tell which way a long move most likely went
-function typicalTimes() {
-  const b = baseline(null),
+// Your typical seconds per level, so the route analysis can tell which way a long move most likely went (route.js
+// routeTypical, over your games of the board's scope; micro: 4×4 or not, else the board's)
+function typicalTimes(micro) {
+  const b = baseline(null, micro),
     o = {};
   for (const L in b) o[L] = b[L].med;
   return o;
@@ -228,15 +218,7 @@ function typicalTimes() {
 function baseline(excludeId, micro) {
   const ex = excludeId && micro == null ? games.find((g) => g.id === excludeId) : null,
     m = micro != null ? micro : ex ? isMicro(ex) : microNow();
-  const all = {};
-  games.forEach((g) => {
-    if (g.id === excludeId || isMicro(g) !== m) return;
-    const t = timesOf(g);
-    for (const L in t) (all[L] = all[L] || []).push(...t[L]);
-  });
-  const out = {};
-  for (const L in all) if (all[L].length >= 3) out[L] = { med: median(all[L]), n: all[L].length };
-  return out;
+  return routeTypical(games.filter((g) => g.id !== excludeId && isMicro(g) === m));
 }
 // ---------- The route analysis's chart (7 Dec. 2026, chosen from mock-ups of 3 Dec.; before, each move's technique level
 // over time, which said little when most moves were at the bottom, and one long search squeezed the rest). The route
@@ -269,7 +251,7 @@ function planCum(g) {
     w = lv.map((x, k) => {
       const L = Math.floor(x / 100);
       try {
-        if (smFitted()) return smRef(L, x % 100, k / n, cells, 2, g.value);
+        if (smFitted()) return smRef(L, x % 100, k / n, cells, 2, gradeFor(g));
       } catch (e) {}
       return (TT.rung(L) || 1) ** 2;
     }),
@@ -1204,7 +1186,7 @@ function ratingPanel() {
       sizes.map((k) => `<tr><td>${k}</td><td class="num">${bySize[k].length}</td><td class="num">${bySize[k].length >= 8 ? dec(corr(bySize[k].map((p) => [p.x, ly(p)])), 2) : "–"}</td></tr>`).join("") +
       `</table>`
     : "";
-  const two = clean.filter((q) => q.g.peak != null);
+  const two = clean.filter((q) => gradeOf(q.g, gradeAid(q.g)).peak != null);
   // also within each board size, like the check above
   const inSize = (fx) => {
     const by = {};
@@ -1220,8 +1202,8 @@ function ratingPanel() {
       ? `<table class="data"><tr><th>${tr("What tracks your time?")}</th><th class="num">${tr("Correlation")}</th></tr>` +
         [
           [tr("The overall number"), inSize((q) => q.x)],
-          [tr("Peak (heaviest step)"), inSize((q) => q.g.peak)],
-          [tr("Load (number of heavy steps)"), inSize((q) => q.g.load)],
+          [tr("Peak (heaviest step)"), inSize((q) => gradeOf(q.g, gradeAid(q.g)).peak)],
+          [tr("Load (number of heavy steps)"), inSize((q) => gradeOf(q.g, gradeAid(q.g)).load)],
         ]
           .map(([t, d]) => `<tr><td>${t}</td><td class="num">${dec(corr(d), 2)}</td></tr>`)
           .join("") +
@@ -1348,15 +1330,19 @@ function showFinal(g, back) {
   );
 }
 function gameSheet(g) {
+  const gP = gradeOf(g, "pencil"),
+    gN = gradeOf(g, "none"),
+    gS = gradeOf(g, "suppose"),
+    a = penAid(g); // its aid below Suppose (grade.js AIDS)
   openSheet(
     `<h2>${esc(BAND[gBand(g)])} ${dec(gradeFor(g))} · ${g.cols}×${g.rows}</h2>` +
-      (g.sups && g.sg != null
-        ? `<p class="sub">${tr("Played with Suppose: its own grade. With pencil: {a}. Without pencil: {b}.", { a: dec(g.value), b: dec(g.np != null ? g.np : g.value) })}</p>`
-        : g.col && penUsed(g) !== true
+      (g.sups && gS.own
+        ? `<p class="sub">${tr("Played with Suppose: its own grade. With pencil: {a}. Without pencil: {b}.", { a: dec(gP.value), b: dec(gN.value) })}</p>`
+        : a === AID.COLOURS
           ? `<p class="sub">${tr("Played with colours, which keep the grade without pencil.")}</p>`
           : "") +
-      (!g.sups && g.np != null && Math.abs(g.np - g.value) >= 0.1
-        ? `<p class="sub">${penUsed(g) === true ? (g.pen < PEN_MIN ? tr("Counted with pencil (your setting). Without pencil: {v}.", { v: dec(g.np) }) : tr("Played with pencil. Without pencil: {v}.", { v: dec(g.np) })) : penUsed(g) === false ? tr("Played without pencil. With pencil: {v}.", { v: dec(g.value) }) : tr("With pencil: {a}. Without pencil: {b}.", { a: dec(g.value), b: dec(g.np) })}</p>`
+      (!g.sups && gN.own && Math.abs(gN.value - gP.value) >= 0.1
+        ? `<p class="sub">${a === AID.AUTO ? tr("Played with Autopencil. Without pencil: {v}.", { v: dec(gN.value) }) : a === AID.PENCIL ? (g.pen < PEN_MIN ? tr("Counted with pencil (your setting). Without pencil: {v}.", { v: dec(gN.value) }) : tr("Played with pencil. Without pencil: {v}.", { v: dec(gN.value) })) : penUsed(g) === false ? tr("Played without pencil. With pencil: {v}.", { v: dec(gP.value) }) : tr("With pencil: {a}. Without pencil: {b}.", { a: dec(gP.value), b: dec(gN.value) })}</p>`
         : "") +
       `<p style="color:var(--mute)">${new Date(g.end).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${g.solved ? tr("solved in {time}", { time: fmt(g.ms) }) : tr("not solved")}${g.solved && g.lv && expectedAfter(g) ? " · " + tr("expected {t}", { t: estFmt(expectedAfter(g).median) }) : ""}</p>` +
       `<div class="menu">` +

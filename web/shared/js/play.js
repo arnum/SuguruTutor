@@ -1,7 +1,7 @@
 // The game: input, hints, menu, explanation of the difficulty and the solved sheet.
 
 function pushUndo() {
-  undoStack.push({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot() });
+  undoStack.push({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot(), autoX: autoX.slice() });
   if (undoStack.length > 300) undoStack.shift();
 }
 // a pencil mark written: counted, and the grade with or without pencil is settled when the game ends (gradeFor; the
@@ -24,6 +24,7 @@ function input(d) {
     pendingOverwrite = null;
     notes[selected] ^= 1 << d;
     if (notes[selected] & (1 << d)) penAdded();
+    autoNoted(selected, d); // with Autopencil on, a mark taken away stays away (autopen.js)
     afterChange();
     return;
   }
@@ -75,6 +76,7 @@ function erase() {
   if (!entries[selected] && !notes[selected]) return;
   if (entries[selected] && !sup) meta.moves.push({ c: selected, v: 0, t: elapsed() });
   pushUndo();
+  if (!entries[selected]) autoCross(selected, notes[selected]); // Erase on a cell's marks: with Autopencil they stay away
   entries[selected] = 0;
   notes[selected] = 0;
   chainClearCell(selected);
@@ -93,6 +95,7 @@ function undo() {
     });
   entries = h.entries;
   notes = h.notes;
+  if (h.autoX) autoX = h.autoX;
   chainRestore(h.chain);
   checked = false;
   hintCell = -1;
@@ -101,6 +104,7 @@ function undo() {
 }
 let saveT = 0;
 function afterChange() {
+  autoSync(); // Autopencil: the marks as the board has them now (autopen.js)
   if (hint) {
     // A hint that does not count yet counts after all if the hint's number was just placed in a cell that was first chosen
     // after the hint. If the cell was chosen already before, you hit the hint button instead of the number you had found yourself.
@@ -688,10 +692,11 @@ function visText(h) {
   return tr("Breakdown: {parts}.", { parts: parts.join("; ") });
 }
 // Why the grade without pencil is higher
-// One explanation per pencil term (see PEN_TERMS in grade.js); h is the heaviest step (g.hard or g.np).
+// One explanation per pencil term (see PEN_TERMS in grade.js); h is the heaviest step of a grade with or without pencil.
 function penReason(k, h) {
   switch (k) {
     case "nopenT":
+    case "aidT": // the aid model "price": the technique's own price per aid, for the same thing
       return tr("{tech} requires remembering the cells' options", { tech: inText(TT.label(h.T)) });
     case "multiT":
       return h.multi === 1 ? tr("1 cell is left with several options after the elimination") : tr("{n} cells are left with several options after the elimination", { n: h.multi });
@@ -710,10 +715,11 @@ function penReason(k, h) {
   }
   return "";
 }
-// Why the grade without pencil is higher: the pencil terms that cost more without pencil (g.np is the whole grade without pencil)
+// Why the grade without pencil is higher: the pencil terms that cost more without pencil (g: a grade object)
 function penWhy(g) {
-  const a = g.hard || {},
-    b = (g.np && g.np.hard) || {};
+  const n = gradeOf(g, "none"),
+    a = g.hard || {},
+    b = (n.own && n.full && n.full.hard) || {};
   return PEN_TERMS.filter((k) => (b[k] || 0) - (a[k] || 0) > 0.05).map((k) => penReason(k, Math.abs(a[k] || 0) >= Math.abs(b[k] || 0) ? a : b));
 }
 // One row for the pencil terms in the step shown (memory has its own row). With pencil they are deductions.
@@ -728,11 +734,13 @@ function penRow(h, row, f) {
 }
 // The grade with and without pencil, and why they differ
 function penLineHtml(g) {
-  if (!g || !g.np) return "";
-  const other = showNoPen() ? g.value : g.np.value,
+  if (!g || !gradeOf(g, "none").own) return "";
+  const pen = gradeOf(g, "pencil").value,
+    nopen = gradeOf(g, "none").value,
+    other = showNoPen() ? pen : nopen,
     otherName = showNoPen() ? tr("With pencil") : tr("Without pencil");
-  if (Math.abs(g.np.value - g.value) < 0.1)
-    return `<p class="estline"><b>${tr("Same grade with and without pencil.")}</b> ${tr("The puzzle does not require keeping track of options.")}</p>`;
+  if (Math.abs(nopen - pen) < 0.1)
+    return `<p class="estline"><b>${tr("Same grade with and without pencil.")}</b></p>`;
   const why = penWhy(g);
   return (
     `<p class="estline"><b>${tr("{name}: {v}.", { name: otherName, v: dec(other) })}</b> ` +
@@ -743,7 +751,8 @@ function penLineHtml(g) {
 function profileHtml(g0) {
   if (!g0 || !g0.hard) return "";
   // Explain the grade that is shown: without pencil is the anchor (no pencil terms); with pencil has deductions for the notes
-  const g = showNoPen() && g0.np && g0.np.hard ? g0.np : g0;
+  const shown = gradeOf(g0, shownAid()).full,
+    g = shown && shown.hard ? shown : g0;
   const f = (v) => dec(v),
     h = g.hard,
     pct = Math.round(h.progress * 100),

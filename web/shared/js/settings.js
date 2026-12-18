@@ -324,11 +324,18 @@ function importData() {
         if (d.test && !TEST) return toast(tr("That export is from test mode, so it is not added to your statistics."));
         // every exported key joined with what is here (data.js); the new games are regraded before the statistics read
         // them again (main.js, statui.js)
-        const added = dataImport(d);
+        const typ = { micro: typicalTimes(true), board: typicalTimes(false) },
+          { added, filled } = dataImport(d, (g) => typ[isMicro(g) ? "micro" : "board"]);
         if (!regradeOld()) statReset();
         closeSheet();
         renderSettings();
-        toast(added ? tr("{n} games imported", { n: added }) : tr("No new games to import"));
+        toast(
+          added
+            ? tr("{n} games imported", { n: added })
+            : filled
+              ? tr("The details of {n} older games were filled in", { n: filled })
+              : tr("No new games to import"),
+        );
       };
       b.querySelector("#ioClose").onclick = closeSheet;
     },

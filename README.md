@@ -43,6 +43,7 @@ web/
     js/replay.js   going through a finished game move by move, with the hint the game would have given at each
     js/chains.js   the colours: two highlighters for pencil marks and cells
     js/suppose.js  Suppose: try a number in a layer you end yourself (it fails, keep, both ways, drop)
+    js/autopen.js  Autopencil: the pencil marks follow the numbers on the board (a switch in the pencil's bar)
     js/trytask.js  the what-ifs, chains and both ways as tries to train on: what follows, what clashes, what both lose
     js/traingen.js finding training positions (runs in the worker); js/train.js training: the sets, the
                    steps, the tasks, the practice screen
@@ -152,23 +153,25 @@ The Danish option names from before (`--antal`, `--str`, `--grad`, `--ud` …) s
 
 | File | Contents |
 |---|---|
-| `SuguruEngine.java` | regions, solver, technique rater and generator (the app now rates with its tutor) |
-| `SuguruTutor.java` | the easiest next number (the same logic as `shared/js/tutor.js`) |
-| `SuguruGrade.java` | difficulty (the same calculation as `shared/js/grade.js`) |
+| `SuguruEngine.java` | regions, solver and generator (it asks the tutor's ladder, as the app) |
+| `SuguruTutor.java` | the easiest next number, and the ladder (the same logic as `shared/js/tutor.js`) |
+| `SuguruGrade.java` | difficulty (the same calculation as `shared/js/grade.js`), and the technique table with its names (generated) |
 | `SuguruCode.java` | puzzle codes |
 | `SuguruText.java` | the booklet's and the console's texts: English in the code, Danish in a table |
 | `SuguruBook.java` | booklet for print; all options are at the top of the file |
 
 The sources are UTF-8. The build script compiles with `-encoding UTF-8`, so æ, ø and å work on every system.
+`node tools/grade/parity.js 60` (needs Java) makes puzzles with the app's code for 60 seconds and checks that Java
+makes the same ones, solves them the same way and gives each step the same grade.
 
 ## The difficulty
 
 The number measures effort, not which technique is used. A human solution is simulated, and each step gets an effort
 from recognition, memory, length and overview. The puzzle's number is **peak** (the heaviest step) plus an addition for
-**load** (how many heavy steps there are). There are four numbers per puzzle: with pencil, without pencil, with Suppose
-(the chains and what-ifs move halfway towards the technique a rung lower) and "as you used to play" for old games where
-it is not known. A game counts by the grade for the most it used of the board's tools: none or colours, the pencil,
-Suppose. Only a hint makes a game "with help". The grade can go above 10; level 9 covers everything from 9 up.
+**load** (how many heavy steps there are). There are three numbers per puzzle: without pencil, with pencil and with Suppose
+(the chains and what-ifs move halfway towards the technique a rung lower). Old games, where pencil use is not known,
+count without pencil. A game counts by the grade for the most it used of the board's tools: none or colours, the pencil
+(or Autopencil, recorded as its own aid but counted as the pencil), Suppose. Only a hint makes a game "with help". The grade can go above 10; level 9 covers everything from 9 up.
 
 The weights are in `tools/grade/weights.json` (Suguru) and `tools/grade/sudoku.json` (Sudoku).
 `python3 tools/grade/gen.py` writes them into `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` and

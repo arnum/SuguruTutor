@@ -133,7 +133,9 @@ const momentSwitch = (mode, L) =>
 // lesson or a long search while easy numbers were ready, QUIET_COST seconds or more), and your first find of a technique
 // beyond the singles without help. An error is not, by itself: usually a slip. More is one tap away (the route analysis,
 // Go through your game).
-const QUIET_COST = 30;
+// 45 s since 16 Dec. 2026: at 30 s it spoke after 44 of your 89 games since 7 Dec. (49 %); at 45 s, 19 (21 %), the aim being
+// about one game in five
+const QUIET_COST = 45;
 // Your first find of a technique without help: the earliest such move in this game whose technique no earlier game had
 // (found or met: the moves, or for older games their summary)
 function firstFind(g) {

@@ -136,6 +136,7 @@ function renderPad() {
             : GAME.cellRange(max);
   $("noteBtn").setAttribute("aria-pressed", noteMode);
   renderChain(); // the colours' button and bar (chains.js)
+  renderPenBar(); // the pencil's bar with Autopencil (autopen.js)
   renderSup(); // Suppose's button and bar (suppose.js)
   ["noteBtn", "chainBtn", "eraseBtn", "undoBtn", "hintBtn"].forEach((id) => ($(id).disabled = solved));
   if (chainOn()) $("eraseBtn").disabled = true; // the colours have their own Clear
@@ -163,7 +164,7 @@ function renderStatus() {
     `${esc(BAND[lv])} <span class="val">${levelValue(P)}</span><svg class="i" viewBox="0 0 24 24">${IC.info}</svg>`;
   $("gameSub").textContent = gameSubText();
   $("status").innerHTML =
-    (P.seed != null && P.target && lv !== P.target && !P.startAt ? `<span class="wanted">${tr("wanted {g}", { g: P.target })}</span>` : "") +
+    (P.seed != null && P.target && pTargetBand(P) !== P.target && !P.startAt ? `<span class="wanted">${tr("wanted {g}", { g: P.target })}</span>` : "") +
     (meta && meta.hints ? `<span>${meta.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: meta.hints })}</span>` : "") +
     (meta && meta.trial
       ? `<span class="timer${meta.trial.lim * 1000 - elapsed() < 30000 ? " short" : ""}" id="timer">${fmt(Math.max(0, meta.trial.lim * 1000 - elapsed()))}</span>` // the time left

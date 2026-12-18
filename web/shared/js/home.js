@@ -38,11 +38,16 @@ function renderHome() {
     ds = dailySpec(now);
   $("dailyDow").textContent = DOW[now.getDay()];
   $("dailyDay").textContent = now.getDate();
-  $("dailyTitle").textContent = BAND[ds.level] + " · " + ds.cols + "×" + ds.rows;
   $("campStat").textContent = campStat();
   const done = games.find((g) => g.daily === ds.key && g.solved);
   const st = streaks();
   const going = P && meta && meta.daily === ds.key && !solved;
+  // the daily's grade as everywhere else (17 Dec. 2026; before, always the band it is looked for on): once solved, the
+  // grade of how you played it; once made (in progress, or waiting in the cache), the puzzle's as your setting shows
+  // it; before that, the band it is looked for on
+  const cached = store.get("daily", null),
+    made = going ? P : cached && cached.key === ds.key && cached.puzzle ? cached.puzzle : null;
+  $("dailyTitle").textContent = BAND[done ? gBand(done) : made ? pBand(made) : ds.level] + " · " + ds.cols + "×" + ds.rows;
   $("dailySub").innerHTML = done
     ? `<span class="badge ok">✓ ${tr("Solved in {time}", { time: fmt(done.ms) })}</span>` +
       (st.current > 1 ? " &nbsp;" + tr("{n} days in a row", { n: st.current }) : "")

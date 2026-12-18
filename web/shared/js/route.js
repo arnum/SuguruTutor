@@ -238,19 +238,21 @@ function markEpisodes(list) {
 }
 // The move judgement, in one place (2 Dec. 2026: before, several screens had their own idea of "slow"). After the
 // analysis each placed number may get one of:
-//   away  a step the basics could do (singles, neighbour elimination) took over MJ.AWAY times your normal for it, and at
-//         least MJ.AWAY_S seconds: you were away (the phone, the door), not searching. Every judgement after the game
-//         skips it (the moments, the practice suggestion, the mode's step, Focus and Skill); the time and Performance
-//         count the game as it went. A pause you take yourself (tap the clock) is not in the time at all.
-//   stuck any other long search: over MJ.STUCK times your normal for the easiest technique there was, and at least
+//   away  a stop of the clock of MJ.PZ_CUT or more during the step (pzs: a pause, the app in the background, the
+//         screen off, leaving the game): you were not there, and the chain of thought was broken (7 Dec. 2026). Only
+//         the clock says so: a break you take with the app open, and do not pause for, counts as play (17 Dec. 2026,
+//         the user's decision; before, an easy step over 6 times your normal and 60 s was away too, by its time alone,
+//         which cannot tell a break from a long search: on the exports to 17 Dec. 57 steps, 11 of them since stops of
+//         the clock are logged, 8 Dec.). Every judgement after the game skips it (the moments, the practice
+//         suggestion, the mode's step, Focus and Skill); the time and Performance count the game as it went. A pause
+//         you take yourself is not in the time at all.
+//   stuck a long search: over MJ.STUCK times your normal for the easiest technique there was, and at least
 //         MJ.STUCK_S seconds (without a normal: MJ.STUCK_GAME times this game's median move, at least MJ.STUCK_S0).
 //         The moments and Relax's stalls read it.
 //   quick a hard step at under MJ.QUICK times your normal for its technique (the note on your quickest hard step).
 // m.nrm keeps the normal it was judged against (seconds), for the screens to say so. typ: your normal seconds per
 // technique (analysis.js typicalTimes); the basics' fall back on this game's own easy moves.
-//   A stop of the clock of PZ_CUT or more during the search (pzs: a pause, the app in the background, leaving the game)
-//   breaks the chain of thought: the move is judged as away (7 Dec. 2026).
-const MJ = { V: 1, AWAY: 6, AWAY_S: 60, STUCK: 2.5, STUCK_S: 30, STUCK_GAME: 3, STUCK_S0: 45, QUICK: 0.6, PZ_CUT: 5000 };
+const MJ = { V: 3, STUCK: 2.5, STUCK_S: 30, STUCK_GAME: 3, STUCK_S0: 45, QUICK: 0.6, PZ_CUT: 5000 };
 const pzCut = (m) => !!(m.pzs && m.pzs.some((x) => x[1] >= MJ.PZ_CUT));
 // The analysis's version: the weights' and the judgement's. A game analysed with another is analysed again (main.js).
 const routeVer = () => GW.fit + "." + MJ.V;
@@ -259,28 +261,24 @@ function judgeMoves(list, typ) {
   const easyMed = med(list.filter((m) => m.cls === "easy" && m.avail === TT.SINGLES && m.dt > 0).map((m) => m.dt / 1000)),
     gameMed = med(list.filter((m) => m.cls !== "hint" && m.cls !== "wrong" && m.dt > 0).map((m) => m.dt / 1000)) || 8,
     normal = (L) => (typ && typ[L]) || (L === TT.SINGLES ? easyMed : null);
-  const basic = (L) => L === TT.SINGLES || L === TT.code("neighbour");
   for (const m of list) {
     delete m.away;
     delete m.stuck;
     delete m.quick;
     if (m.cls === "wrong" || m.cls === "hint" || !(m.dt > 0) || !m.avail) continue;
     const sec = m.dt / 1000,
-      n = normal(m.avail);
+      n = normal(m.avail),
+      L = moveLevel(m);
     if (pzCut(m)) {
       m.away = 1;
       continue;
     }
-    if (basic(m.avail) && n && sec >= Math.max(MJ.AWAY_S, MJ.AWAY * n)) {
-      m.away = 1;
-      m.nrm = Math.round(n * 10) / 10;
-    } else if (n ? sec >= Math.max(MJ.STUCK_S, MJ.STUCK * n) : sec >= Math.max(MJ.STUCK_S0, MJ.STUCK_GAME * gameMed)) {
+    if (n ? sec >= Math.max(MJ.STUCK_S, MJ.STUCK * n) : sec >= Math.max(MJ.STUCK_S0, MJ.STUCK_GAME * gameMed)) {
       m.stuck = 1;
       if (n) m.nrm = Math.round(n * 10) / 10;
     }
-    const L = moveLevel(m),
-      nl = normal(L);
-    if (!m.away && !m.stuck && TT.beyond(L) && L !== TT.GUESS && nl && sec <= MJ.QUICK * nl) {
+    const nl = normal(L);
+    if (!m.stuck && TT.beyond(L) && L !== TT.GUESS && nl && sec <= MJ.QUICK * nl) {
       m.quick = 1;
       m.nrm = Math.round(nl * 10) / 10;
     }
@@ -307,6 +305,47 @@ function moveLevel(m) {
         : m.cls === "guess"
           ? TT.GUESS
           : 0;
+}
+// The moves the analysis reads, from a game's stored moves: the hints, the stops of the clock and Suppose's events back
+// where they happened. One way for the app's analysis again (main.js reanalyseOld) and the tools' (tools/stats/exports.js;
+// 17 Dec. 2026: before, the tools left out the stops of the clock, so a search cut by one was not judged away there).
+function routeRaw(moves) {
+  const raw = [];
+  moves.forEach((m) => {
+    if (m.hint) raw.push({ hint: m.hint, hc: m.c, t: m.hintT != null ? m.hintT : m.t });
+    (m.pzs || []).forEach(([t, p, k]) => raw.push({ p, t, k }));
+    (m.sps || []).forEach((e) => raw.push(Object.assign({ sp: 1 }, e)));
+    raw.push(m.sup ? { c: m.c, v: m.v, t: m.t, s: 1 } : { c: m.c, v: m.v, t: m.t, h: m.cls === "hint" ? 1 : 0 });
+  });
+  return raw;
+}
+// A game's seconds per level of its judged moves: the route summary's, else from the moves
+function timesOf(g) {
+  if (g.route && g.route.times) return g.route.times;
+  if (!g.moves) return {};
+  const o = {};
+  g.moves.forEach((m) => {
+    const L = moveLevel(m);
+    if (L && judged(m) && m.cls !== "wrong") (o[L] = o[L] || []).push(Math.round(m.dt / 1000));
+  });
+  return o;
+}
+// Your typical seconds per level over some games (levels with at least 3 moves): { L: { med, n } }. The move judgement's
+// normal (typ: each level's med) is this over your games of the board's scope (analysis.js typicalTimes, the tools too).
+function routeTypical(list) {
+  const all = {};
+  list.forEach((g) => {
+    const t = timesOf(g);
+    for (const L in t) (all[L] = all[L] || []).push(...t[L]);
+  });
+  const out = {};
+  for (const L in all)
+    if (all[L].length >= 3) {
+      const a = all[L].sort((x, y) => x - y),
+        k = a.length >> 1;
+      out[L] = { med: a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2, n: a.length };
+    }
+  return out;
 }
 function routeSummary(list) {
   markErrors(list);

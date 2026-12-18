@@ -1,12 +1,15 @@
 "use strict";
 // Simulated players for the statistics model (tools/stats/README.md): node tools/stats/sim.js. Each check compares a player with a twin that
-// differs in one thing only, on the same puzzles. Prints each check with its limit and PASS/FAIL.
+// differs in one thing only, on the same puzzles. Prints each check with its limit and PASS/FAIL. Skill is the model in
+// use (skill.js SK.model); SKILL_MODEL=techniques (or struggle) runs the checks on another.
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 const PROF = process.env.PROF || WEB + "suguru/js/statprof.js";
 function load() {
-  return require("../lib/load").load("suguru", "return {TT, SM, STAT_PROFILE, smRef, smSkill, smFacts, statRecNew, statAddGame, smSpreadOf};", { replace: { "suguru/js/statprof.js": PROF } });
+  return require("../lib/load").load("suguru", "return {TT, SM, SK, STAT_REF, smProfile, smRef, smSkill, smFacts, statRecNew, statAddGame, smSpreadOf};", { replace: { "suguru/js/statprof.js": PROF } });
 }
-const M = load(), TT = M.TT, P = M.STAT_PROFILE.puzzles;
+const M = load(), TT = M.TT, PROFILE = M.smProfile("none"), P = PROFILE.puzzles; // the simulated players play without pencil
+if (process.env.SKILL_MODEL) M.SK.model = process.env.SKILL_MODEL;
+console.log("Skill model:", M.SK.model);
 
 // mulberry32 with a scrambled seed: neighbouring seeds (one per game) must not give similar draws (a plain LCG does)
 function rng(seed) {
@@ -62,15 +65,20 @@ function makeGame(pl, puzzle, gi, seed, opts = {}) {
   const moves = [];
   let clock = 0, slow = 0, hk = 0;
   const intRate = (pl.interrupt + pl.extraInt(gi)) / 60;
-  const a = pl.att(gi);
+  // the puzzle's grade, as the app reads it from the game (value): the reference times and your normal take it into
+  // account, so the player plays a harder puzzle as the fitted typical player does (as realpath.js; 17 Dec. 2026, when
+  // the games got their grade for the struggle model)
+  const grade = puzzle[0],
+    a = pl.att(gi),
+    ga = Math.exp((M.STAT_REF.gradeGame || 0) * (grade - 4)); // a harder puzzle: longer searches before easy moves
   for (let j = 0; j < total; j++) {
     const hard = pos.has(j) && hk < hardUnits.length;
     const L = hard ? hardUnits[hk++] : r() < 0.85 ? 1 : 2;
     const places = 1 + Math.floor(r() * 3);
     const fill = Math.min(1, (cells - total + j) / cells); // as statmodel.js reads it from the per-move summary
-    const ref = M.smRef(L, places, fill, cells, 0);
+    const ref = M.smRef(L, places, fill, cells, 0, grade);
     let t, cls = "easy", wrongBefore = 0;
-    if (!hard) t = ref * pl.basicRatio * Math.exp(pl.sigma * gauss(rp) - pl.sigma ** 2 / 2) * a;
+    if (!hard) t = ref * pl.basicRatio * Math.exp(pl.sigma * gauss(rp) - pl.sigma ** 2 / 2) * a * ga;
     else {
       const sp = rp() < pl.spot[L];
       t = ref * pl.ratio[L] * hardDraw(rp, pl.sigmaHard) * Math.pow(cells / 36, pl.sizeHard) * a;
@@ -102,7 +110,8 @@ function makeGame(pl, puzzle, gi, seed, opts = {}) {
     clock += t;
   }
   const end = new Date(Date.UTC(2026, 0, 1) + (opts.t0 || 0) * 1000 + gi * (opts.gap || 3600) * 1000);
-  return { id: "g" + gi + "_" + seed, end: end.toISOString(), ms: Math.round(clock * 1000), rows: Math.round(Math.sqrt(cells)), cols: Math.round(Math.sqrt(cells)), empty: total, solved: true, moves, hintTechs: [] };
+  // the puzzle's grade (without pencil, as the players play): the struggle model reads Skill from the games' grades
+  return { id: "g" + gi + "_" + seed, end: end.toISOString(), ms: Math.round(clock * 1000), rows: Math.round(Math.sqrt(cells)), cols: Math.round(Math.sqrt(cells)), empty: total, solved: true, moves, hintTechs: [], value: grade };
 }
 
 function pickPuzzle(r, lo, hi) {
@@ -118,7 +127,7 @@ function run(pl, n, o = {}) {
     const g = makeGame(plNow, pz, i, (o.seed || 11) * 100003 + i, Object.assign({}, o.game || {}, o.gameAt ? o.gameAt(i) : {}));
     const seal = M.statAddGame(R, g);
     const sk = M.smSkill(R);
-    out.push({ seal, skill: sk.grade, rep: sk.repertoire, g });
+    out.push({ seal, skill: sk.grade, rep: sk.level, g });
   }
   return out;
 }
@@ -161,9 +170,10 @@ const N = 300;
   const d = last(B, 100) - last(A, 100);
   check(`C4 (arithmetic, speed ÷ log perGrade; the convention itself is measured on exports): ${M.SM.PER_GRADE} times faster: Skill up`, d, Math.abs(d - 1) <= 0.05, "1.00 ± 0.05 grade");
 }
-// 2. a new technique learned (triples spotted 0.1 → 0.9)
+// 2. a new technique learned (triples spotted 0.1 → 0.9), by a player who spots the others well (0.95): one who misses
+// pairs half the time struggles in every game with a hard step, whatever triples do (17 Dec. 2026, the struggle model)
 {
-  const ab = (s5) => player(ability({ ratio: () => 2, spot: (L) => (L === 5 ? s5 : famSpot(L)) }));
+  const ab = (s5) => player(ability({ ratio: () => 2, spot: (L) => (L === 5 ? s5 : 0.95) }));
   const A = run(ab(0.1), N), B = run(ab(0.9), N);
   const d = last(B) - last(A);
   check("triples learned (spotting 0.1 → 0.9): Skill up", d, d >= 0.3, ">= 0.3 grade");
@@ -278,12 +288,17 @@ for (const [nm, sh, sp] of [["steady", 0.6, 0.9], ["erratic", 1.2, 0.9], ["spott
 }
 // 10. anchors
 {
-  const top = run(player(ability({ ratio: () => 0.9, spot: () => 1 })), N);
+  const topGrade = PROFILE.top || Math.max(...P.map((p) => p[0]));
+  // over the whole table, as credit takes finds (K_CONF, 17 Dec. 2026): on puzzles to 7.5 the hardest what-ifs never come.
+  // The player finds every step and steadily (sigmaHard 0.3): with the measured spread (1.1) one hard step in six takes
+  // over three times the usual by chance, so the struggle model reads such a player lower (measured below)
+  const top = run(player(Object.assign(ability({ ratio: () => 0.9, spot: () => 1 }), { sigmaHard: 0.3 })), 2 * N, { hi: topGrade });
+  const topSpread = run(player(ability({ ratio: () => 0.9, spot: () => 1 })), 2 * N, { hi: topGrade });
   const basicsOnly = run(player(ability({ ratio: () => 30, spot: () => 0.01 })), N);
-  const topGrade = M.STAT_PROFILE.top || Math.max(...M.STAT_PROFILE.puzzles.map((p) => p[0]));
   const repTop = mean(top.slice(-20).map((x) => x.rep));
-  check("spotting 1 on everything: the repertoire near the top", `${repTop.toFixed(2)} of ${topGrade}`, repTop >= topGrade - 1, "within 1 of the top (the rarest techniques keep part of their start: little evidence)");
-  const firstHard = Math.min(...M.STAT_PROFILE.puzzles.filter((p) => p[1].some((u) => u > 2)).map((p) => p[0]));
+  check("spotting 1 on everything, steady finds, puzzles over the whole table, 800 games: comfortable up to near the top", `${repTop.toFixed(2)} of ${topGrade}`, repTop >= topGrade - 1.25, "within 1.25 of the top (credit takes finds: the rarest techniques, about 15 finds by then, keep 3/4 of theirs)");
+  results.push(["MEASURE", "  ... the same player with the measured spread of a find (1.1): comfortable up to", mean(topSpread.slice(-20).map((x) => x.rep)).toFixed(3), "stated in the README"]);
+  const firstHard = Math.min(...P.filter((p) => p[1].some((u) => u > 2)).map((p) => p[0]));
   check("basics only: Skill stops where hard techniques start", `${last(basicsOnly).toFixed(2)} (first hard ${firstHard})`, last(basicsOnly) <= firstHard + 0.5, "<= first hard grade + 0.5");
 }
 // 11. a hint after a struggle vs a twin who struggles as long and then finds it

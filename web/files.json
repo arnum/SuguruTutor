@@ -34,6 +34,10 @@
         "{game}/js/code.js",
         "shared/js/route.js",
         "shared/js/statmodel.js",
+        "shared/js/focus.js",
+        "shared/js/skill.js",
+        "shared/js/perf.js",
+        "shared/js/curios.js",
         "shared/js/trytask.js",
         "shared/js/traingen.js"
       ]
@@ -60,6 +64,7 @@
         "shared/js/stats.js",
         "shared/js/analysis.js",
         "shared/js/statui.js",
+        "shared/js/curiosui.js",
         "shared/js/takeaway.js",
         "shared/js/replay.js",
         "shared/js/campaign.js",
@@ -67,6 +72,7 @@
         "shared/js/train.js",
         "shared/js/chains.js",
         "shared/js/suppose.js",
+        "shared/js/autopen.js",
         "{game}/js/guidedata.js",
         "shared/js/guide.js",
         "shared/js/toolguide.js",

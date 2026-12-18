@@ -118,7 +118,7 @@ function copyForTest() {
         if (v == null) continue;
         if (slim && k === "history") {
           const l = JSON.parse(v);
-          l.slice(0, -TEST_MOVES).forEach((g) => delete g.moves);
+          l.slice(0, -TEST_MOVES).forEach(dropMoves);
           v = JSON.stringify(l);
         }
         localStorage.setItem(APP.id + ".test." + k, v);
@@ -298,16 +298,33 @@ const DATA_MERGE = {
     return st(there) > st(here) ? there : here;
   },
 };
-// Joins an export into what is here. Returns the number of games added; the caller regrades them before the statistics
-// read them (main.js regradeOld) and redraws.
-function dataImport(d) {
+// Joins an export into what is here. Returns the games added and the games here that got their step log from it; the
+// caller regrades them before the statistics read them (main.js regradeOld) and redraws.
+// typFor(g): your normal seconds per technique for a game's scope (analysis.js typicalTimes), for judging an export's
+// older moves again
+function dataImport(d, typFor) {
   dataUpgrade(d, d.dataV || (d.levelsV >= 2 ? 2 : 1)); // the export's shape moved to this version's
-  let added = 0;
+  let added = 0,
+    filled = 0;
   for (const [k, def] of Object.entries(DATA_KEYS)) {
     if (!def.exp || d[def.exp] == null) continue;
     if (def.merge === "games") {
-      const have = new Set(games.map((g) => g.id));
-      const add = d.history.filter((g) => g && g.id && !have.has(g.id) && typeof g.ms === "number");
+      const byId = new Map(games.map((g) => [g.id, g]));
+      const add = d.history.filter((g) => g && g.id && !byId.has(g.id) && typeof g.ms === "number");
+      // a game here whose moves were cleared before its step log was kept (16 Dec. 2026) has neither: the export's moves
+      // or step log give it one, so it feeds Skill again. Only where both are missing here. Moves analysed by an older
+      // version are judged again first (route.js judgeMoves; 17 Dec. 2026: a long search is no longer taken for time
+      // away), so the log holds today's judgement; their techniques stay the export's.
+      for (const g of d.history) {
+        const h = g && byId.get(g.id);
+        if (!h || h.moves || h.stepLog) continue;
+        const fresh = g.moves && g.moves.length && g.rfit !== routeVer() ? Object.assign({}, g, { moves: judgeMoves(g.moves.map((m) => Object.assign({}, m)), typFor && typFor(g)) }) : g;
+        const log = g.stepLog || smStepLog(fresh);
+        if (log) {
+          h.stepLog = log;
+          filled++;
+        }
+      }
       games = games.concat(add).sort((a, b) => (a.end < b.end ? -1 : 1));
       ARCH_N = 0; // the order may have changed: rewrite all of it
       saveGames(true);
@@ -319,7 +336,7 @@ function dataImport(d) {
     const there = hook.upgrade ? hook.upgrade(d[def.exp]) : d[def.exp];
     store.set(k, hook.merge ? hook.merge(hook.upgrade ? hook.upgrade(here) : here, there) : DATA_MERGE[def.merge](here, there, k));
   }
-  return added;
+  return { added, filled };
 }
 // "Reset statistics": your games and what is computed from them
 function dataReset() {

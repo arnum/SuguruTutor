@@ -124,6 +124,8 @@ function createTutor(G, region) {
     return r !== 0;
   };
 
+  // The method a single is seen with: the region shape (20, 15 Dec. 2026), the naked single (0), else the hidden one (1)
+  const singleTech = (kind) => (kind === "shape" ? 20 : kind === "naked" ? 0 : 1);
   // ---------- singles (all), with a simple human difficulty score
   function singles(s) {
     const best = new Map();
@@ -840,8 +842,10 @@ function createTutor(G, region) {
   }
   // ---------- The what-if family (the units of family "whatif": single-number what-if, with singles, both ways, with techniques) is compared
   // on effort, not on kind: a short what-if with a pair is easier than a long one with singles. The effort is the grade's
-  // (stepEffort in grade.js, "as you used to play"): recognition + the length of the whole reasoning + the techniques inside the chain +
-  // memory, with the game's weights (GW). len = support steps + the assumption + the chain's relevant steps.
+  // terms that no aid changes (grade.js): recognition + the length of the whole reasoning + the price per link + the
+  // techniques inside the chain + memory (GW.mem), with the game's weights (GW). So no aid model moves a route. (On
+  // 17 Dec. 2026 it was priced without pencil for a day; before, as you used to play, which had the same numbers as now.)
+  // len = support steps + the assumption + the chain's relevant steps.
   const WHATIF_L = TT.first("whatif"); // the first unit of the what-if family: from there the family is compared as one
   function whatIfCost(a, len) {
     const W = typeof GW !== "undefined" ? GW : null;
@@ -854,8 +858,7 @@ function createTutor(G, region) {
       W.len * lg +
       (W.link ? W.link[T] : 0) * Math.max(0, Math.max(1, len) - 1) +
       W.inner * innerR +
-      W.pencil.mem[2][T] * Math.log2(1 + (a.memPeak || 0)) +
-      (W.pencil.len ? W.pencil.len[2][T] : 0) * lg;
+      W.mem * Math.log2(1 + (a.memPeak || 0));
     return Math.round(c * 1e6) / 1e6;
   }
   // The lowest price a technique level can have: its easiest method at the shortest length (chains and what-ifs have at
@@ -2093,7 +2096,7 @@ function createTutor(G, region) {
     (a.tech === 12 ? bothViews(a, st) : a.tech === 10 || a.tech === 11 || a.tech === 13 ? trialViews(a, st) : isChain(a.tech) && !short ? chainViews(a, st) : [stepView(a, st)]).map(withFocus);
   function build(S0, res, cell, v) {
     const steps = res.steps.map((s) => s.app);
-    const finalTech = res.kind === "naked" || res.kind === "shape" ? 0 : 1;
+    const finalTech = singleTech(res.kind);
     // the hardest technique in the table's order (not the highest method number: the mixed pair, 14, is easier than a triple)
     const hardest = steps.reduce((m, a) => (TT.harderMethod(a.tech, m) ? a.tech : m), finalTech);
     const view = [];
@@ -2171,7 +2174,7 @@ function createTutor(G, region) {
     view.push(
       withFocus({
         final: true,
-        title: res.kind === "shape" ? tr("Region shape") : `${TT.label(finalTech)}`,
+        title: TT.label(finalTech),
         tech: finalTech,
         text: finalText(S0, res, cell, v),
         say: fs.say,
@@ -2544,7 +2547,7 @@ function createTutor(G, region) {
         for (const x of sg)
           if (!S.val[x.cell] && S.cand[x.cell] & (1 << x.v)) {
             place(S, x.cell, x.v);
-            tech[x.kind === "naked" ? 0 : 1]++;
+            tech[singleTech(x.kind)]++;
           }
         if (S.broken) return { solved: false, level: TT.GUESS, uses, tech };
         continue;

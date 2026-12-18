@@ -4,7 +4,7 @@
 // Performance − Skill.   node tools/stats/conditions.js EXPORT.json [...]
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 function load(game) {
-  return require("../lib/load").load(game, "return {TT, SM, statRebuild};");
+  return require("../lib/load").load(game, "return {TT, SM, statRebuild, gradeFor};");
 }
 const games = (paths) => require("./exports").loadExports(paths);
 const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN; };
@@ -26,16 +26,17 @@ function run(game, paths, opts = {}) {
   out.C1 = med(pm);
   // C1 is meant for games played as usual: an interruption (a move judged away) may cost Performance, not Skill
   // (decided 9 Dec. 2026), so it is also told on the games without one
-  const clean = rows.filter(([g]) => !(g.moves || []).some((m) => m.away));
+  const clean = rows.filter(([, s]) => !s.nAway); // the seal's count: from the moves or the step log
   out.C1_no_interruption = [clean.length, med(clean.map(([g, s]) => s.perf - s.skill))];
   // the first games too (a new record: little of its own yet)
   const first = list.slice(0, opts.skip ?? 40).map((g) => seals[g.id]).filter((s) => s && s.perf != null);
   out.C1_first = [first.length, med(first.map((s) => s.perf - s.skill))];
-  const gr = rows.map(([g]) => g.value || 0), fo = rows.map(([g, s]) => Math.log(s.focus || 100));
+  const gv = (g) => M.gradeFor(g) || 0, // the grade of how the game was played, as the model reads it
+    gr = rows.map(([g]) => gv(g)), fo = rows.map(([g, s]) => Math.log(s.focus || 100));
   out.C5_perf_per_grade = slope(gr, pm);
   out.C5_focus_per_grade = slope(gr, fo).map((x) => Math.exp(x) - 1);
   const bands = [[0, 3], [3, 4.5], [4.5, 6], [6, 99]];
-  out.byGrade = bands.map(([a, b]) => { const r = rows.filter(([g]) => g.value >= a && g.value < b); return [a + "-" + b, r.length, med(r.map(([g, s]) => s.perf - s.skill)).toFixed(2), med(r.map(([g, s]) => s.focus))]; });
+  out.byGrade = bands.map(([a, b]) => { const r = rows.filter(([g]) => gv(g) >= a && gv(g) < b); return [a + "-" + b, r.length, med(r.map(([g, s]) => s.perf - s.skill)).toFixed(2), med(r.map(([g, s]) => s.focus))]; });
   const sizes = [...new Set(rows.map(([g]) => g.cols + "x" + g.rows))];
   out.bySize = sizes.map((z) => { const r = rows.filter(([g]) => g.cols + "x" + g.rows === z); return [z, r.length, med(r.map(([g, s]) => s.perf - s.skill)).toFixed(2), med(r.map(([g, s]) => s.focus))]; });
   return out;

@@ -1,6 +1,6 @@
 // Training (11 Dec. 2026, decided in the talk of 3 Dec.): one technique, one board after another, until the pattern is
 // there. Every board starts where the technique is the next step, on the ordinary game screen: your pencil, no marks
-// filled in, nothing that shows where it is. A board is done when you place a number that needed the technique; it is
+// filled in (unless you have Autopencil on: it is your pencil too, autopen.js), nothing that shows where it is. A board is done when you place a number that needed the technique; it is
 // judged by whether you found it on your own, never by time. The boards grow from a small board late in the puzzle to a
 // full board early in it (the haystack, GAME.trainSteps), and then to the positions from your own games where you were
 // stuck with the technique next. Speed is not trained here: it comes from playing (Relax).
@@ -22,7 +22,7 @@
 //   w (wrong numbers on the way), harder (numbers that needed more than L), used: { t, hint } once a number that needed
 //   L was placed, r (the result, once judged) }
 // The training log (store "training") holds one entry per board: the results, the steps and the campaign's count.
-const TRAIN_KEEP = 400, // boards kept in the log
+const TRAIN_KEEP = 60, // boards kept in the log per technique (and every one from your own games: each is used once)
   TRAIN_SET = 5, // boards in a set
   TRAIN_UP = 4, // found on your own in this many of the last TRAIN_SET at a step: the next step
   TRAIN_DOWN = 2; // not found this many times in a row: a step back
@@ -39,7 +39,7 @@ const trainTries = (L) => TT.tries(TT.targetUnit(L));
 const trainSteps = (L) => (trainTries(L) ? TRAIN_PARTS : []).concat(GAME.trainSteps.map((x, i) => i + 1), TRAIN_OWN());
 const counted = (e) => e.r && e.r !== "left"; // a board left before it was judged does not count
 
-// ---------- The step and the consistency, from the log
+// ---------- The step and the progress, from the log
 // The step for the next board: the last board's step, one up after TRAIN_UP found of the last TRAIN_SET at it, one
 // down after TRAIN_DOWN in a row not found at it
 function trainStep(L, log = trainLog()) {
@@ -58,10 +58,31 @@ function trainStep(L, log = trainLog()) {
   if (run.length >= TRAIN_DOWN && run.every((e) => e.r !== "found")) return steps[Math.max(0, n - 1)];
   return s;
 }
-// Your consistency with a technique: found on your own in k of your last n boards (n up to TRAIN_SET); null before any
-function trainSteady(L, log = trainLog()) {
-  const last = log.filter((e) => e.L === L && counted(e)).slice(-TRAIN_SET);
-  return last.length ? { k: last.filter((e) => e.r === "found").length, n: last.length } : null;
+// How far you have come with a technique (15 Dec. 2026; before, only how many of your last five you found): of its n
+// steps, the ones passed (done), and at the one you are on, the share of your last TRAIN_SET boards there you found on
+// your own (part; TRAIN_UP of them passes it). A step you just moved to, up or back, starts empty. The last step passed
+// is the whole path.
+function trainProgress(L, log = trainLog()) {
+  const steps = trainSteps(L),
+    st = trainStep(L, log),
+    at = steps.indexOf(st),
+    mine = log.filter((e) => e.L === L && steps.includes(e.st) && counted(e));
+  let i = mine.length;
+  while (i > 0 && mine[i - 1].st === st) i--;
+  const tail = mine.slice(i).slice(-TRAIN_SET),
+    found = tail.filter((e) => e.r === "found").length,
+    all = at === steps.length - 1 && tail.length >= TRAIN_SET && found >= TRAIN_UP;
+  return { n: steps.length, done: all ? steps.length : at, part: all ? 0 : found / TRAIN_SET };
+}
+// The log as it is kept: each technique's latest TRAIN_KEEP boards, so one you have not trained for a while keeps its
+// progress, and every board from your own games, so none comes twice
+function trainKept(log) {
+  const seen = {};
+  return log
+    .slice()
+    .reverse()
+    .filter((e) => e.own || (seen[e.L] = (seen[e.L] || 0) + 1) <= TRAIN_KEEP)
+    .reverse();
 }
 const trainStepLabel = (L, st) =>
   st === "follow"
@@ -547,7 +568,7 @@ function trainRecord(rec) {
     empty: rec.empty,
     code: rec.code,
   });
-  store.set("training", log.slice(-TRAIN_KEEP));
+  store.set("training", trainKept(log));
   saveCurrent();
   renderTrain();
   // the step may have moved: the next board, made ahead, should be from the new one (a board you left has no next)
@@ -588,6 +609,7 @@ function trainSetEnd(L) {
     `<div class="dsum"><h2>${esc(tech)}</h2>` +
       `<div class="dscore"><div><b>${tr("{k} of {n}", { k: found, n: done.length })}</b><span>${tr("found on your own")}</span></div>` +
       `<div class="dmarks" role="img" aria-label="${esc(tr("{k} of {n} found on your own", { k: found, n: done.length }))}">${marks}</div></div>` +
+      trainPathHtml(trainProgress(L, log)) +
       `<p class="sub">${esc(next)}</p>` +
       `<div class="actions"><button class="primary big" type="button" id="tAgain">${tr("Five more")}</button>` +
       `<button class="secondary" type="button" id="tDone">${tr("Done")}</button></div></div>`,
@@ -617,18 +639,22 @@ const practise = (L) => (trainable(L) ? trainStart(L, "practice") : practiseByPl
 function practiseByPlaying() {
   replaceGame(() => startMode("relax"));
 }
-// The techniques with their consistency; each row starts a set
+// A technique's path: one piece per step, filled as far as you have come (trainProgress)
+const trainPathHtml = (p) =>
+  `<span class="tpath" role="img" aria-label="${esc(tr("{k} of {n} steps", { k: p.done, n: p.n }))}">` +
+  Array.from({ length: p.n }, (_, i) => `<i>${i < p.done ? "<b></b>" : i === p.done && p.part ? `<b style="width:${Math.round(p.part * 100)}%"></b>` : ""}</i>`).join("") +
+  `</span>`;
+// The techniques with their path; each row starts a set
 function trainListHtml() {
   const log = trainLog();
   return TT.targets()
-    .map((L) => {
-      const s = trainSteady(L, log);
-      return (
+    .map(
+      (L) =>
         `<button type="button" class="drow trow" data-train="${L}"><span class="dname">${esc(TT.targetName(L))}` +
         `<small>${esc(tr("Next: {what}", { what: trainStepLabel(L, trainStep(L, log)).toLowerCase() }))}</small></span>` +
-        `<span class="dlv">${s ? `<b>${tr("{k} of {n}", { k: s.k, n: s.n })}</b><small>${tr("found yourself")}</small>` : tr("not tried")}</span></button>`
-      );
-    })
+        trainPathHtml(trainProgress(L, log)) +
+        `</button>`,
+    )
     .join("");
 }
 function bindTrainList(root) {
@@ -645,26 +671,26 @@ function renderPractice() {
       !trainable(sg.L)
         ? tr("The easy numbers are where you have most to gain: play a game a little below your level")
         : sg.why === "skill"
-          ? tr("Where your Skill has most to gain")
+          ? tr("Where you were held up most")
           : sg.why === "campaign"
             ? tr("The campaign's next step")
             : tr("Five boards, a few minutes")
     }</p>` +
-    `<h3 class="dhead">${tr("Techniques")}</h3><p class="sub">${tr("Five boards, one after another, each with the technique as a step to find on your own. What-ifs and chains start with following one. The number is how many of your last five boards you found yourself.")}</p>` +
+    `<h3 class="dhead">${tr("Techniques")}</h3><p class="sub">${tr("Five boards, one after another, each with the technique as a step to find on your own. What-ifs and chains start with following one. The bar is how far you have come, from the first boards to positions from your own games.")}</p>` +
     `<div class="dlist">${trainListHtml()}</div>`;
   const b = $("practiceBody");
   bindTrainList(b);
   b.querySelector("#dcSuggest").onclick = () => practise(sg.L);
   if (waits) b.querySelector("#dcGoOn").onclick = () => go("game");
 }
-// For the statistics (Technique tab): your consistency per technique, once you have trained
+// For the statistics (Technique tab): how far you have come with each technique, once you have trained
 function trainPanel() {
   if (!trainLog().some(counted)) return "";
   return (
     `<div class="panelcard"><h3>${tr("Practice")}</h3>` +
     tldr(
-      esc(tr("How often you find each technique on your own.")),
-      esc(tr("Of your last five training boards with each technique: how many you found on your own, without a hint and without a wrong number on the way. Under the name: where your next boards start. Tap one to train it.")),
+      esc(tr("How far you have come with each technique.")),
+      esc(tr("Each piece of the bar is a step, from the first boards to positions from your own games. You pass one by finding the technique on your own, without a hint and without a wrong number on the way. Under the name: where your next boards start. Tap one to train it.")),
     ) +
     `<div class="dlist">${trainListHtml()}</div></div>`
   );

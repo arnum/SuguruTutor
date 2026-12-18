@@ -123,7 +123,7 @@ function allNotes(fresh) {
       id: g.id,
       end: g.end,
       code: g.code,
-      value: g.value,
+      value: gradeFor(g),
       size: g.cols + "x" + g.rows,
       solved: g.solved,
       notes: fresh ? g.dbg.filter((n) => !n.sent) : g.dbg,

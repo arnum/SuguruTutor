@@ -1,13 +1,18 @@
 # The statistics model: Focus, Skill and Performance
 
-The numbers on the solved page's seal and in the statistics come from one model, `web/shared/js/statmodel.js`. This
-file documents every number in it, with the design and its reasons (the changelog has how it came about). The numbers
-still to be set from data are in `TUNING.md`.
+The numbers on the solved page's seal and in the statistics come from one model in four files: `statmodel.js` holds
+what the three share (a game's steps, the reference time of a move, the record and what it keeps per technique, and
+`statAddGame`, which seals a game and updates the record); `focus.js`, `skill.js` and `perf.js` each hold one index
+behind one interface (`smFocus`; `smSkill`, `smSkillNow`, `smPractise`, `smModeAim`, `smGameStruggle`; `smPerf`,
+`smExpected`, `smPlace`). The screens
+and these tools reach them only through those (17 Dec 2026: before, one file, and the screens read Skill's insides).
+This file documents every number in it, with the design and its reasons (the changelog has how it came about). The
+numbers still to be set from data are in `TUNING.md`.
 
 ## In short
 Every move is measured against a fixed reference time. The many easy moves (the basics) show how this game compares
-with your usual: **Focus**, a %. The hard steps show what you can do: **Skill**, a grade (what you can solve plus how
-fast). **Performance**, a grade, is the level one game showed: its time against what your own record predicts. Focus
+with your usual: **Focus**, a %. Your games show what you can do: **Skill**, a grade (the grades you are comfortable up
+to: where your games turn into struggles, plus how fast you find the hard steps). **Performance**, a grade, is the level one game showed: its time against what your own record predicts. Focus
 and Skill come from different moves. Grades can be checked against the labels on the puzzles you play.
 
 Attention can only be measured against your own usual, so Skill is your level at your usual attention: a habit (always
@@ -17,7 +22,7 @@ playing with the TV on, the kids around) moves it by its share; one evening bare
 - **C1** Performance centres on Skill.
 - **C2** x % faster at the hard steps raises Skill and Performance by log(1 + x) ÷ log `PER_GRADE` grades.
 - **C3** Focus uses none of Skill's data and the other way round.
-- **C4** One grade of what you can solve equals one grade of speed (`PER_GRADE`, measured).
+- **C4** One grade of the level equals one grade of speed (`PER_GRADE`, measured).
 - **C5** No trend with the puzzle's grade or the board size, in Focus or in Performance − Skill.
 
 `needs.js` counts, from every Suguru export, what each tuning item in TUNING.md still needs (finds per technique,
@@ -27,7 +32,8 @@ the away moves counted as ordinary ones). Exports are read from files ending in 
 
 They are tested three ways: `sim.js` (simulated players, abstract moves), `realpath.js` (simulated players solving real
 generated puzzles, their raw moves and hints going through the app's own route analysis), and `conditions.js` (every
-export).
+export). `sim.js` and `realpath.js` check the Skill model in use; `SKILL_MODEL=techniques` runs them on the other.
+`reqs.js` checks the struggle model's requirements on your own record (below).
 
 ## The record a game leaves (route analysis → `smSteps`)
 - Each placement: the technique the board needed (N: the route analysis's `avail`), the one you used (U), its time
@@ -40,9 +46,10 @@ export).
 - Older games: hints only as techniques (`hintTechs`, methods → units): a miss each, with no time, and that game's finds
   of those techniques left out. The per-move summary (`route.ctx`) knows only U: speed and Focus, no needs.
 - **Each move is judged once** (2 Dec. 2026, `judgeMoves` in route.js, constants `MJ`), when the route analysis is made,
-  and everything reads the marks: **away** (an easy number, at least `MJ.AWAY` 6 × your normal time for it and
-  `MJ.AWAY_S` 60 s: you were not there) leaves Skill's per-technique data, Focus and the lessons, but stays in the time
-  and Performance; **stuck** (at least 2.5 × your normal and 30 s; without a normal 3 × the game's median and 45 s) feeds
+  and everything reads the marks: **away** (a step cut by a stop of the clock of `MJ.PZ_CUT` 5 s or more: you were
+  not there; since 17 Dec. only the clock says so, as a step's time alone cannot tell a break from a long search; a step
+  log kept from before counts its marks only in a game with a stop or a Suppose) leaves Skill's per-technique data, Focus and the lessons, but
+  stays in the time and Performance; **stuck** (at least 2.5 × your normal and 30 s; without a normal 3 × the game's median and 45 s) feeds
   the lessons, the lapses (`isLapse`: stuck on an easy number while 3 or more were there) and Relax mode; **quick** (a
   hard step in under 0.6 × your normal) feeds the after-game note. Changing `MJ` bumps `MJ.V`, and the route version
   (`routeVer()`) makes the app analyse the games again.
@@ -80,21 +87,124 @@ lacks or that mean another technique there), so Sudoku shows Focus only.
   until there are 5), and sNorm = 1.25 × the robust spread of the normal's readings ÷ √(their number) (`readStart.sd`
   until there are 5): how well your normal is known.
 
-## Skill = the repertoire + your speed (a grade)
+## Skill (a grade): the models (`skill.js`)
+Skill models live side by side (`SKILL_MODELS`), like the grade's aid models: each keeps what it needs of a game
+(`add`) and gives Skill from the record (`skill`: `{ model, grade, lo, hi, level, speed }`, the level being "comfortable
+up to"). `SK.model` is the one in use; the record keeps every model's data, so Debug sets them side by side. The model
+owns the record's fingerprint (`smFingerprint`: its version and every number in `SK`), so a switch or a retuned number
+re-seals the games from the record (before 17 Dec. only the model's name was in it). Performance reads only Skill's
+value; Focus none of it (C3). What to practise next is one function for every model (`smPractise`, below).
+
+### The struggle model (in use since 17 Dec 2026)
+Skill is the grade where your games turn into struggles, plus your speed. The user's requirements, which it was built
+to, and which `reqs.js` checks on your record:
+- Skill measures capability, not speed alone; it compares with the grade.
+- Playing many easy games does not lower it, and a long stretch of Relax is not a sign of getting worse.
+- Struggling with games at your level lowers it; games a grade above without a struggle raise it.
+- It cannot pass what you have shown.
+- **It is slow and never flips:** every game contributes a little; no single game moves the level by much (the user,
+  17 Dec.: "The skill is not a fast parameter, it is meant to be slow. And NEVER flip/flop").
+
+The parts:
+- **A struggle**: a game in which a hard step (pairs and up, `smHard`; not cut by a stop of the clock) needed help, or
+  took more than `LONG` = 3 × your usual hard step; and a game whose solution was shown, or an older hinted game. A
+  convention, set by judgement; it sets the level (on the exports of 17 Dec. 4.4 at 2 ×, 6.3 at 3 ×, 7.1 at 4 ×). A
+  game without a hard step is left out: it cannot be a struggle (37 of the 161 games at grade 5 needed none, as singles
+  alone reach it without pencil), and counted as one without, it lifted the level from 6.3 to 7.0. The seal sheet says
+  which step it was ("A struggle: pairs took 6:10 (your usual hard step 1:57)") or "No struggle". A *struggle* is a long
+  search in seconds, whatever the technique; being *stuck* (the move judgement, teaching) is slow for that technique:
+  two names for two things.
+- **Your usual hard step**: the median of the hard steps you got past on your own in your `TOP` = 100 hardest games,
+  each scaled to 6×6 by the reference's size factor (`sizeHard`), and back to each board size from there. From your
+  hardest games, not the games at the level: that was a circle (the usual from the level, the level from the usual) with
+  two answers a grade apart (6.94 found from the top, 3.51 from the bottom). Per size and in seconds, not against each
+  step's reference: a long search is uncomfortable whatever the step, and against the reference the curve lay nearly
+  flat (24 % of games at grades 4 and 5, 30 % at 6, 38 % at 7); in seconds it rises (14 %, 14 %, 28 %, 32 %).
+- **The curve**: per whole grade (by the grade the game was played at, `gradeFor`), the share of your games with a
+  struggle, a game weighing half for every `HALF` = 30 days before your last game: within a grade only, so a grade you
+  have not played keeps its share. It only rises: neighbouring grades whose shares fall are pooled by their weight into
+  one point at their grades' weighted middle (pool-adjacent-violators). Straight lines join the points, from none at
+  your lowest grade's lower edge; beyond your games there is no line. On your record (exports of 17 Dec.): 4.5: 5 %,
+  5.5: 11 %, 6.55: 25 % (grades 6 and 7 pooled), 8.5 and 10.5: 100 %. The Skill tab draws this line, the grades' shares
+  as dots, the level, the cap and the modes' aims.
+- **The level** ("comfortable up to") is where the line reaches `Q` = 1 game in 4, but no higher than **what you have
+  shown**: the mean grade of your 12 hardest games (3 ÷ Q, the rule of three: 12 games without a struggle show that
+  fewer than 1 in 4 struggle). Without a crossing, the cap; before any game with a hard step, `START` = 3. On your
+  record 6.55, the cap 7.43. A lucky game far up moves the cap by a twelfth of its distance (100 games at 5.0–5.2 and
+  one lucky 7.4: 5.20, then 5.38).
+- **Chosen over** (all measured on your record, 17 Dec.): bands that start at half a struggle weighing 5 games ("half
+  after five"), whose shares sank as your games faded and jumped at the bands' edges; fading by replacement, a smooth
+  line and a soft count, which jumped 16 to 23 times over 0.3 in a replay (100 easy games −0.50); a top-5 set; a
+  logistic fit, which has no upper bound for a player who never struggles. Every flip came from a hard edge: floored
+  windows, pooled flat runs read as several points, the k-th hardest game as a bound, the median jumping between equal
+  values, a crossing on a flat stretch. A pooled run read as one point at its middle (not as a flat stretch) is what
+  stopped the level sitting at the cap (7.43) on your record.
+- **The information limit:** near the level the share rises slowly (21 % at grade 6, 25 % at 7, 29 % at 7.5 on your
+  games), so the level is known to about ±8 ÷ √(games near it) grades: a bootstrap of your record gives 5.7 to 7.2,
+  whatever the method.
+- **The band (90 %)**: 200 draws of each grade's share (a Beta of its weighed games and struggles, plus a half each,
+  Jeffreys), pooled and crossed again and capped, and of speed (1.09 × `spreadHard` ÷ √(finds + K_OWN)). On your record
+  5.98 to 7.43.
+- **Speed**: the middle-half mean of the logs of your hard finds (÷ reference) in all games (an easy game's finds are
+  as much your speed, the user's ruling), recent ones weighing more by the same `HALF`, pulled towards the typical
+  player by `K_OWN` = 10 finds' weight, in grades: log(typical ÷ yours) ÷ log `PER_GRADE`. On your record −0.01.
+- **The modes** (`smModeAim`, `SK.MODES`): Relax where 1 game in 10 has a struggle (never over the level), Challenge
+  where 1 in 3 has (never under it); where your games have not reached that share, a grade under the level and half a
+  grade over it. The curve alone, not speed. On your record 5.36 and 6.77. Without a curve (the techniques model, Sudoku,
+  4×4, the first games): Skill − 1 and + 0.5, or your usual grade.
+- **Practise next** (`smPractise`, the same for every model): the technique that held you up most against its own
+  usual: per technique, the share of its steps that needed help or took more than `LONG` × that technique's median,
+  recent games weighing more, counted as if 5 more had gone fine. Against the usual hard step of any kind, as before,
+  it named the technique that is slow by nature (a chain takes 1.6 × a pair's time). On your record: pairs, 46 of 197
+  steps over 3 × its median of 54 s; the single-number chain 14 of 90.
+- **The record** (`R.sg`): one entry per game with a hard step, every game kept (until 17 Dec. 240 days): its end,
+  grade as played, board size, help, its hard steps (technique, seconds, help) and its finds (÷ reference).
+- **The requirements on your record** (`reqs.js`, exports of 17 Dec.; games are your own, added after your last, 4 a
+  day): 100 easy games +0.05, 300 over 90 days +0.06 (the level +0.00 in both); 30 at the level as played +0.02; with
+  twice the time −0.43, with one hard step in four at 5 × −0.36; in half the time −0.07; 30 a grade above without a
+  struggle +0.70; your record game by game, the largest move of the level after game 40: 0.28; Challenge for 60 days
+  0.20 at most, Relax for 120 days 0.13 at most. **Fails:** after the 120 days of Relax, Skill is 0.32 lower (the
+  level 0.37), see below.
+- **Known: the yardstick re-judges your old games.** Every game is judged against your usual as it is now (judged once
+  when added, the level depended on where the record began: 4.5 on the export of 17 Dec., whose older games had lost
+  their moves, against 6.4 on all exports). So whatever shortens your usual turns old games into struggles. Quicker hard
+  steps in your hardest games: 30 games at the level in half the time lower the level 0.29 (speed makes up for it,
+  Skill −0.07). Relax games entering your 100 hardest (your 100th hardest is at grade 5.8, 1.2 under the level): in
+  the Relax run your usual on 6×6 went from 117 s to 106 s and grade 6 from 21 to 27 struggles of 71. With it, the
+  few recent games at the bottom of a grade outweigh its older ones (after 120 days, 71 games weigh as 4), and Relax's
+  aim follows the curve down (5.36 to 4.46 in one run). Measured: a slower `HALF` (60, 90, 180 days, or none) leaves
+  Relax at −0.12 to −0.50 and makes quicker play lower Skill (−0.23 to −0.40, failing); `TOP` = 50 fixes Relax only
+  without fading and then fails the replay (0.44). With the aim held, the level does not move (6.55 to 6.55). TODO.md
+  has it.
+- **The simulated players** (18 Dec.): `sim.js` 33 of 34 (fails: the same player on 5×5 and on 7×7 0.46 apart, limit
+  0.2; a game is one yes or no where the techniques model read every step's time, so its level is noisier); triples
+  learned +0.52, the board mix 0.02 apart, a player who spots everything 9.13 of 9.25. `realpath.js` 16 of 16. On the
+  techniques model 34 of 34 and 16 of 16. A habit (TV in a third of the games) costs 0.14; a player who never misses,
+  with the measured spread of a find, is comfortable up to 6.35, since one hard step in six takes over 3 × the usual by
+  chance.
+
+### The techniques model (until 17 Dec 2026; kept beside it, read on Debug)
+Skill = the repertoire + your speed: how far up the grade profile the techniques you find carry you.
 - **What feeds it:** games on 5×5 and up (`MIN_CELLS`: a 4×4 has too few moves, and its spotting and speed would carry
   over unadjusted), with their moves (older games' per-move summary doesn't know what the board needed). Errors are
   marked on a copy of the moves (`markErrors`), so a slip's time counts once and a rebuild gives the same seals. In an
   older hinted game (hints known only as techniques), that game's needs and finds of the hinted techniques are left out.
-- **Spotting** per hard technique: a Beta posterior over its last `WIN` = 40 needs. Its start (weight `K_SPOT` = 3)
-  is layered: the family's rate (all its techniques together) pulled towards `START_SPOT` = 0.3 by how little the
-  family has (`K_FAM` = 10), and never above the next easier technique in the family. Rare techniques claim only what
-  the evidence supports.
+- **Spotting** per hard technique, how consistently you find it where the board needs it: a Beta posterior over its
+  last `WIN` = 40 needs, from `START_SPOT` = 0.3 weighing `K_SPOT` = 1. The expected time of a game uses it.
+- **Confidence** in a technique: your finds of it where the board needed it, all time (`nFound`), as finds ÷ (finds +
+  `K_CONF`), `K_CONF` = 5: half the credit after 5 finds, 90 % after 45. Having used a technique once or twice does
+  not show you can do it every time (the user's rule, 17 Dec 2026). Before, a technique's spotting started from its
+  family's rate (`K_FAM`), which gave a mixed chain 91 % after one board, and a technique no board had needed counted
+  at its start: on the export of 17 Dec. the three hardest what-ifs held 0.74 of a Skill of 7.57, above the hardest
+  games played (6 to 7.4). A find where an easier step was there, or a cued board, shows the technique can be done,
+  not that it is spotted when needed, so it adds no confidence. The Skill screen lists the techniques no board has
+  needed yet ("Not met yet", `smMet`).
 - **Completion**: attempts not given up (cued attempts: the campaign and training), Beta with start `START_DONE` = 0.95 weighing `K_DONE` = 3.
-- **Mastery** = spotting × completion; the basics: their fluency, 1 while your normal pace (the median, over your last
+- **Mastery** = spotting × confidence × completion; the basics: their fluency, 1 while your normal pace (the median, over your last
   40 games, of each game's median basic ÷ reference) is at most `FLUENT` = 3, falling in a line to 0 at 10 × 3.
 - **The repertoire** = 1 + the area under the clean-solve curve: for each puzzle in the frozen grade profile
   (`STAT_PROFILE`, `tools/grade/profiles.js`, which writes the app's `statprof.js`: generated puzzles at 6×6 for
-  Suguru and 9×9 for Sudoku) the product of the mastery of the techniques its cheapest route used, each once; averaged per 0.25 grade; made to only fall; from grade 1 to the profile's
+  Suguru and 9×9 for Sudoku, each with its grade without pencil, with pencil and with Suppose) the product of the mastery of the techniques its cheapest route used, each once; averaged per 0.25 grade; made to only fall; from grade 1 to the profile's
   `top`, the highest grade without the what-ifs' price per step (`link`). Above it only the length differs, which the
   curve does not know: read to the end of the scale (18.4) it lay flat at 0.28 and lifted a Skill of 7.0 to 8.3.
 - **Speed**: per hard technique, the middle-half mean of the logs of its last `WIN_FIND` = 80 finds (`smMid`: the
@@ -109,11 +219,13 @@ lacks or that mean another technique there), so Sudoku shows Focus only.
   them. A new player starts at speed 0. (A lower quantile was tried for the busy room: it gained nothing once the
   simulation's draws were independent, and it reads luck more.)
 - **The band (90 %)**: 200 draws of every technique's spotting, completion and speed (the middle-half mean's
-  uncertainty, 1.09 × `spreadHard` ÷ √(finds + `K_TECH`)) from their posteriors. What is shared is drawn once per
+  uncertainty, 1.09 × `spreadHard` ÷ √(finds + `K_TECH`)) from their posteriors; the confidence is a count, not
+  drawn. What is shared is drawn once per
   draw, because a player who spots or finds well tends to do so everywhere: the start `START_SPOT` itself (a Beta
   weighing `K_START` = 3 needs) and your speed on all hard techniques (1.09 × `spreadHard` ÷ √(all finds + `K_OWN`),
   entering each technique by its share K_TECH ÷ (finds + K_TECH)). Drawn independently, the techniques' uncertainty
   cancelled in the sum, and a new player's band (after 10 games) did not hold where the same player settles.
+- **Practise next**: the technique where Skill has most to gain (`tqPractise`).
 
 ## Performance (a grade)
 - **The expected time**: the median of 301 draws. The steps the board needed a basic for (and the first move), at their
@@ -121,9 +233,15 @@ lacks or that mean another technique there), so Sudoku shows Focus only.
   it (a harder way round is part of how you play; no wrong-number seconds, which only Focus adds). Each step the board
   needed a hard technique for: with weight n ÷ (n + `K_TECH`) one of its n needs (a find at its time; a miss at its time
   plus your median find time), otherwise your typical time (spread `spreadHard`) and spotting for it (a miss:
-  `MISS_STRUGGLE` = 2 × the typical time plus the median find time).
+  `MISS_SEARCH` = 2 × the typical time plus the median find time).
 - **Performance** = Skill + log(expected ÷ your time) ÷ log `perGrade`, where a hinted step adds your median find time
   for it. Band: the 10 % and 90 % draws.
+- **Without interruptions** (`perfNoAway`, 16 Dec. 2026; the seal also keeps `nAway`, the moves judged away): the same
+  with each away move at your normal pace (an easy one at your normal's median, a hard one at your median find for
+  it). Not shown as a number of its own: the Debug page checks C5 on it, since an interruption costs Performance by
+  design and a longer game holds more of them.
+- **`fed`** (16 Dec. 2026): how many games had fed Skill before this one. The Debug page's checks count from `fed` 40,
+  so a record that is still young is left out also where older games' data is missing (the step log, below).
 - **The place** (2 Dec. 2026): the share of the 301 draws slower than your time, stored in the seal with the band
   (`expLo`, `expHi`, `place`). Screens say "Faster than 70 % of your normal", never a share of the expected time: a
   ratio is unfair on short boards, where the hand speed is a large part of the time, while the draws carry that. Not shown below 5×5 (`MIN_CELLS` = 25: a 4×4 has too few moves) or for Sudoku
@@ -168,8 +286,10 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   session, the time of day and the board size, but not the game's length, which is circular: a game is long partly
   because its easy numbers were slow; the latest dip on the board); Games (the latest games with their seals, week by
   week with the median Performance and Focus, difficulty over time, times by grade and board size, the route); Debug
-  (the reference, Performance − Skill by grade and by size, expected against actual time, Focus by grade and how often
-  its band holds 100, Skill's two parts over time, the model's numbers, and the rating check).
+  (the reference; from your 40th game that fed Skill: Performance − Skill by grade and by size, as played and without interruptions, with the games that
+  had one as rings; expected against actual time; where your times fall in your normal, in tenths, which are even when
+  the expected range is right; Focus by grade and how often its band holds 100, Skill's two parts over time, the
+  model's numbers, and the rating check).
 - **One recommendation** (`whatToPractise`): the basics while your fluency on them is under 0.9, otherwise "Practise
   next", otherwise (no model yet) the campaign's next step. The home row, the solved page, the statistics, the practice
   chooser and Learn mode all ask it.
@@ -183,7 +303,74 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
   grade scale. Training judges each board by whether you found the technique on your own, never by time (train.js;
   until 11 Dec. 2026 the drills and practice games had a Glicko rating on a board ladder, judged against a par).
 
-## Where it stands (9 Dec 2026, the export of 8 Dec)
+## Where it stands (17 Dec 2026, the export of 17 Dec)
+- Exports (eleven files, 479 games after merging; `conditions.js`): C1 Performance − Skill median −0.12 after the first
+  40 games, −0.10 on the 336 games without an interruption. C5: Performance − Skill per grade +0.02 (SE 0.03), Focus
+  per grade +4 % (SE 2 %). Skill 6.23 (5.88–6.50) on the merged exports; 6.16 on the export of 17 Dec. (`replay.js`;
+  the app shows 6.2, 5.9–6.5). `sim.js`: 34 of 34 pass. Its anchor for a player who spots everything now plays
+  puzzles over the whole table for 600 games and asks within 1.25 of the top: 8.24 of 9.25, as the rarest techniques
+  have about 15 finds by then. On puzzles to 7.5, as before, it reached 7.53: the hardest what-ifs never came.
+- **Each game by the grade of how it was played; Skill on the same grade; credit only after many finds** (17 Dec.,
+  after the grade without pencil became the effort itself; measured with time away as `MJ.V` 2). Before, on the same
+  code otherwise: C1 −0.13, −0.06 on 295, C5 0.00 a grade (SE 0.04), Skill 7.48; after: −0.16, −0.10 on 295, +0.02 (SE
+  0.03). Skill's table on the grade without pencil alone gave 7.57; the credit for the three hardest what-ifs, never
+  needed, was 0.74 of it (6.83 without it). Counting a find as meeting a technique too would have kept the what-if
+  with singles (3 finds, no board that needed it): 7.27. Then credit by confidence (`K_CONF` 5; 3 gave 6.40, 10 gave
+  6.00): 6.16, on the export of 17 Dec.
+  The reference's grade terms were fitted on the grade with pencil and are not refitted (no numpy here); since the
+  switch the two grades differ only on pairs, triples and the short chains, by at most 0.8.
+- **Time away is only a stop of the clock** (route.js `judgeMoves`, `MJ.V` 3, 17 Dec.; the user's decision). An easy
+  step over 6 × your normal and 60 s was judged away by its time alone, which cannot tell a break from a long search.
+  First (`MJ.V` 2, the same day) a step that ended beyond a single became a search: 160 had. Then the rest went: 57,
+  of which 11 since stops are logged (8 Dec.), all singles of 65 s to 4.5 min. On today's code, the three rules
+  (the last build's, `MJ.V` 2, now): C1 −0.41, −0.16, −0.13; without an interruption −0.10 on 191, −0.10 on 295,
+  −0.11 on 336; the place by tenth, slowest first, 112 46 38 33 26 27 30 20 23 17, then 51 49 34 39 40 32 33 35 32 27,
+  now 41 48 28 47 41 32 31 40 29 35 of 372; slower than every draw 55, 14, 11; Skill 6.99 in all three (6.23 since
+  Skill's credit takes many finds, above); Focus
+  median 101, games under 50 Focus 20, 40, 47 (a break you do not pause for now lowers Focus). A step log kept from
+  before marks away by time too; `smSteps` counts its marks only in a game with a stop (`route.pauses`) or a Suppose.
+- **Board size** (`sizes.js`, with Skill's credit after many finds): as played 5×5 −0.07 (89 games), 6×6 −0.12 (202),
+  7×7 −0.12 (76); without interruptions −0.07, −0.01, −0.06, so 7×7 is 0.04 below the others and the reference needs
+  no size term. The steeper trend as played before (−0.11, −0.32, −0.40) was mostly the searches above. 8×8: 4 games,
+  −0.69 as played, −0.49 without interruptions, each with one search of 7 to 16 minutes; look again at about 20.
+- **The tools analyse as the app does:** the moves go into the analysis with their stops of the clock and Suppose's
+  events (route.js `routeRaw`), and are judged against your typical times per scope (`routeTypical`, as the app's
+  `typicalTimes`). Before, `exports.js` had neither, so a search cut by a stop was not judged away there, and a long
+  step that needed neighbour elimination never was; it mattered little while the merge took the app's own analysis.
+
+## Earlier (16 Dec 2026, the export of 15 Dec)
+- Exports (ten files, 472 games after merging, 405 of them with their steps; `conditions.js`): C1 Performance − Skill
+  median −0.27 after the first 40 games, −0.05 on the 215 games without an interruption. C5: Performance − Skill per
+  grade −0.08 (SE 0.04), Focus per grade +3 % (SE 2 %). Skill 7.0. (Before the step log, below: −0.25 and 0.00 on 261,
+  with the 47 games that have only the per-move summary, and without counting a Suppose as an interruption.)
+- **Board size:** as played 5×5 −0.11 (89 games), 6×6 −0.32 (200), 7×7 −0.40 (75); with the away moves at your normal
+  pace (the seal's `perfNoAway`) +0.06, +0.01, −0.01, so 7×7 is 0.02 below the others. The trend is the interruptions:
+  per hour of play 3.3, 7.3 and 9.5 on the three sizes, and 54 of the 67 games since 9 Dec. had one. So the reference
+  has no size term beyond the one it has (settled 16 Dec.). `sizes.js` and the Debug page show both columns; until
+  16 Dec. the second counted the away moves as ordinary ones, which still left their time in Performance.
+- **Focus by size:** 104, 102, 107 (7×7: 118 over its latest 20 games). Not the easy numbers on autopilot: with 5–8
+  open at once a 7×7 easy move takes 1.66 × its reference, with one open 1.60. It is a gain on 7×7: your easy numbers
+  there went from about 3.7 × the reference in late November to 2.3–2.7 in December (6×6: 3.0 to 2.9), and the 7×7
+  normal is your last 15 games on 7×7, older than on 6×6 (Focus 118 where that normal was a week old or more, 107
+  where younger). Tried: your recent form on all sizes plus each size's offset; it moved 7×7's latest 30 games only from
+  113 to 110 and widened the spread between games on every size (0.38 to 0.42), so it was not kept.
+- The place of each time among the model's draws, without an interruption, is about even across its tenths (25 22 26
+  22 17 22 21 21 18 21 of 215 games, slowest first): the expected time's range is right. With one, 62 of 150 sit in the
+  slowest tenth.
+- **The step log** (16 Dec. 2026, `statmodel.js` `smStepLog`). When the app cleared a game's moves it kept only the
+  per-move summary, which knows the technique you used but not what the board needed, so on every rebuild those games
+  fed Focus but not Skill, and their seals compared with a Skill they had never fed: in the app your 272 games to
+  28 Nov. read Skill 4.6, its start. Now a game keeps its step log when its moves are cleared (per placement what the
+  board needed and what you used, help, away, the times, the places, the length, the numbers on the board, the
+  technique found directly: about 860 characters a game against 4,250 for the moves), and the statistics read it as
+  the moves: on the merged exports, every game's moves turned into its step log gave the same seals (8,324 numbers, no
+  difference), and `moves.py` the same rows. A game with neither gets Focus only. An import fills a game's step log
+  from the export's moves where the app has neither: your nine older exports give it back to 214 of the 272; 58, all to
+  24 Nov., are in no export. The step log keeps the techniques as the route analysis found them when the moves were
+  cleared (or in the export, on an import): on the merged exports, the exports' own analysis gives Skill 6.92 against
+  6.96 analysed again with today's solver.
+
+## Earlier (9 Dec 2026, the export of 8 Dec)
 - Exports (nine files, 405 games after merging): C1 Performance − Skill median −0.23 after the first 40 games (the app's
   own rebuild in a browser: −0.21), −0.01 on the 244 games without an away move (`C1_no_interruption`), −0.06 with the
   "away" moves counted as ordinary ones. Skill is the same either way (6.60): interruptions cost Performance, not Skill
@@ -257,5 +444,5 @@ and W-Wing, 471 of 5,891 moves count another technique now). Refitted since.
 
 ## To be set from data (tuning)
 `expert`, `FLUENT`, the starts and weights (`START_*`, `K_*`), `CUE`, `N_NORMAL`, `W_WRONG`, `WIN_FIND`,
-`MISS_STRUGGLE`: from later exports, especially ones made after hints became events in the moves. Sudoku: its own
+`MISS_SEARCH`: from later exports, especially ones made after hints became events in the moves. Sudoku: its own
 reference from Sudoku exports.

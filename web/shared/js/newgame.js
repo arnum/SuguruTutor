@@ -13,15 +13,15 @@ function sizeIcon(s) {
   return `<svg viewBox="0 0 34 34" aria-hidden="true"><path d="${d}" stroke="var(--grid)" stroke-width="0.8"/><rect x="${ox}" y="${oy}" width="${w}" height="${h}" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 }
 // ---------- Play modes (each its own aim since 2 Dec. 2026): choose everything yourself (Manual), or let the app pick.
-//   Relax: flow, a grade under your Skill. Challenge: a stretch, half a grade over it. Learn: one technique, what to
+//   Relax: flow, where you seldom struggle. Challenge: a stretch, where you struggle now and then. Learn: one technique, what to
 //   practise next (statui.js whatToPractise), at the grade band where it is typical plus 0.3 (the technique table), as
 //   the hardest step on the board, so the rest stays easy.
-// Fixed distances (3 Dec. 2026): Skill does the adapting, so the modes rise and fall with it. Before, each mode stepped
-// its distance after every game, and no step rule could settle: whether a game went at your normal pace is measured
-// against your normal for that grade, so it does not depend on how hard the puzzle was (a thermostat measuring the room
-// against the setting it turns). The pace rule climbed to its upper limit, the stall rule sank to its lower one (your
-// export of 3 Dec.: Relax at −1.9). A signal that does grow with difficulty is a game's slowest searches against what the
-// board expects (TODO, "The modes"); it waits for more data.
+// Read off your struggle curve since 17 Dec. 2026 (MODE); before, fixed distances from Skill (3 Dec. 2026): Skill did the
+// adapting, so the modes rose and fell with it. Before that, each mode stepped its distance after every game, and no
+// step rule could settle: whether a game went at your normal pace is measured against your normal for that grade, so it
+// does not depend on how hard the puzzle was (a thermostat measuring the room against the setting it turns). The pace
+// rule climbed to its upper limit, the stall rule sank to its lower one (your export of 3 Dec.: Relax at −1.9). The
+// struggle curve is a signal that does grow with difficulty: how often a game has a search far over your usual.
 // Without a Skill (Sudoku until it has its own reference, 4×4, the first games): your usual grade on the board size, the
 // median of your latest 20 solves without hints.
 // The ways to start a game. The timed trial is one of them (2 Dec. 2026; before, it had its own row on the home screen):
@@ -37,44 +37,57 @@ const microNote = (s) =>
   s.r * s.c > 16 ? "" : GAME.microNote || (ui.maxRegion === 4 ? tr("On 4×4 with regions of at most 4 cells, grade 4 is the highest. Allow bigger regions for more.") : "");
 function usualGrade(s) {
   const micro = s.r * s.c <= 16, // 4×4 is a game of its own (core.js): its usual grade only from 4×4
-    clean = games.filter((g) => g.solved && !g.hints && !g.replay && g.value && isMicro(g) === micro);
+    clean = games.filter((g) => g.solved && !g.hints && !g.replay && gradeFor(g) && isMicro(g) === micro);
   let pool = clean.filter((g) => g.rows === s.r && g.cols === s.c).slice(-20),
     same = true;
   if (pool.length < 5) (pool = clean.slice(-20)), (same = false);
   return pool.length >= 5 ? { g: median(pool.map(gradeFor)), same } : null;
 }
-// Your Skill, where the statistics have one for this board size (not on a 4×4, not without the model)
+// Your Skill (smSkillNow's), where the statistics have one for this board size (not on a 4×4, not without the model)
 function skillNow(s) {
   if (s.r * s.c < SM.MIN_CELLS || microNow() || !smFitted()) return null;
   try {
     const R = statRec();
-    return R && R.n >= 5 ? smSkillNow(R).grade : null;
+    return R && R.n >= 5 ? smSkillNow(R, shownAid()) : null;
   } catch (e) {
     return null;
   }
 }
-// The modes' distances from your Skill (Learn: from the technique's band)
-const MODE = {
-  relax: { d: -1 },
-  challenge: { d: 0.5 },
-  learn: { d: 0.3 },
-};
+// The modes' aims (17 Dec. 2026): Relax and Challenge from your Skill (skill.js smModeAim: where your struggle curve
+// reaches their share of games with a struggle); without a Skill (Sudoku, 4×4, the first games), their distance
+// (SK.MODES) from your usual grade. Learn: half a grade from the technique's band.
+const LEARN_D = 0.3,
+  AIMED = ["relax", "challenge", "learn"]; // the modes that pick the grade for you
 function modePlan(mode) {
   const s = SIZES[ui.sizeIdx],
     top = microTop(s),
-    A = MODE[mode];
+    A = SK.MODES[mode];
   let t,
     must = 0,
     why,
     more = "";
-  const sk = skillNow(s),
+  const K = skillNow(s),
+    sk = K ? K.grade : null,
     u = sk == null ? usualGrade(s) : null,
     base = sk != null ? sk : u ? u.g : ui.level + 0.5,
     from = sk != null ? tr("your Skill {g}", { g: dec(sk) }) : u ? (u.same ? tr("your usual {g} on this size", { g: dec(u.g) }) : tr("your usual {g}", { g: dec(u.g) })) : "";
   const dist = (d) => (d >= 0 ? "+ " : "− ") + dec(Math.abs(d));
-  if (mode === "relax" || mode === "challenge") {
+  const aim = A && K ? smModeAim(K, mode) : null;
+  if (aim && aim.on !== "skill") {
+    t = aim.grade;
+    why =
+      aim.on === "curve"
+        ? tr("Where 1 game in {n} is a struggle for you.", { n: Math.round(1 / A.q) })
+        : mode === "relax"
+          ? tr("A grade under what you are comfortable up to: your games have not shown where 1 in {n} is a struggle yet.", { n: Math.round(1 / A.q) })
+          : tr("Half a grade over what you are comfortable up to: your games have not shown where 1 in {n} is a struggle yet.", { n: Math.round(1 / A.q) });
+    more =
+      mode === "relax"
+        ? tr("For flow: grades where you seldom struggle. It follows your games, so it rises as you get better.")
+        : tr("For a stretch: grades where you struggle now and then. It follows your games, so it rises as you get better.");
+  } else if (mode === "relax" || mode === "challenge") {
     const d = A.d;
-    t = base + d;
+    t = aim ? aim.grade : base + d;
     why = from ? tr("{from} {d}.", { from: cap(from), d: dist(d) }) : tr("A first guess, until you have played a few games.");
     more =
       mode === "relax"
@@ -88,9 +101,8 @@ function modePlan(mode) {
     const w = withScope(s.r * s.c <= 16 ? "micro" : "main", whatToPractise),
       L = w && TT.beyond(w.L) ? w.L : TT.code("pairs");
     must = L;
-    const d = A.d;
-    t = TT.band(L) + d;
-    why = tr("{tech}, at its band {b}, as the hardest step.", { tech: cap(TT.lower(L)), b: TT.band(L) }) + (w && w.why === "skill" ? " " + tr("Where your Skill has most to gain.") : "");
+    t = TT.band(L) + LEARN_D;
+    why = tr("{tech}, at its band {b}, as the hardest step.", { tech: cap(TT.lower(L)), b: TT.band(L) }) + (w && w.why === "skill" ? " " + tr("Where you were held up most.") : "");
     more = tr("The technique comes from your statistics, so it changes as you get better at it.");
   }
   t = Math.round(Math.max(1, t) * 10) / 10;
@@ -139,8 +151,7 @@ function startMode(mode = ui.mode) {
 // (the pace and any stall, as information); Challenge: Performance against Skill; Learn: the technique's moments in the
 // game. null outside the modes, or without the route analysis.
 function modeOutcome(g) {
-  const A = MODE[g.mode];
-  if (!A || !g.moves) return null;
+  if (!AIMED.includes(g.mode) || !g.moves) return null;
   const list = g.moves,
     helped = !g.solved || g.hints > 0 || g.revealed;
   if (g.mode === "relax") {
@@ -182,7 +193,7 @@ function modeOutcome(g) {
 // The next game's target in a mode (the solved page, always shown): "The next one: Hard 5.4." (Learn: with its technique).
 // It is drawn from Skill as it stands after this game, once the statistics have it (the page is drawn again then).
 function modeNextText(g) {
-  if (!MODE[g.mode]) return null;
+  if (!AIMED.includes(g.mode)) return null;
   const pl = modePlan(g.mode),
     target = `${BAND[pl.level]} ${dec(pl.t)}` + (pl.must ? " " + tr("with {tech}", { tech: TT.lower(pl.must) }) : "");
   return tr("The next one: {target}.", { target });
@@ -467,7 +478,7 @@ function generateFromUi(trainL) {
       const n2 = NUANCES.find((x) => x.id === p.nuance);
       if (ui.must && techOf(p) !== ui.must)
         setMsg(tr("Could not find a puzzle with {tech} in time. This one requires {got}.", { tech: TT.lower(ui.must), got: TT.lower(techOf(p)) }), "bad");
-      else if (pBand(p) !== p.target)
+      else if (pTargetBand(p) !== p.target)
         setMsg(tr("Could not find grade {g} in time. Showing the closest: {v}.", { g: p.target, v: levelValue(p) }), "bad");
       else if (n2 && p.grade && (Math.round((shownGrade(p) % 1) * 10) < n2.lo || Math.round((shownGrade(p) % 1) * 10) > n2.hi))
         setMsg(tr("Could not find a {n} puzzle in time. Showing {v}.", { n: n2.label.toLowerCase(), v: levelValue(p) }), "bad");
@@ -493,7 +504,9 @@ function startDaily() {
       return;
     }
     generate(
-      { rows: ds.rows, cols: ds.cols, level: ds.level, seed: ds.seed, budget: 20000, lo: 0, hi: 9, nuance: "alle", maxRegion: GAME.dailyMaxRegion || 5 },
+      // the same for everyone, whatever their setting: graded as the app's default, without pencil (17 Dec. 2026;
+      // before, with pencil, while the card and the board showed the grade as the player's setting)
+      { rows: ds.rows, cols: ds.cols, level: ds.level, seed: ds.seed, budget: 20000, lo: 0, hi: 9, nuance: "alle", maxRegion: GAME.dailyMaxRegion || 5, np: true },
       tr("Getting today's puzzle …"),
       (p) => {
         store.set("daily", { key: ds.key, puzzle: p });

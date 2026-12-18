@@ -1,6 +1,11 @@
 {
  "_about": "The technique guide's boards: for each technique (its method's id) one position from a real puzzle where that technique alone gives the next number. Found with tools/guide/find.js; tools/guide/build.js makes the pictures from them. Rows as strings, 0 = empty; region: a letter per cell.",
  "suguru": {
+  "regionShape": {
+   "region": ["AABBC", "AAABC", "DEEBC", "DEFFC", "DEFFF"],
+   "givens": ["00000", "00000", "10000", "00000", "00020"],
+   "known": ["00000", "00000", "10000", "00000", "00020"]
+  },
   "nakedSingle": {
    "region": ["ABCDD", "BBCDD", "BBEFF", "GGEFF", "GGEEF"],
    "givens": ["04000", "00000", "05000", "00000", "40201"],

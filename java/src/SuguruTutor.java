@@ -8,8 +8,8 @@ import java.util.*;
  */
 public final class SuguruTutor {
 
-    static final int[] TECH_LEVEL = SuguruEngine.TECH_LEVEL;
-    static final int[] TECH_WEIGHT = SuguruEngine.TECH_WEIGHT;
+    static final int[] TECH_LEVEL = SuguruGrade.METHOD_UNIT;
+    static final int[] TECH_WEIGHT = SuguruGrade.METHOD_WEIGHT;
 
     final int n, cols, nr;
     final int[][] king;
@@ -159,7 +159,8 @@ public final class SuguruTutor {
         return r;
     }
     St fromKnown(int[] known) { St s = fresh(); for (int c = 0; c < n; c++) if (known[c] != 0) place(s, c, known[c]); return s; }
-    void apply(St s, App a) { for (Target t : a.targets) elim(s, t.cell, t.mask); }
+    /** whether it took anything */
+    boolean apply(St s, App a) { int r = 0; for (Target t : a.targets) r |= elim(s, t.cell, t.mask); return r != 0; }
     boolean regionHas(St s, int r, int d) { for (int c : RC[r]) if (s.val[c] == d) return true; return false; }
     List<Integer> spotsOf(St s, int r, int mask) { List<Integer> l = new ArrayList<>(); for (int c : RC[r]) if (s.val[c] == 0 && (s.cand[c] & mask) != 0) l.add(c); return l; }
 
@@ -733,7 +734,7 @@ public final class SuguruTutor {
     }
 
     // ------------------------------------------------------------------ the what-if family (as in tutor.js)
-    // Levels 8-11 are compared on effort (the grade's "as you used to play"), not on kind: a short what-if with a pair is easier
+    // Levels 8-11 are compared on effort (the grade's as no aid changes it: memory W_mem), not on kind: a short what-if with a pair is easier
     // than a long one with singles. len = support steps + the assumption + the chain's relevant steps.
     static final int WHATIF_L = SuguruGrade.first("whatif"); // the first unit of the what-if family: from there the family is compared as one
     /** The lowest price a technique level can have (its easiest method's recognition), as tutor.js. */
@@ -750,7 +751,7 @@ public final class SuguruTutor {
         for (int t = 0; t < SuguruGrade.RECOG.length; t++) if ((a.innerMask & (1 << t)) != 0) innerR = Math.max(innerR, SuguruGrade.RECOG[t]);
         double lg = SuguruGrade.log2(Math.max(1, len));
         double c = SuguruGrade.RECOG[T] + SuguruGrade.W_len * lg + SuguruGrade.LINK[T] * Math.max(0, Math.max(1, len) - 1) + SuguruGrade.W_inner * innerR
-            + SuguruGrade.P_mem[2][T] * SuguruGrade.log2(1 + a.memPeak) + SuguruGrade.P_len[2][T] * lg;
+            + SuguruGrade.W_mem * SuguruGrade.log2(1 + a.memPeak);
         return Math.round(c * 1e6) / 1e6;
     }
     static final class WhatIf { final App a; final Single x; final boolean fromS0; final int len; final double key;
@@ -857,6 +858,43 @@ public final class SuguruTutor {
         return l;
     }
 
+    // ------------------------------------------------------------------ the ladder (rate in tutor.js)
+    /** The method a single is seen with: the region shape (20, 15 Dec. 2026), the naked single (0), else the hidden one (1) */
+    static int singleTech(int kind) { return kind == SHAPE ? 20 : kind == NAKED ? 0 : 1; }
+    /**
+     * A fast logical solver for the generator: place singles, and otherwise use all moves at the easiest unit that helps,
+     * at most maxL. The same techniques as the hints. The level is the hardest unit used, or GUESS when it does not get
+     * through; uses: the moves per method.
+     */
+    public SuguruEngine.Rating rate(int[] givens, int maxL) {
+        St S = fromKnown(givens);
+        int[] tech = new int[SuguruGrade.METHOD_UNIT.length];
+        SuguruEngine.Rating fail = new SuguruEngine.Rating(SuguruGrade.GUESS, false, tech);
+        if (S.broken != null) return fail;
+        int level = SuguruGrade.SINGLES;
+        for (int guard = 0; guard < 2000; guard++) {
+            if (solved(S)) return new SuguruEngine.Rating(level, true, tech);
+            List<Single> sg = singles(S);
+            if (!sg.isEmpty()) {
+                for (Single x : sg) if (S.val[x.cell] == 0 && (S.cand[x.cell] & (1 << x.v)) != 0) { place(S, x.cell, x.v); tech[singleTech(x.kind)]++; }
+                if (S.broken != null) return fail;
+                continue;
+            }
+            boolean moved = false;
+            for (int L : SuguruGrade.LADDER) {
+                if (moved || SuguruGrade.harder(L, maxL)) break;
+                List<App> apps = levelApps(S, L);
+                if (apps.isEmpty()) continue;
+                boolean changed = false;
+                for (App a : apps) if (apply(S, a)) { changed = true; tech[a.tech]++; }
+                if (S.broken != null) return fail;
+                if (changed) { moved = true; level = SuguruGrade.max(level, L); }
+            }
+            if (!moved) return fail;
+        }
+        return fail;
+    }
+
     // ------------------------------------------------------------------ replay
     App refresh(St T, App a) {
         if (a.tech == 2) {
@@ -910,7 +948,7 @@ public final class SuguruTutor {
             b.memPeak = Math.max(A.peakFor(a.goal, gone), B.peakFor(a.goal, gone) + 1);
             return b;
         }
-        if ((a.tech >= 7 && a.tech <= 9) || a.tech == 16 || a.tech == 18 || a.tech == 19) {
+        if (SuguruGrade.METHOD_CHAIN[a.tech]) {
             for (int k : a.nodes) if (T.val[k >> 3] != 0 || (T.cand[k >> 3] & (1 << (k & 7))) == 0) return null;
             for (int i = 0; i + 1 < a.nodes.length; i += 2) {
                 int x = a.nodes[i], y = a.nodes[i + 1];
@@ -1060,7 +1098,7 @@ public final class SuguruTutor {
         return T;
     }
     Hint build(St S0, List<App> steps, int kind, int cell, int v) {
-        int hardest = kind == NAKED || kind == SHAPE ? 0 : 1;
+        int hardest = singleTech(kind);
         int[] support = new int[steps.size()];
         int len = 0;
         for (int i = 0; i < steps.size(); i++) { if (SuguruGrade.harderMethod(steps.get(i).tech, hardest)) hardest = steps.get(i).tech; support[i] = steps.get(i).relCount; len += 1 + support[i]; }
@@ -1093,7 +1131,7 @@ public final class SuguruTutor {
                 StringBuilder sb = new StringBuilder().append(a.tech).append(':');
                 for (int k = 0; k < own.size(); k++) sb.append(k > 0 ? "," : "").append(own.get(k));
                 sb.append(':');
-                if ((a.tech >= 3 && a.tech <= 6) || a.tech == 14 || a.tech == 15) sb.append(a.mask);
+                if (a.tech == 3 || a.tech == 4 || a.tech == 5 || a.tech == 6 || a.tech == 14 || a.tech == 15) sb.append(a.mask);
                 else if (a.tech == 2 || a.tech == 10 || a.tech == 11 || a.tech == 13) sb.append(a.v);
                 h.sig = sb.toString();
             }

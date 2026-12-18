@@ -4,7 +4,9 @@
 // app's own route analysis (analyzeRoute) into the stored format, and only then into statmodel.js.
 //   node tools/stats/realpath.js
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
-const A = require("../lib/load").load("suguru", "return {E:engineFactory(),generateGraded,createTutor,analyzeRoute,TT,SM,STAT_REF,smRef,smSkill,statRecNew,statAddGame};");
+const A = require("../lib/load").load("suguru", "return {E:engineFactory(),gradeOf,gradeFor,generateGraded,createTutor,analyzeRoute,TT,SM,SK,STAT_REF,smRef,smSkill,smSpotting,statRecNew,statAddGame};");
+if (process.env.SKILL_MODEL) A.SK.model = process.env.SKILL_MODEL; // Skill: the model in use (skill.js), or the one named
+console.log("Skill model:", A.SK.model);
 const TT = A.TT;
 
 // mulberry32 with a scrambled seed: neighbouring seeds (one per game) must not give similar draws (a plain LCG does)
@@ -58,7 +60,7 @@ function player(o) {
 
 // Play one puzzle: returns a game record as the app stores it (after the route analysis)
 function play(pl, p, gi, seed, t0) {
-  const r = rng(seed), tu = tutorOf(p), cells = p.rows * p.cols, grade = p.grade.value;
+  const r = rng(seed), tu = tutorOf(p), cells = p.rows * p.cols, grade = A.gradeOf(p, "none").value; // a simulated game is played without pencil
   const known = Array.from(p.givens), moves = [], sim = [];
   let t = 0, hints = 0, slow = 0, j = 0;
   const hintTechs = [];
@@ -113,7 +115,7 @@ function play(pl, p, gi, seed, t0) {
 function run(pl, n, o = {}) {
   const R = A.statRecNew(), r = rng(o.seed || 3), out = [];
   for (let i = 0; i < n; i++) {
-    const cand = POOL.filter((p) => p.grade.value >= (o.lo ?? 0) && p.grade.value <= (o.hi ?? 99));
+    const cand = POOL.filter((p) => A.gradeOf(p, "none").value >= (o.lo ?? 0) && A.gradeOf(p, "none").value <= (o.hi ?? 99));
     const p = cand[Math.floor(r() * cand.length)];
     const g = play(o.change && i >= o.change.at ? o.change.pl : pl, p, i, (o.seed || 3) * 7919 + i, 0);
     const seal = A.statAddGame(R, g);
@@ -148,7 +150,7 @@ const B1 = run(base({ spot: () => 1, err: 0 }), N);
 check("C1: Performance − Skill, median (no hints)", perfMinusSkill(B1), Math.abs(perfMinusSkill(B1)) <= 0.1, "0 ± 0.1 grade");
 // the record sees hints: spotting recovered
 {
-  const sp = A.smSkill(B.R).spotting;
+  const sp = A.smSpotting(B.R);
   const pairs = sp[3] ? sp[3].mean : NaN, tri = sp[5] ? sp[5].mean : NaN;
   check("hints recorded: spotting for pairs (true 0.9)", pairs, Math.abs(pairs - 0.9) <= 0.07, "0.9 ± 0.07");
   check("hints recorded: spotting for triples (true 0.9)", tri, Math.abs(tri - 0.9) <= 0.1, "0.9 ± 0.1");
@@ -175,10 +177,10 @@ check("C1: Performance − Skill, median (no hints)", perfMinusSkill(B1), Math.a
 // the exports
 {
   const rows = tail(B, 300).filter((x) => x.seal && x.seal.focus != null);
-  const [bf, sf] = slope(rows.map((x) => x.g.value), rows.map((x) => Math.log(x.seal.focus)));
+  const [bf, sf] = slope(rows.map((x) => A.gradeFor(x.g)), rows.map((x) => Math.log(x.seal.focus)));
   check("C5 (pipeline): Focus per grade", Math.exp(bf) - 1, Math.abs(bf) <= 2 * sf + 0.01, `0 within 2 SE (SE ${sf.toFixed(3)})`);
   const rp = rows.filter((x) => x.seal.perf != null);
-  const [bp, spp] = slope(rp.map((x) => x.g.value), rp.map((x) => x.seal.perf - x.seal.skill));
+  const [bp, spp] = slope(rp.map((x) => A.gradeFor(x.g)), rp.map((x) => x.seal.perf - x.seal.skill));
   check("C5 (pipeline): Performance − Skill per grade", bp, Math.abs(bp) <= 2 * spp + 0.02, `0 within 2 SE (SE ${spp.toFixed(3)})`);
   const by = [5, 6].map((z) => med(rows.filter((x) => x.g.rows === z).map((x) => x.seal.focus)));
   check("C5 (pipeline): Focus by size 5×5 / 6×6", by.join(" / "), Math.abs(by[0] - by[1]) <= 6, "within 6");

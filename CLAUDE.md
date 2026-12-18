@@ -82,8 +82,9 @@ Building is on hold until the user asks for a build; collect changes under `## N
 ## Words used
 - **Grade:** a puzzle's difficulty as effort (1 to 9 and up; `5.1`). **Band:** its whole part, with a band word
   ("Very hard"). With and without pencil, and with Suppose.
-- **The aids,** from least to most: no aid, **colours** (two highlighters, no logic), **pencil**, **Suppose** (try a
-  number in a layer you end yourself), **hint**. A game is marked by the most it used and counts by that aid's grade;
+- **The aids,** from least to most: no aid, **colours** (two highlighters, no logic), **pencil**, **Autopencil** (Danish
+  "Autoblyant": the marks follow the numbers on the board; recorded as its own aid, counted as the pencil), **Suppose**
+  (try a number in a layer you end yourself), **hint**. A game is marked by the most it used and counts by that aid's grade;
   only a hint makes it "with help" (a hint gives away a number, the others are your own tools on the board).
 - **One colour, one way it could be:** Suppose's two colours, wherever something might be so. A what-if is one way that
   fails, a chain and both ways are two, of which at least one is right. Filled is what counts; pale or hollow only
@@ -93,20 +94,26 @@ Building is on hold until the user asks for a build; collect changes under `## N
   neighbour elimination are simple moves, not techniques: "with techniques" means a pair, a triple or a chain on the way.
 - **The tutor:** the one solver; its hints, its ladder (`rate`, which the generator uses) and the cheapest route
   (`solveProfile`), on which the grade is priced. A puzzle's technique is the hardest on that route.
-- **Skill, Performance, Focus:** the statistics model. Skill is what you can do (on the grade scale), Performance how
-  one game went (on the grade scale), Focus your concentration on the easy moves (100 = your usual).
+- **Skill, Performance, Focus:** the statistics model, one file each behind one interface (`skill.js`, `perf.js`,
+  `focus.js`; what they share in `statmodel.js`). Skill is what you can do (on the grade scale): **comfortable up to**
+  (Danish "Komfortabelt op til"), the grade where 1 game in 4 has a **struggle**, plus your speed on the hard steps.
+  A struggle is a long search in seconds (a hard step that needed help or took over 3 × your usual hard step); being
+  **stuck** is slow for that technique (the move judgement, teaching): two words, two things. Skill models live side
+  by side (`SKILL_MODELS`), one in use. Performance how one game went (on the grade scale), Focus your concentration
+  on the easy moves (100 = your usual). In Danish the three are names, capitalised everywhere ("din Færdighed").
 - **Your normal** and **the place:** a game's expected time is the median of your normal (the model's draws), with its
   range; a time is told by its place in that range ("faster than 70 % of your normal"), never as a share of it.
-- **The modes:** Manual, Relax, Challenge, Learn, each a distance from your Skill with its own aim (flow, a stretch, a
-  technique), and the timed trial (Trial; its own record, a level on the grade scale); also the daily puzzle and the
+- **The modes:** Manual, Relax, Challenge, Learn, each with its own aim: Relax flow, where 1 game in 10 is a struggle
+  for you; Challenge a stretch, where 1 in 3 is (both read off Skill's struggle curve, `smModeAim`); Learn a
+  technique, and the timed trial (Trial; its own record, a level on the grade scale); also the daily puzzle and the
   campaign (one step per technique). Only grades have levels and difficulty words; techniques are named, not numbered.
 - **Practice** (Danish "Træning"): training sets, five **training boards** (Danish "Øvelse") of one technique, one
   after another, each starting where the technique is the next step, on the ordinary game screen. A board is **found**
   (on your own), **with help** (a hint or the solution) or **lost** (a wrong number, or the step passed another way);
   never judged by time. The what-ifs, the chains and both ways are trained in three **parts**, as tries in Suppose: follow a given
   start, choose a part of the start yourself, then the boards where you find it all; a try is judged by what is on the
-  board when you end it, and only short ones (at most six numbers) come up. **Consistency:** found on your own in k of
-  your last five. The boards grow by **step** (the haystack: `GAME.trainSteps`, then positions from your own games).
+  board when you end it, and only short ones (at most six numbers) come up. **Progress:** a technique's bar, one piece per
+  step, filled as far as you have come; four of your last five at a step found on your own pass it. The boards grow by **step** (the haystack: `GAME.trainSteps`, then positions from your own games).
   From pairs up, and Suguru's nook (a method of neighbour elimination that has to be spotted like a pair); the easy
   numbers and the rest of neighbour elimination are practised by playing (Relax). Help is **Hint**, in games and
   training.

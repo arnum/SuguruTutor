@@ -22,32 +22,86 @@ puzzles without pencil bunched up at the ceiling. Uncapped, the 142 test puzzles
 12.6 without. There are still 9 named levels: level 9 (Diabolical) covers everything from 9 up, and a puzzle above 10
 counts as the top of level 9 when new puzzles are chosen.
 
+## The aids: one seam (17 Dec. 2026)
+
+What an aid does to the grade belongs to one aid model (`AID_MODELS` in `grade.js`); `aidModel` in `weights.json` names
+the active one. There are two:
+
+- `price` (active since 17 Dec. 2026): the effort no aid changes, plus one price per technique and aid (`aidPrice`:
+  `none` without pencil, `diff` what the pencil saves; with pencil = none − diff; techniques by their id in the
+  technique table, the same for all their methods). Sudoku stays on `terms`.
+- `terms` (beside it; active until 17 Dec. 2026): the pencil terms below, term by term and technique by technique.
+
+Both treat Suppose the same way: the pencil's numbers, then Suppose's cut. The rest of the grade knows nothing of the
+aids:
+
+- The aids are `none` (no aid or colours, the default), `pencil` and `suppose`; `true` and `false` still mean with and
+  without pencil.
+- `stepEffort(s, aid)` adds the terms in a fixed order (the same in Java). The ones an aid changes (memory and the pencil
+  terms) come from the model's `weights(T, aid)`, and the model's own price per method and aid, `aidT`, is added last
+  (0 in `terms`), so a model that prices each technique per aid fits without changing the order.
+- `gradeFromSteps(steps, aid)` is one loop for every aid; the model may adjust a step's effort at the end (`adjust`:
+  Suppose's cut). The grade with pencil carries the one without as a whole object (`np`) and the one with Suppose as
+  a number (`sg`).
+- A stored game keeps its grades as fields (`value`, `np`, `npk`, `npl`, `sg`, `peak`, `load`). Only `gradeOf(x, aid)`
+  reads a grade, of a puzzle or a game, and only `gradeFields` writes a game's, so how grades are kept is known in
+  those two places. A played game counts by the grade of how it was played (`gradeFor`: with pencil from `PEN_MIN`
+  notes, the setting or Autopencil; Suppose by its own grade; otherwise without pencil), and the statistics read it so.
+- The route never depends on the model: the tutor compares what-ifs with the memory weight that no aid changes
+  (`mem`, 0.3), so a model can move grades, never a route, a hint or a judged move.
+- `features.js` prints every model's fit side by side, whichever is active, so a new model is tried by adding it to
+  `AID_MODELS`. Java has both (`aidWeights`); `gen.py` refuses an active model Java does not have.
+
+**The prices, fitted (`fitprice.js`, export of 17 Dec.).** The route does not depend on the aid model, so each puzzle
+is solved once and graded again for every try. The prices without pencil were fitted for the techniques that are the
+heaviest step in 20 or more clean games played without pencil (neighbour elimination, pairs, triples, the first two
+chains); the rarer ones share the price below them. In sample they help a little (r 0.614 / 0.722 against 0.603 / 0.739
+with every price at 0, on 345 games recorded without pencil / 99 from before). On games they were not fitted on, they lose
+in all four checks: fitted on one set and tried on the other (0.691 against 0.739; 0.556 against 0.603), and on alternate
+halves of the recorded games (0.579 against 0.604; 0.591 against 0.603). The fitted prices also disagree from set to set
+(neighbour elimination +0.7 on the recorded games, −0.6 on the older ones), which looks like your learning, not the
+puzzles. So `none` is 0: **without pencil, the grade is the effort itself.** `diff` has no games to be fitted on (one
+clean game with pencil since 20 Nov.); it keeps the grade with pencil where `terms` has it, as the median over the
+puzzles whose heaviest step with pencil is of the technique: pairs 0.5, triples 0.6, the short chains 0.8, nothing from
+the longer chains up. That nothing is not measured: `terms` grades those techniques with pencil at the plain effort
+(its first weights were fitted on early games played with pencil on chains and what-ifs, and the cost without pencil
+was added on top), so keeping that level leaves no saving. Decided 17 Dec.: keep today's level, not today's difference
+(1.3 to 3.2), until games with pencil show what it saves; the pencil cannot make a step harder, so 0 is the floor. Switched on 17 Dec. (`fit` 20; side by side `price` follows your times better, r 0.603 / 0.739 against 0.587 / 0.687). Of
+489 puzzles: without pencil 368 keep their grade and the rest go down (a tenth by 1.4 or more, at most 3.5: the chains
+and what-ifs, where `terms` adds the most); 100 change band. With pencil 330 keep it, the median moves 0, but a tenth go
+up by 0.4 or more (at most 1.7: pairs and short chains where many cells keep several options or the pattern rests on
+earlier eliminations, which `terms` gives a larger saving); 54 change band. Of your 490 games against build
+2026-12-14a: 91 changed grade (89 down, median −1.0), 72 band; the games from before pencil use was recorded kept
+theirs. Not tested: the three hardest what-ifs (what-if with singles, both ways, what-if with techniques), with one
+recorded game among them.
+
 ## Pencil
 
-The pencil terms are in `weights.json` as three things per term and technique, and `gen.py` derives the grades:
+This section describes the `terms` model (Sudoku's, and Suguru's beside the active `price`). The pencil terms are in `weights.json` as two things per term and technique, and `gen.py` writes the two grades:
 
-- `base`: the fitted numbers (only memory, 0.3, is not 0)
-- `diff`: how much harder it is without pencil (an educated guess from 20 Nov. 2026)
-- `anchor`: how large a share of the games the base values are fitted to was played with pencil (0 = without, 1 = with)
+- `none`: the numbers without pencil (terms not listed are 0)
+- `diff`: how much the pencil takes off (an educated guess from 20 Nov. 2026)
 
 ```
-with pencil          = base - (1 - anchor) * diff
-without pencil       = base + anchor * diff
-as you used to play  = base
+without pencil = none
+with pencil    = none - diff
 ```
 
-`anchor` is set from the player's own words: what-ifs and chains over two-option cells were solved with pencil (1),
-triples sometimes, when the search got long (0.5), and the rest without (0). So the base values apply to the mixed way of
-playing, and the two grades lie on either side of them.
+A game is stored with the grade with pencil at 3 or more notes, otherwise without; games from before pencil use was
+recorded take the grade without pencil. By default the app shows the grade without pencil. The grade with Suppose
+starts from the one with pencil (below).
 
-History: at first the grade with pencil was the anchor (an addition without pencil). 96 clean games fitted worse with the
-additions (R² 0.58 against 0.60), so the anchor was moved to without pencil (a deduction with pencil). That squeezed the
-scale with pencil (everything from pairs to what-ifs between 4 and 6), because the hardest games were in fact solved with
-pencil. Hence `anchor` per technique.
-
-A game is stored with the grade with pencil at 3 or more notes, otherwise without. Games from before pencil use was
-recorded get the grade as you used to play (`g.tg`), so their numbers are the same as before. By default the app shows
-the grade without pencil.
+History: until 17 Dec. 2026 there was a third grade, *as you used to play*: the mixed way of the first games (what-ifs
+and chains over two-option cells with pencil, triples sometimes, the rest without), which the first weights were fitted
+to. It was the `base` both grades were derived from, with an `anchor` per technique (the share played with pencil), and
+old games took it. It went because only three ways of playing remain (no aid, pencil, Suppose): `none` is the old
+`base + anchor × diff`, so the two grades kept their numbers. Old games moved to the grade without pencil (114 games in
+the exports to 17 Dec.: median change 0, mean +0.43, 28 changed band; it followed their times less well, r 0.687
+against 0.739). The solver's price for comparing what-ifs (`whatIfCost`) had used it too; it now uses the memory weight that
+no aid changes (`mem`), the same numbers, so no puzzle changed grade (for a day it used the grade without pencil, and 3
+of 490 puzzles moved by 0.2 to 0.7). Before that, at first the grade with pencil was the anchor (an
+addition without pencil); 96 clean games fitted worse with the additions (R² 0.58 against 0.60), so the anchor was moved
+to without pencil, which squeezed the scale with pencil, because the hardest games were in fact solved with pencil.
 
 | Term      | Feature                                                                    | `diff` (without minus with pencil) |
 |-----------|----------------------------------------------------------------------------|------------------------------------|
@@ -66,9 +120,9 @@ the parity test compares them step by step.
 ## What-ifs: the length decides, not the kind
 
 The four kinds of what-if (single-number, with singles, both ways, with techniques) are compared on effort, not on kind.
-Hints, the route analysis and the grade choose the what-if with the least effort (`whatIfCost` in `tutor.js`, the same
-calculation as `stepEffort` "as you used to play"): recognition + the length of the whole reasoning (the steps it builds
-on, the assumption and the chain's relevant steps) + the techniques inside the chain + memory. So a short what-if with a
+Hints, the route analysis and the grade choose the what-if with the least effort (`whatIfCost` in `tutor.js`, the
+grade's terms that no aid changes): recognition + the length of the whole reasoning (the steps it builds on, the
+assumption and the chain's relevant steps) + the price per link + the techniques inside the chain + memory (`mem`). So a short what-if with a
 pair beats a long one with singles. Competing what-ifs with techniques are searched only with techniques up to triples
 inside and only so far that they can become shorter than the best other one. A step in a what-if with techniques that
 gives a contradiction straight away is taken first in the first three steps, so the short reasoning is found.
@@ -92,7 +146,7 @@ In the route analysis the four kinds are one tier when a move is compared with t
 ## The next number by price (25 Nov. 2026)
 
 The simulated solver no longer takes the easiest technique first. It takes the cheapest way to a number, priced with
-`whatIfCost` (the same terms as `stepEffort` "as you used to play": recognition, length, techniques inside, memory). It
+`whatIfCost` (the same terms as `stepEffort` without pencil: recognition, length, techniques inside, memory). It
 still tries the techniques from the easiest, but once a way is found, harder techniques are searched as long as their
 floor (the method at its shortest) is below its price. Steps that only remove options are applied in full and searched on
 from there (as before), and where they lead is compared with harder techniques that give a number directly. A way's price
@@ -101,7 +155,10 @@ The what-if searches get the price found as a cap, so kinds that cannot get unde
 about twice the links they can afford. JS and Java do the same, and the parity test covers it.
 
 **Region shapes:** a cell that touches every cell of a region one smaller than its own region is a single of its own kind
-(`shape`, score 0.5, technique 0). It builds on nothing on the board, so it has no dependencies inside what-if chains.
+(`shape`, score 0.5). It builds on nothing on the board, so it has no dependencies inside what-if chains. Since 15 Dec.
+2026 it is a method of the singles' unit of its own (technique 20, `regionShape`), with the naked single's price and
+`naked` (the grade's share of naked steps counts it), so grades did not move; it has its own name in hints and a guide
+page. Before, it was counted as a naked single (technique 0).
 
 **The mixed pair (26 Nov. 2026):** a naked pair's targets are split by how they see the two cells. A target that touches
 both, or shares a region with both, belongs to the ordinary pair (technique 3, level 3). A target that sees one cell
@@ -130,7 +187,7 @@ gave an easier route. Sudoku keeps one chain (there the three-link forms are sky
 **The nook (28 Nov. 2026):** a cell x that touches every cell of a region but one, y, while x's own region is no
 bigger, has the same number as y: x's number is one that region holds, and every other place there touches x. Each
 keeps only the options the other has. Method 17 in neighbour elimination's unit (code 2), Suguru only; the pairs
-follow from the shapes, so both tutors (and Java's rater) list them once per board. Counted before it was added: with only
+follow from the shapes, so both tutors list them once per board. Counted before it was added: with only
 the singles it gives a number at 286 of 930 basic steps in one player's 243 puzzles, and it made a chain or a what-if
 unnecessary at 45 of 226 hard steps in the test puzzles (9 of 113 in the player's). Its recognition is neighbour
 elimination's (0.6): the fit on the 128 games without pencil was 0.469 at 0.6 and 0.475 at 2.2, so the times cannot
@@ -143,7 +200,7 @@ table (`METHOD_PATTERN`) instead of a list of technique numbers.
 only; Sudoku keeps them inside its chains for now). XY-Wing (18, unit 7) is the two-option chain with three strong links,
 three cells; the two-option chain (8) then starts at four in Suguru (with two it is a pair, found earlier). W-Wing (19,
 unit 8) is the mixed chain of one shape: x=y in a cell with options x and y, y between its two places in a region, y=x
-in a second cell with the same options (`isWing` in tutor.js, `isW` in Java's rater, which keeps the chain's path).
+in a second cell with the same options (`isWing` in both tutors, from the chain's path).
 The mixed chain (9) leaves that shape out in the tutor, so a step is not listed twice. Weights 21 and 23, between the
 chains' (20, 22, 24); recognition as their chains. In 253 test puzzles the solver uses XY-Wing 14 times and W-Wing once;
 4 grades moved down by 0.2–0.3. Before they were added the counts were: XY-Wing gave a number where the short chain did
@@ -174,7 +231,8 @@ It has three parts:
   asks `TT.name`, `TT.lower` (the name inside a sentence), `TT.info`, `TT.tip`, `TT.label` and `TT.desc`.
 
 `gen.py` writes the table and `techs.js` (the questions, `TT`) into both `gradew.js` files, and the same data as
-constants into `SuguruGrade.java` (with `rank`, `harder`, `max` and the rest written by hand next to them). The rule:
+constants into `SuguruGrade.java` (with `rank`, `harder`, `max` and the rest written by hand next to them), the Suguru
+names and texts included, with their Danish from `da.js`, so the booklet names a technique as the app does. The rule:
 **a code is a name, not a position.** No code compares codes as numbers; it asks the table: `TT.rank`, `TT.harder`,
 `TT.beyond` (harder than the singles), `TT.max`, `TT.list("train")`, `TT.family`, `TT.rung`, and `TT.num` for the
 number shown to the player (the unit's place in that game's order, so Sudoku, which has no mixed pair, shows triples as 4).
@@ -182,7 +240,7 @@ Stored data (games, campaign, training) keeps the codes, so a new unit needs no 
 
 **Adding a technique:**
 - *A variant of one the player already knows:* a new method (the next number) in that unit's `methods` with its texts,
-  a finder in the tutor (`FIND` in tutor.js; in Java `find` in the tutor and the rater), and its row in `weights.json`.
+  a finder in the tutor (`FIND` in tutor.js, `find` in SuguruTutor.java), and its row in `weights.json`.
 - *A new unit:* the next free code (15 and up), placed in the list where it belongs, with its band and texts per game
   (and `train` if it is trained); `gen.py` refuses a unit without them. Then the Danish (`check_lang.py` lists what is
   missing) and the guide (its words in `web/shared/js/guide.js`, its board in `tools/guide/positions.json`). Tested on a copy (27 Nov.): splitting the hidden pair into its own unit after the pairs
@@ -193,24 +251,30 @@ Stored data (games, campaign, training) keeps the codes, so a new unit needs no 
   cheapest route (`grade.tech`, `techOf` in grade.js), so the label, the stored game and "require a technique" agree
   with the hints. Suguru's own rater (about 500 lines) went on 28 Nov.: the same puzzles for 96 of 102 test requests
   (it and the tutor disagreed on a few boards, e.g. whether singles alone solve one), at about the same speed up to
-  band 8 and about 15 % slower at band 9. Java still generates with its rater; its grades match the app's on 253
-  puzzles.
-- `python3 tools/check.py` keeps it so: no code puts a technique code in order as a number (a line that must, an old
-  numbering, says why with `numeric:`), the table complete, and the rest of the foundations (see the script).
+  band 8 and about 15 % slower at band 9. Java's went on 15 Dec.: it generates with the same ladder
+  (`SuguruTutor.rate`), so the same seed gives the same puzzle in both (the parity test, below).
+- `python3 tools/check.py` keeps it so: no code, in the apps or in `java/src`, puts a technique code in order as a
+  number (a line that must, an old numbering, says why with `numeric:`), the table complete, and the rest of the foundations (see the script).
 
 ## How to calibrate
 
 1. Export the statistics from the app (Settings, "Export statistics") and put the file somewhere outside the repo.
 2. `node tools/grade/features.js export.json > games.csv`
    One line per game with time, help, pencil use, both grades and each term in the heaviest step with and without pencil.
-   The summary (stderr) shows how well the grade follows log(time) for clean games, split by pencil use.
+   The summary (stderr) shows how well the grade follows log(time) for clean games, split by pencil use, and the same
+   for every aid model side by side. `node tools/grade/fitprice.js export.json` fits the `price` model's prices and
+   checks them on games they were not fitted on; it proposes `aidPrice` and changes no file.
 3. Try a proposal without touching the app: copy `weights.json`, change the numbers, and run
    `node tools/grade/features.js export.json --weights proposal.json > /dev/null`. Compare the summaries.
 4. Once games with recorded pencil use have come in, `diff` can be fitted directly (the difference between games with and
-   without pencil on the same kind of puzzles), and `anchor` can be corrected if the mixed way of playing changes.
+   without pencil on the same kind of puzzles).
 5. When a proposal is better: edit `weights.json`, raise `fit` (so stored games and puzzles are regraded), and run
    `python3 tools/grade/gen.py`.
-6. Run the parity test, so JS and Java still give the same grade and the same features for each step.
+6. Run the parity test, so JS and Java still give the same grade and the same features for each step:
+   `node tools/grade/parity.js 60` (needs Java; JAVA_HOME or `java` on the PATH). For 60 seconds it makes puzzles with
+   the app's code, sizes 5×5 to 8×8 and every technique as target, and compares Java's answers line by line: the
+   puzzle made from the same seed, the ladder up to the target and up to the top (level and moves per method), and
+   the grade with every step's features. It exits with 1 on any difference.
    `python3 tools/grade/gen.py --check` fails if one of the files does not match `weights.json`.
 
 A new feature needs code: compute it in `build` in both tutors (or in `solveProfile` if it spans placements), add a term

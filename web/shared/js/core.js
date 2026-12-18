@@ -4,8 +4,9 @@ const E = engineFactory();
 // The game's sizes are in its js/game.js; each technique's names and texts in the technique table (TT, gradew.js).
 const BAND = ["", tr("Beginner"), tr("Easy"), tr("Medium"), tr("Hard"), tr("Very hard"), tr("Expert"), tr("Master"), tr("Extreme"), tr("Diabolical")];
 const bandOf = (v) => Math.min(9, Math.max(1, Math.floor(+v || 1)));
-// Two grades: without pencil (grade.np, the default) and with pencil (grade.value). In the settings you choose which one you see and
-// get new puzzles by. For a played game, the grade that matches whether you actually used the pencil is used (see gradeFor).
+// Two grades for a puzzle: without pencil (the default) and with pencil (gradeOf in grade.js reads them). In the settings
+// you choose which one you see and get new puzzles by. For a played game, the grade that matches how it was played is used
+// (see gradeFor).
 const noPen = () => settings.pencil !== "med";
 // The pencil's help (a setting since 7 Dec. 2026; before, always on): placing a number takes it from the pencil marks of
 // the cells around it. Off, the pencil is just a pencil.
@@ -17,55 +18,38 @@ const penHelp = () => settings.penHelp !== false;
 const gamePen = () => (typeof meta !== "undefined" && meta && meta.trial ? false : !noPen());
 const showNoPenTrial = () => typeof meta !== "undefined" && meta && meta.trial; // a timed trial has no pencil
 const showNoPen = () => !!showNoPenTrial() || (noPen() && !gamePen());
-const shownGrade = (p) => (p.grade ? (showNoPen() && p.grade.np ? p.grade.np.value : p.grade.value) : null);
+const shownAid = () => (showNoPen() ? "none" : "pencil");
+const shownGrade = (p) => (p.grade ? gradeOf(p, shownAid()).value : null);
 const pBand = (p) => (p.grade ? bandOf(shownGrade(p)) : TT.band(techOf(p)));
-const PEN_MIN = 3; // this many pencil notes before a game counts as played with pencil
-// null: the game from before the app stored it. penOn: played with the setting "with pencil", so it counts as with pencil
-// whether or not notes were written (the calibration in tools/grade still goes by the notes actually written)
-const penUsed = (g) => (g.pen == null ? null : g.pen >= PEN_MIN || !!g.penOn);
+// The band a generated puzzle was looked for on (p.target): the grade without pencil when that was asked for
+// (p.targetNp: the player's setting at the time, or the daily's, which is graded as the app's default), else with
+// pencil. Compared with what was found, never with the shown grade, which follows the setting (17 Dec. 2026).
+const pTargetBand = (p) => (p.targetNp == null || !p.grade ? pBand(p) : bandOf(gradeOf(p, p.targetNp ? "none" : "pencil").value));
 // What the pencil does to this puzzle's grade, on the pencil's button (back 14 Dec. 2026; the heading still does not
 // switch during play): { pen, nopen, used }. used: enough notes are written, so the game counts as with pencil. null when
 // there is nothing to tell: the same grade, a game that is over, training (it counts in nothing), the setting "with
 // pencil" (it counts so from the start) or a Suppose (which has its own grade)
 function penStake() {
-  if (!P || !P.grade || !P.grade.np || solved || !meta || meta.trial || meta.train || meta.sups || !noPen()) return null;
-  if (dec(P.grade.np.value) === dec(P.grade.value)) return null;
-  return { pen: P.grade.value, nopen: P.grade.np.value, used: (meta.pen || 0) >= PEN_MIN };
+  if (!P || !P.grade || !gradeOf(P, "none").own || solved || !meta || meta.trial || meta.train || meta.sups || !noPen()) return null;
+  const pen = gradeOf(P, "pencil").value,
+    nopen = gradeOf(P, "none").value;
+  if (dec(nopen) === dec(pen)) return null;
+  return { pen, nopen, used: !!penUsed({ pen: meta.pen || 0, auto: meta.auto }) };
 }
-// The grade that matches how the game was played: with pencil (3+ notes), without, or, for games from before pencil use was
-// recorded, as you used to play (g.tg: the grade the weights are fitted to, so their numbers are the same as before).
-const gradeFor = (g) => {
-  const u = penUsed(g);
-  if (u === null && g.tg != null) return +g.tg;
-  if (g.sups && g.sg != null) return +g.sg; // played with Suppose: its own grade (grade.js)
-  return u !== true && g.np != null ? +g.np : +g.value;
-};
-// The aids, from least to most (7 Dec. 2026): no aid, colours, pencil, Suppose, hint. A game is marked by the most it
-// used. Only a hint makes a game "with help" (a hint gives away a number, play.js); the others are your own tools on the
-// board: they help you find the technique, but the finding is yours. The grade follows the aid (gradeFor): colours keep
-// the grade without pencil (they do no work), the pencil has the grade with pencil, and Suppose its own (g.sg).
-const AID = { NONE: 0, COLOURS: 1, PENCIL: 2, SUPPOSE: 3, HINT: 4 };
-// the most the game used of the board's own tools (hints aside)
-const aidTools = (g) => (g.sups ? AID.SUPPOSE : penUsed(g) === true ? AID.PENCIL : g.col ? AID.COLOURS : AID.NONE);
-const aidOf = (g) => (g.hints || g.revealed ? AID.HINT : aidTools(g));
-const aidName = (a) => [tr("no aid"), tr("colours"), tr("pencil"), tr("Suppose"), tr("hint")][a];
+// The aids: grade.js AIDS (one row each: name, words, dot, grade)
+const aidName = (a) => AIDS[a].name;
 // "with pencil" beside a game's grade (nothing without an aid; a hint is said by its own count)
-const aidText = (g) => [null, tr("with colours"), tr("with pencil"), tr("with Suppose")][aidTools(g)] || "";
+const aidText = (g) => AIDS[aidTools(g)].with;
 const gBand = (g) => bandOf(gradeFor(g));
 const KINDS = [
   ["alle", tr("All"), tr("mixed")],
   ["kort", tr("Short and sharp"), tr("few heavy moves")],
   ["lang", tr("Long and tough"), tr("many heavy moves")],
 ];
-// "peak 4.6 · load 7" for a puzzle or a stored game
-// Peak and load for the grade that is shown: without pencil for a puzzle when the setting is "without pencil",
-// and for a game that was played without pencil.
-const plText = (o) => {
-  if (!o) return "";
-  if (o.np && typeof o.np === "object" && showNoPen()) o = o.np;
-  else if (o.tgk != null && penUsed(o) === null) o = { peak: o.tgk, load: o.tgl };
-  else if (o.npk != null && penUsed(o) !== true) o = { peak: o.npk, load: o.npl };
-  return o.peak != null ? tr("peak {top} · load {load}", { top: dec(o.peak), load: o.load }) : "";
+// "peak 4.6 · load 7" for a stored game: of the grade it counts by
+const plText = (g) => {
+  const r = g && gradeOf(g, gradeAid(g));
+  return r && r.peak != null ? tr("peak {top} · load {load}", { top: dec(r.peak), load: r.load }) : "";
 };
 // The technique picker's groups: the table's families in its order (a unit the game does not have is left out)
 const LEVEL_GROUPS = [
@@ -159,9 +143,9 @@ if (ui.scale !== 2) {
 }
 ui.level = Math.min(9, Math.max(1, ui.level));
 // ---------- Game history: the newest games as plain JSON, older games in a compressed archive
-// The archive (the key <game>.archive) holds games older than the newest ARCH_KEEP. They are stored without the route analysis's moves and
-// step codes (lv), which the statistics do not use, and are compressed about 6 times (lz.js). Everything else is unchanged, so
-// the statistics are the same. The archive is only rewritten when games are moved down into it, or when older games change
+// The archive (the key <game>.archive) holds games older than the newest ARCH_KEEP. They are stored without the route analysis's moves
+// (each keeps its step log instead, dropMoves) and step codes (lv), and are compressed about 6 times (lz.js). Everything else is
+// unchanged, so the statistics are the same. The archive is only rewritten when games are moved down into it, or when older games change
 // (a new rating, import, reset).
 // the games whose full route analysis (every move) is kept: 200 since 27 Nov. 2026, to collect data for the grading
 // experiments (about 2.3 KB per game); the player can choose fewer in Storage
@@ -193,9 +177,16 @@ let games = loadGames();
 // A compact copy of a game for the archive
 // A debug note not copied yet (to Claude): its game keeps its moves until it is
 const hasNewNote = (g) => !!(g.dbg && g.dbg.some((n) => !n.sent));
+// Clears a game's moves (the full route analysis: the boards, the moments, the replay), keeping its step log
+// (statmodel.js smStepLog), so the statistics and the tools read the game as before (16 Dec. 2026)
+function dropMoves(g) {
+  const log = smStepLog(g);
+  if (log) g.stepLog = log;
+  delete g.moves;
+}
 function archForm(g) {
   const o = Object.assign({}, g);
-  if (!hasNewNote(g)) delete o.moves;
+  if (!hasNewNote(g) && o.moves) dropMoves(o); // the game here keeps its moves until the archive is written
   delete o.lv;
   delete o.routePending;
   o.arc = 1;
@@ -217,7 +208,7 @@ function writeArchive(n) {
       const arch = games.filter((g) => ids.has(g.id)),
         rest = games.filter((g) => !ids.has(g.id));
       arch.forEach((g) => {
-        if (!hasNewNote(g)) delete g.moves;
+        if (!hasNewNote(g) && g.moves) dropMoves(g);
         delete g.lv;
         g.arc = 1;
       });

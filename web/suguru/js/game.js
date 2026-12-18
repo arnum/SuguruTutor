@@ -26,6 +26,7 @@ const GAME = {
   ruleText: tr("Rule breaks are equal numbers that touch, two equal numbers in a region, or a number larger than the region. Numbers that are only wrong compared with the solution are never shown on their own. “Check for errors” always shows all errors."),
   aboutNote: tr("puzzle codes (SU1) also work in the Java version."),
   codePrefix: "SU1", // puzzle codes and shared links (#SU1-…)
+  curioRegions: true, // Curiosities, what makes a number quick: also its region's size and the cells still empty in it
   codeNote: tr("The code contains the puzzle itself. It can be loaded here in the app and in the Java program."),
   directAll: tr("All the numbers that could be seen directly: the only number in a cell, or the only place for a number in a region."),
   // Advice for an overlooked easy number, chosen from the situation on the board (see spotTip in analysis.js)

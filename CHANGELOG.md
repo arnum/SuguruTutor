@@ -5,6 +5,290 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## Next build
+
+### Changed
+- **Autopencil, a switch in the pencil's bar** (as the New York Times' auto-candidate mode). On, every empty cell shows
+  the numbers it can still have by the numbers on the board, and the marks follow the board: a number you place leaves
+  the marks of the cells it rules out, and one you erase gives them back. Nothing more is worked out for you: no pairs,
+  no triples, no neighbour elimination. A mark you take away yourself stays away, also when you erase a cell's marks.
+  Switched off, the marks stay as ordinary pencil marks. It is for the game you switch it on in: every game starts with
+  it off. It is there wherever the pencil is, training boards included, but not in the timed trial. A game with it is recorded as its own aid, Autopencil (a hexagon in the charts, its own
+  filter), between the pencil and Suppose, and counts as the pencil: the grade with pencil, and the statistics as for
+  the pencil.
+- **Time away is only a stop of the clock now, so your expected times hold.** An easy step that took over six times your
+  normal and a minute was taken for time away from the game, and left out of your normal, Focus and the lessons. Its
+  time alone cannot tell a break from a long search, and most were searches: 160 of them on your exports to 17 Dec. had
+  ended in something harder than a single. Left out, your normal never held such searches while your times did, so
+  your games sat too slow in their expected range. Now a step is away only when the clock stopped during it (a pause,
+  the app in the background, the screen off, leaving the game): you say so by stopping it. A break with the app open
+  counts as play. Of the 112 away steps that were not searches, 55 were cut by a stop of the clock; 57 were judged by
+  time alone, 11 of them since stops are logged (8 Dec.). Measured on all your exports, from the last build's rule to
+  now: games in the slowest tenth of their expected range 112 → 41 of 372 (37 would be even), slower than every draw
+  55 → 11; Performance against Skill over all games −0.41 → −0.13, without an interruption −0.10 → −0.11; games with
+  an interruption 181 → 36. Skill stays (6.99; the credit after many finds, below, brings it to 6.2); the median Focus stays 101, and an interruption you do not pause for
+  now lowers that game's Focus (games under 50: 20 → 47). After the game, such a step shows as getting stuck. Your
+  games that keep their moves are judged again when the app starts; in an older game whose moves are cleared, a step
+  is away only if the game had a stop of the clock or a Suppose.
+- **A new statistics tab, Curiosities:** fun facts and charts from all your games, to try out and then cut back to what
+  is worth keeping. Totals (numbers placed, hard steps found yourself, the longest chain or what-if you found, wrong
+  numbers per 100); **two speeds** (how long each number took, by technique family: on your export of 15 Dec. an easy
+  number takes 2.0 s and a hard step 56 s, 28 times as long); **your clock** and **your week** (when you start games,
+  and your Focus in each part of the week); **getting faster** (seconds per easy number, week by week, per board size);
+  **the middle of the puzzle** (easy numbers, hard steps and the numbers you thought ahead, from your first number to
+  your last: together they show the order of a puzzle, the hard steps first at 20–30 % of the way, thinking ahead
+  after them at 40–50 %, then the run home); **after a stumble**
+  (easy numbers just after a wrong number and after an interruption: the first after a wrong number takes 4.1 s, after
+  an interruption 3.0 s, your usual 2.0 s, and you are back at once; a wrong number stays on the board for 1:30 as a
+  rule, and 27 % of the numbers placed elsewhere just after one are wrong too, against 1.9 % otherwise); **your next
+  number** (where it lies, seen from the one you just placed: next door straight in 27 % of your numbers, diagonally in
+  10 %, with no side preferred); **what makes a number quick** (five things about an easy number, each with the rest
+  as it was: cells from your last number, 1.6 s to 4.6 s; the last empty cell of its region 1.3 s against 2.2–2.4 s;
+  how many easy numbers there were to find, 2.4 s for only one to 1.6 s for five or more; empty cells around it, 1.7 s
+  to 2.4 s; the size of its region, 1.5 s to 2.1 s; numbers found in your head first, 1.9 s for none to 3.0 s for
+  two: a number you thought ahead takes 5.6 s as it is, but much of that is its distance, as such numbers lie further
+  away; Suguru only for the two on regions); **quick and slow cells** (each
+  cell of your most played board); **your favourite numbers** (seconds per easy number by digit); **the climb** (your
+  time against the grade: each grade up takes you about 1.5 times as long); **your fastest solves** per grade band and
+  board size, and over time: each time you beat one, among your games and against your Skill (52 times, all on
+  grades below your Skill, most in November, the latest on 13 Dec.); **records** (most numbers in one minute, quick
+  easy numbers in a row, the quickest hard step, the longest
+  search that ended in a find, games in a day and in a session, best Focus, best game against your Skill); and **your
+  longest searches**. Tried and changed: your route through one game as a constellation (one game says little; the
+  cards on your next number tell it across your games), and the cost of a leap on its own card (now one of the five
+  in what makes a number quick, as it overlaps with the others). Left out: the calendar and the day streak (in Overview
+  already), Focus by time of day and by game in the session (in the Focus tab), "the wall", your clean solves by grade,
+  as there is none yet (92–100 % of your games on every grade you play are solved without help), the families of
+  your hard steps week by week (chains went from 17 % to 42 %, but that follows the grades you choose), and, as your
+  games show nothing there, a quicker pace after a hard step, where on the board you start and finish, the aids by grade
+  (almost all your games use none), your time before a hint (4 hints with a time), your time before the first number
+  (about 3.3 s on every size) and your pauses.
+- **Training shows how far you have come.** The practice screen and the Technique tab showed how many of your last five
+  boards you found yourself: the last round, not progress, and it fell just because the boards got harder. Now each
+  technique has a bar with one piece per step, from the first boards to the positions from your own games (five
+  pieces, seven for the what-ifs, the chains and both ways, with their two parts first), filled as far as you have come.
+  The step you are on fills as you find boards there yourself, and four of five pass it, as before. The sheet after five
+  boards shows the bar too. How the steps move is unchanged.
+- **Region shapes have a page in the guide (Suguru),** after the hidden single: a cell that touches every cell of a
+  region one smaller than its own is the largest number of its own region. It is shown on a 5×5 board with only two numbers
+  given, since it holds whatever is on the board. Hints call it Region shape from the start now; a quick hint said
+  "Naked single". It gets no campaign step or training: in your games, where a region shape was the only easy number,
+  you were stuck on 4 of 81 (other easy numbers 1 %, the nook 23 %).
+- **The solved page speaks less often:** a pattern you missed must have cost 45 s or more, not 30 s. In your 89 games
+  since 7 Dec. it spoke after 44 (49 %); with 45 s it would have spoken after 19 (21 %), about the one game in five it
+  aims at.
+- **The Debug page's charts read better and show the interruptions.** The games were drawn as dark as the medians on top
+  of them; now they stay in the background and the medians are the strongest mark. A game with an interruption is an
+  orange ring, and Performance − Skill shows its medians without those games (and as played, as a short orange line),
+  by grade and by board size. A new chart shows where your times fall in your normal, in tenths: without interruptions
+  they are about even, so the expected range is right.
+- **Older games count for Skill again.** When the app cleared a game's details to save space, it kept too little for
+  Skill, so each time the statistics were rebuilt (after every model change) those games counted for Focus only, and
+  their Skill and Performance read against a Skill at its start: your games to 28 Nov. showed Skill 4.6. Now a game
+  keeps a compact step log when its details are cleared (about a fifth of their size), and the statistics read it as
+  before. For games already cleared: import your older exports in Settings, newest first; where this app has lost a
+  game's details and the export has them, they are filled in. With your nine older exports, 214 of your 272 games to
+  28 Nov. get them back; the other 58, to 24 Nov., are in no export, so they count for Focus only and show no Skill
+  or Performance. The Debug page's checks start at the 40th game that counted for Skill.
+- **Three grades per puzzle, one for each way of playing:** no aid (or colours), pencil, Suppose. The fourth, "as you
+  used to play", is gone: it was the mixed way of the first games, kept for games from before pencil use was recorded.
+  Those games now count without pencil, like the default; against the last build they keep their grades, as the grade
+  without pencil is now the effort itself (below). Every game counts by the grade of how it was played, everywhere: its
+  Performance and Skill, Focus's normal, Curiosities and the lists (before, the statistics read the grade with pencil,
+  while the modes picked puzzles by the grade without).
+- **Without pencil the grade is the effort itself, so chains and what-ifs grade lower.** The grade added for every
+  option you keep in mind without pencil, term by term and technique by technique. Your times follow the plain effort
+  better (r 0.603 against 0.587 on 345 clean games without pencil, 0.739 against 0.687 on 99 from before pencil use was
+  recorded), and a price per technique fitted on top did not hold on games it was not fitted on. On 76 hard games
+  without pencil your times were ×1.02 of what the plain effort predicts; the additions predicted ×1.61. Against the
+  last build 91 of your 490 games changed grade, 89 of them down (median −1.0), and 72 changed band; the games from
+  before pencil use was recorded kept theirs. With pencil a puzzle keeps a fixed saving per technique (pairs 0.5,
+  triples 0.6, the short chains 0.8, none from the longer chains up) until games with pencil show what it saves. Not
+  tested: the three hardest what-ifs (one recorded game among them). At the same Skill, Relax and Challenge now bring
+  longer chains and what-ifs more often.
+- **Skill is the grade where your games turn into struggles.** Skill read how far up a table of puzzles the
+  techniques you find would carry you: it counted techniques, not your games, and gave credit you had not shown (the
+  three hardest what-ifs, which no board of yours had needed, held 0.7 of it). Now it reads your games. A game is a
+  **struggle** when a hard step needed help or took more than three times your usual hard step (from your 100 hardest
+  games). Per grade, the share of your games with a struggle, recent ones counting more, makes a curve that only rises;
+  you are **comfortable up to** the grade where it reaches 1 game in 4, but no higher than the mean grade of your 12
+  hardest games. Your speed on the hard steps is added as before. It is slow on purpose: every game moves it a little,
+  and on your record no game after the 40th moved it more than 0.28. Playing many easy games does not lower it (300 over
+  90 days: +0.06), struggling at your level does (30 games with every hard step twice as long: −0.43), and 30 games a
+  grade above without a struggle raise it (+0.70). Your Skill: 7.40 at the last build, 6.4 now in the app (5.8–7.0):
+  comfortable up to 6.3, speed +0.1; 6.5 on all your exports together, which still have the moves the app has cleared.
+  Known: a long stretch of Relax lowers it (120 days of your own games at Relax's grade: −0.32; TODO.md).
+- **The Skill screen draws the curve Skill reads** (Struggles by grade): each grade's share of struggles, the line
+  through them, where you are comfortable up to, the grades beyond your hardest games, and where Relax and Challenge
+  aim.
+- **Relax and Challenge aim at your struggles, not at a distance from Skill.** Relax brings the grade where 1 game in 10
+  is a struggle for you, Challenge where 1 in 3 is; where your games have not shown that yet, a grade under and half a
+  grade over what you are comfortable up to. They follow the curve alone, not speed. On your record Relax 5.4 and
+  Challenge 6.8 (at the last build Skill − 1 and + 0.5: 6.4 and 7.9). Without a Skill (Sudoku, 4×4, the first games)
+  they stay a distance from your usual grade.
+- **The seal says whether the game was a struggle:** "No struggle", or which hard step it was and how long it took
+  against your usual hard step, or that you had help.
+- **Practise next names the technique that holds you up most against its own usual:** per technique, how often a step
+  needed help or took more than three times your usual for that technique, recent games counting more. Against the usual
+  hard step of any kind it named the technique that is slow by nature (a chain takes 1.6 × a pair's time); at the last
+  build it was where the table of puzzles gave Skill most to gain. One choice for the Skill tab, Learn, the home screen
+  and the solved page. On your record: pairs (46 of 197 steps).
+
+### Changed (behind the scenes)
+- **One table of the aids** (`AIDS` in grade.js, the pure core): one row per aid, from no aid to hint, with its
+  name, its words beside a grade ("with pencil"), its dot in the charts and the grade it counts by. The aid a game used
+  is worked out once (`aidTools`, with `penAid` below Suppose), and the dots, the legend, the filter, the lines under a
+  game, the game sheet, the grade it counts by and the tools (`tools/grade/features.js`) all read it. Before, four
+  places each worked out the aid with their own rules, and adding Autopencil reached two of them.
+- The move judgement's version is 3 (`MJ.V`; `MJ.AWAY` and `MJ.AWAY_S` are gone), so stored games with moves are
+  analysed again at start. A step log kept from before marks away by time too: `smSteps` reads its marks as play in a
+  game with no stop of the clock (`route.pauses`) and no Suppose. One input for
+  the analysis again, `routeRaw` in route.js, for the app and the tools (the tools had left out the stops of the clock
+  and Suppose's events), and one typical time per level, `routeTypical` (`typicalTimes` in the app, `exports.js` in the
+  tools, which had none); each game is judged against its own scope's (4×4 or not; before, the one on screen). An import
+  judges an export's older moves again before it makes their step log, so the log holds today's judgement.
+- The Curiosities tab: `curios.js` (pure core) computes its numbers in one pass over the games, from the statistics'
+  steps (`smSteps`, which now also gives each step's chain length); `curiosui.js` draws them. Cells, digits, the
+  clock of each placement, where your next number lies, what makes it quick and the wrong numbers' lives come only
+  from games that keep their moves (about 200 of yours). What makes a number quick is one fit of the log seconds on the
+  five at once, with the part of the puzzle and the board size held too; `smSteps` now also gives each step's
+  `places`, and each game says in `GAME.curioRegions` whether its regions count. The step log marks a number thought
+  ahead (flag 32), so the middle of the puzzle counts them in games without their moves too (the steps read the same
+  from the moves and from the log in all 425 of your games that keep them).
+- **The tools read the step log too.** `exports.js` takes a game's moves, else its step log, else its per-move summary;
+  `moves.py` reads every game through the app's own step log (`exports.js` `loadSteps`), so its own copy of the level
+  rule is gone: it compared the codes as numbers, which misread 4 mixed-triple moves, and it read 32 times without the
+  error marking. `fit_reference.py` leaves out only the guess; it left out every code from 13 up, so the mixed triple
+  (14) never reached the fit. On your exports a refit would now see 14 mixed-triple moves, enough (12) for a reference
+  of its own instead of the one from the triples; the reference is unchanged until it is refitted. `needs.js` counts
+  the price per link from step logs too (unchanged: 119 and 102), and `conditions.js` counts an interruption as the
+  seal does (a Suppose too).
+- **No size term in the reference** (export of 15 Dec., 75 games on 7×7). Performance − Skill falls with the board size
+  as played (5×5 −0.11, 6×6 −0.32, 7×7 −0.40), but with the away moves at your normal pace it is +0.06, +0.01 and −0.01:
+  longer games hold more interruptions (3.3, 7.3 and 9.5 per hour of play). Focus on 7×7 reads high (118 over its
+  latest 20 games) because your easy numbers there got faster (3.7 × the reference in late November, 2.3–2.7 in
+  December) and its normal is older than on 6×6, not because of easy numbers on autopilot. Details in
+  tools/stats/README.md.
+- The training log keeps each technique's latest 60 boards and every board from your own games; it kept the latest
+  400 of all. With 400, a technique you had not trained for a while could lose its step and start over, and a position
+  from your own games could come again. `train.js` `trainProgress` gives the bar, `trainKept` the log.
+- The region shape is a method of its own in the technique table (20, `regionShape`, in the singles' unit), priced
+  as the naked single it was counted as, and marked `naked` for the grade's share of naked steps (`grade.js` read it as
+  technique 0). Grades did not move: 177 generated Suguru and 35 Sudoku, 0 different. The ladder (`rate`) counts it as 20 too, in JS and Java (it counted it as a hidden single, 1).
+- **Java follows the app's architecture.** It generated with its own rater, which the app dropped on 28 Nov., and put
+  techniques in order by their code numbers. Now:
+  - The Java tutor has the ladder (`SuguruTutor.rate`, as `rate` in tutor.js) and the generator asks it; the old rater
+    (about 420 lines) is gone.
+  - The booklet asks the technique table: the short tag names a puzzle's technique as the app does (the hardest on its
+    cheapest route; before, it was capped at code 13, so the mixed triple, 14, would have read "guessing"), the list of
+    methods is in the table's order with the hardest in bold (it was the highest code: a nook, 17, over a what-if), and
+    a puzzle without a grade gets its technique's band, not its code as a band.
+  - The names, texts and bands come from the table through `gen.py`, with the Danish from the app's `da.js`; the
+    hand-written `LEVEL_TECH`, `TECH_LABEL`, `TECH_DESC`, `LEVELS` and `START` lists are gone. `--technique` with an
+    unknown code lists the codes from the table.
+  - `tools/check.py`'s check that no code puts a technique code in order as a number covers `java/src`. It found
+    four more lines: a chain told by a range of codes (now the table's chain flag), a range of codes for the methods
+    that hold a set of numbers (now named one by one) and two tests for "no technique given" (now `!= 0`).
+  - A parity test, `node tools/grade/parity.js 60`: in 113 puzzles made by the app (5×5 to 8×8, every technique as
+    target), Java made the same puzzle from the same seed, and the ladder and the grade, step by step, gave the same
+    answers: 452 answers, 0 different. Before the change, 53 of 154 differed (the region shape, and puzzles from the
+    old rater). Three booklets made before and after hold the same 9 puzzles, in English and Danish.
+- **The pencil weights as two numbers per term and technique** (`tools/grade/weights.json`, `sudoku.json`): `none`, the
+  number without pencil, and `diff`, what the pencil takes off (before: `base`, `diff` and `anchor`, from which three
+  rows were derived). `gen.py` writes two rows; `fit` 18, so stored games are graded and analysed again. JS and Java
+  agree (the parity test: 86 puzzles, 344 answers, 0 different).
+- **The aids behind one seam** (`grade.js`), so a new way of pricing the aids can sit beside today's and be compared
+  before anything switches. What an aid does to the grade belongs to one aid model: `AID_MODELS` holds them,
+  `aidModel` in `weights.json` names the active one, and today there is one, `terms` (the pencil terms, and Suppose's
+  cut as its last adjustment). `stepEffort(s, aid)` and `gradeFromSteps(steps, aid)` take the aid by name (`none`,
+  `pencil`, `suppose`; true and false still work) and run one loop for every aid, in the same fixed order as Java; a
+  price of the aid's own per method is added last (0 today). `features.js` prints every model's fit side by side. The
+  tutor's route is priced on the effort no aid changes (`mem`, 0.3 per thing kept in mind, and no pencil length), in
+  JS and Java, so no model can move a route, a hint or a judged move. That is the route's price before 17 Dec.: the
+  3 puzzles that had moved that day (by 0.2 to 0.7) are back, and all 490 puzzles in the exports grade as in build
+  2026-12-14a, with and without pencil. `fit` 19. Parity: 86 puzzles, 344 answers, 0 different.
+- **A second aid model, now the active one: a price per technique** (`price` in `grade.js`, `aidPrice` in the
+  weights, fitted by the new `tools/grade/fitprice.js`; Sudoku stays on `terms`). The effort no aid changes, plus one price per technique and
+  aid. Fitted on the export of 17 Dec., the prices without pencil did not hold on games they were not fitted on (worse
+  than every price at 0 in all four checks: across the two sets of games, and across alternate halves of the recent
+  ones), so they are 0: without pencil the grade is the effort itself. What the pencil saves cannot be fitted yet (one
+  clean game with pencil since 20 Nov.); it keeps the grade with pencil where it is: pairs 0.5, triples 0.6, the short
+  chains 0.8, nothing from the longer chains up (not measured: the active model already grades those with pencil at
+  the plain effort, as its first weights came from early games played with pencil on them; kept so, rather than today's
+  difference of 1.3 to 3.2, until games with pencil show what it saves). Side by side it follows your times better than the active model:
+  r 0.603 / 0.739 against 0.587 / 0.687 (345 clean games without pencil / 99 from before pencil use was recorded).
+  Switched on 17 Dec. (`aidModel` "price", `fit` 20): of 489 puzzles 121 change without pencil, all down (a tenth by
+  1.4 or more, at most 3.5; 100 change band), and 159 with pencil (median 0, a tenth up by 0.4 or more, at most 1.7; 54
+  change band). Java has both models (`aidWeights`), and `gen.py` writes the active one's prices there; parity: 77
+  puzzles, 308 answers, 0 different. The grade's explanation has a row for the price (`aidT`, the same words as
+  memory's: the technique requires remembering the cells' options), and the line "The puzzle does not require keeping
+  track of options." went from the same-grade note: under `price` the same grade means the pencil saves nothing on
+  that technique, not that nothing has to be kept in mind.
+- **One regrade for the app and the tools** (`grade.js` `regradeGame`, `gameGradeStale`). The app's regrade of old games
+  (main.js) and the tools' reading of exports (`tools/stats/exports.js`) grade a game the same way; before, the tools
+  read the grades the export was made with, which after the switch were the old grades without pencil. How a game's
+  aid is decided (`PEN_MIN`, `penUsed`, `gradeAid`, `gradeFor`) moved from core.js into the pure core, so the
+  statistics model reads it. `moves.py` reads a game's grade as played (`fit_reference.py` is not refitted: no numpy here).
+- **Skill's table holds three grades** (`tools/grade/profiles.js`: per puzzle without pencil, with pencil and with
+  Suppose, each with its top; `statmodel.js` `smProfile(aid)`). Regenerated for both games (Suguru 330 puzzles, top
+  9.25 without and with pencil, 9 with Suppose).
+- **Skill, Focus and Performance each in a file of their own, behind one interface** (`skill.js`, `focus.js`,
+  `perf.js`, in the pure core; what they share stays in `statmodel.js`: a game's steps, the reference time, the record,
+  `statAddGame`). The screens and the tools reach them only through `smSkill`, `smSkillNow`, `smPractise`,
+  `smModeAim`, `smGameStruggle`, `smFocus`, `smPerf`, `smExpected` and `smPlace`; the Skill screen's techniques table
+  reads the record, not Skill, and "practise next" is one function for every model. Skill models sit side by side
+  (`SKILL_MODELS`, like the grade's aid models): `struggle` in use, `techniques` kept (to be deleted, TODO.md), and
+  Debug sets them side by side with your usual hard step per board size and the struggle model's numbers. The model
+  owns the record's fingerprint (`smFingerprint`: its version and every number in `SK`), so a retuned number re-seals
+  the games too (before, only the model's name was in it). `SM.V` 2026-12-17d, so the statistics are rebuilt. The
+  seal's `rep` is `level`; `MISS_STRUGGLE` is `MISS_SEARCH`, as "struggle" now means one thing. On why the struggle
+  model is built as it is (the yardstick from your hardest games, whole grades pooled into a line, the cap) and what
+  was tried before it, `tools/stats/README.md`; its numbers are conventions (TUNING.md). Every game is kept (until now
+  240 days).
+- **Skill's requirements as a check** (`tools/stats/reqs.js`): your own record with games added as a player would add
+  them (easy games, games at the level as played, slower, quicker, a grade above, a stretch of Relax and of Challenge),
+  each with its limit. 11 of 12 pass; the Relax stretch fails (TODO.md).
+- **Errors in the model are counted and shown on Debug** (`R.err`): a game the model could not seal kept its old seal
+  without a word, and a failed "practise next" fell back to the campaign without one.
+- **Danish names the indices with a capital letter everywhere** ("din Færdighed", 3 of 12 had it, like "dit Fokus"),
+  and `check_lang.py` catches one in lower case.
+- **The simulated players' games have a grade** (`sim.js`). The struggle model reads each game's grade, and every
+  simulated game had none (so 0). They now carry the puzzle's grade and play it as the fitted typical player does
+  (longer searches before the easy moves, the reference time by grade), as `realpath.js` already did. `sim.js` and
+  `realpath.js` check the Skill model in use; `SKILL_MODEL=techniques` runs them on the other. On the struggle model as
+  built `sim.js` passes 33 of 34 (fails: the same player on 5×5 and on 7×7 0.46 apart, limit 0.2: a game is one yes or
+  no, so its level is noisier), `realpath.js` 16 of 16; on the techniques model 34 of 34 and 16 of 16.
+- **The techniques model's mastery = spotting × confidence × completion** (`skill.js`; until the struggle model, the
+  Skill in use; `SM.V` 2026-12-17b). Spotting is the consistency over the last 40 needs, from `START_SPOT` weighing `K_SPOT` 1 (was 3, on a
+  start layered from the family's rate; `K_FAM` is gone); the confidence is finds ÷ (finds + `K_CONF` 5) over all
+  needs found (`nFound`, kept in the record). The expected time reads the spotting alone. `smMet` (a board needed it)
+  only names the techniques "Not met yet". `sim.js`: the anchor for a player who spots everything plays the whole
+  table for 600 games, within 1.25 of the top (8.24 of 9.25); on puzzles to 7.5 the hardest what-ifs never came, which
+  under the old start still gave credit. 34 of 34 pass.
+- **One reader and one writer of stored grades** (`grade.js` `gradeOf(x, aid)` and `gradeFields`). A game keeps its
+  grades as fields (`value`, `np`, `npk`, `npl`, `sg`, `peak`, `load`) and a puzzle as an object; now only these two know
+  how. The app's direct reads (core, statistics, Curiosities, the analysis, the explanation, the lists, debug) and the
+  tools' go through `gradeOf`. Nothing stored changed.
+  Everything the app shows from a grade was compared on the export of 17 Dec. before and after (each statistics tab,
+  each game's sheet, plan, peak and load, and generated puzzles under both settings): identical; after the route
+  change, only the 3 puzzles differ, and through Skill the seals of later games.
+
+### Fixed
+- **A game played with Autopencil said "Counted with pencil (your setting)"** on its sheet when you had written fewer
+  than three marks yourself. It now says "Played with Autopencil". The cause: the sheet worked out the aid by its own
+  rule; it now reads the one table of the aids (above).
+- **The daily puzzle's grade said one thing on its card and another on the board.** The card on the home screen named
+  the band the puzzle was looked for on, graded with pencil, before you played it and after (a game solved without
+  pencil still showed the band with pencil), while the board and the solved page show the grade as your setting and
+  your play have it. The cause: the card bypassed the grade everything else uses. Now it shows, once solved, the
+  grade of how you played it; once the puzzle is made, its grade as your setting shows it; before that, the band it
+  is looked for on. The daily is now looked for on the grade without pencil, the app's default, still the same
+  puzzle for everyone (today's may differ once from one made before the update). The "wanted" note over the board
+  compared the grade shown with a band set on the other grade, so a daily could say "wanted 4" on a puzzle that hit
+  4 with pencil; it now compares the grade the puzzle was looked for on. The other grades shown were checked: the
+  solved page, the analysis and the statistics already use the grade of how you played; the board, the game in
+  progress and new puzzles use your setting.
+
 ## 2026-12-14a
 
 ### Changed

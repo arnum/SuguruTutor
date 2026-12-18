@@ -4,22 +4,22 @@ Built, but the numbers are guesses or rest on little data. Each item says what n
 today and what would settle it. Brought up to date with every new export (CLAUDE.md); open work that is not about
 numbers is in [TODO.md](TODO.md).
 
-## What tuning still needs (exports to 8 Dec.: 9 files, 405 games)
+## What tuning still needs (exports to 17 Dec.: 11 files, 479 games)
 Counted by `node tools/stats/needs.js` on every Suguru export. No Sudoku export has been sent yet; Sudoku's numbers
 wait for one (in the Sudoku app: Settings → Data → Export statistics).
 
 | Item | Needs | Has | How it comes |
 |---|---|---|---|
-| Price per link | about 150 single-number what-ifs and 150 single-number chains found directly | 99 and 82 (bivalue chain 7, mixed chain 4, what-if with singles 10, both ways and what-if with techniques 0) | hard puzzles (Expert and up) |
-| Mixed pair and mixed triple price | about 30 finds of each | 13 and 6 | their training boards (since 11 Dec.); the campaign |
+| Price per link | about 150 single-number what-ifs and 150 single-number chains found directly | 139 and 104 (bivalue chain 21, mixed chain 5, what-if with singles 37, both ways and what-if with techniques 0) | hard puzzles (Expert and up) |
+| Mixed pair and mixed triple price | about 30 finds of each | 13 and 11 | their training boards (since 11 Dec.); the campaign |
 | Campaign rating numbers | about 20 campaign boards | 10 | the campaign |
 | Timed trial limit per size | about 10 trials on each size | 20 boards, all 6×6 | since 9 Dec. larger boards come with the level: 7×7 from level 5, 8×8 from 7 (your hardcore level is 4.5) |
-| Steadiness bars | about 437 games, and other players' exports | 405; no technique called either way (pairs 0.94, triples 0.85, single-number chain 0.84) | play; other players |
-| Board size | about 60 games on 7×7 | 55 (with away moves counted as ordinary: 7×7 0.10 below 5×5 and 6×6) | 7×7 games on several days |
-| Hint constants (statistics) | about 30 games with a hint since 27 Nov. | 13 | comes by itself |
-| Modes: a step rule that follows difficulty | games from other levels | your games only (Skill 6.6) | other players' exports |
-| Suppose's price in the grade | about 30 games played with Suppose | 1 | play with Suppose on hard puzzles |
-| The solved page's bar | about 50 games since 7 Dec. | 12; it spoke in 5 (aim: 1 in 5 or fewer) | comes by itself |
+| Steadiness bars | other players' exports | 479 games of yours; pairs (0.64) and the single-number what-if (0.68) now read steady, the others not yet (triples 0.86, single-number chain 1.14, bivalue chain 1.12) | other players |
+| Hint constants (statistics) | about 30 games with a hint since 27 Nov. | 20 | comes by itself |
+| Modes: a step rule that follows difficulty | games from other levels | your games only (Skill 6.5) | other players' exports |
+| Skill's struggle threshold: a sanity check | the level at or up to a grade above the grades you choose (14 days) | level 6.6, you choose 5.7 (36 games): holds | comes by itself |
+| Suppose's price in the grade | about 30 games played with Suppose | 5 | play with Suppose on hard puzzles |
+| What the pencil saves in the grade | about 30 clean games played with pencil, a third of them chains or what-ifs | 1 since 20 Nov. | play with pencil on hard puzzles |
 
 Not data, a decision: whether Sudoku 9×9 trials need a shorter format.
 
@@ -31,7 +31,15 @@ Not data, a decision: whether Sudoku 9×9 trials need a shorter format.
 - **The conditions** (`node tools/stats/conditions.js`; the latest numbers are in tools/stats/README.md, "Where it
   stands"): Performance centres on Skill in games without an interruption (C1), no trend with the grade or the board
   size (C5). The export of 3 Dec.: C1 −0.09, no trend with the grade (−0.02 ± 0.05 a grade) or in Focus. The export of
-  8 Dec.: C1 −0.01 on the 244 games without an interruption (−0.23 over all, see "Interruptions" below).
+  8 Dec.: C1 −0.01 on the 244 games without an interruption (−0.23 over all, see "Interruptions" below). The export
+  of 15 Dec.: C1 −0.05 on the 215 games without one (−0.27 over all); per grade −0.08 ± 0.04 in Performance, +3 % ± 2 %
+  in Focus. Since 16 Dec. only games whose steps are known get a Performance (the 47 with only the per-move summary no
+  longer do), and "without one" counts a Suppose too, as the Debug page does; before that it read 0.00 on 261. The
+  export of 17 Dec., with a long search no longer taken for time away (see "Interruptions" below): C1 −0.06 on the 295
+  games without one (−0.13 over all; before the change −0.05 on 217 and −0.29); per grade −0.03 ± 0.04 in Performance
+  (before −0.09 ± 0.04), +2 % ± 2 % in Focus. Board size as played 5×5 −0.10, 6×6 −0.11, 7×7 −0.16 (76 games), without
+  interruptions −0.06, +0.02, −0.02, so still no size term. The first 4 games on 8×8 read −1.04 as played and −0.70
+  without interruptions: each had one search of 7 to 16 minutes; too few to tell the size from your first games on it.
 
 ## The grade
 
@@ -56,6 +64,19 @@ Not data, a decision: whether Sudoku 9×9 trials need a shorter format.
 - The nook's price in the grade is 0.6 today, as neighbour elimination's: your game times could not tell 0.6 from 2.2.
   The nook's training (Practice, since 14 Dec. 2026; `nook` in the training log) logs finds that can give it times, even though training is not
   judged by them.
+
+### What the pencil saves in the grade
+- The grade is the aid model `price` (grade.js; 17 Dec.): without pencil the effort itself, with pencil a saving per
+  technique (`aidPrice.diff` in weights.json): pairs 0.5, triples 0.6, the short chains 0.8, nothing from the longer
+  chains up. Those numbers are a guess, set so the grade with pencil stayed where the pencil terms had it; on the longer
+  chains and what-ifs that leaves no saving, because those were fitted on early games played with pencil (decided
+  17 Dec.: keep that level, not today's difference of 1.3 to 3.2, until games show it; 0 is the floor, as the pencil
+  cannot make a step harder).
+- Fit them with `node tools/grade/fitprice.js` once there are about 30 clean games with pencil (it fits the prices
+  without pencil today; the pencil's saving needs the same fit on the games with pencil, against the same puzzles'
+  grade without).
+- Games with Autopencil (since 17 Dec.) count among them, as it is the pencil in use. With enough of them, the same fit
+  on them alone shows whether Autopencil saves more than the pencil by hand (it keeps the marks itself).
 
 ### Suppose's price in the grade
 - A game played with Suppose counts by its own grade (grade.js `SUP_SHARE`): each chain or what-if step moves halfway
@@ -106,29 +127,12 @@ Ideas from how others grade, run on the exports.
 
 ## The statistics
 
-### Statistics: board size
-- **One Skill for 5×5 to 7×7, with the board size in each move's reference** (4×4 is apart because it cannot show Skill:
-  too few moves, hardly any hard techniques). Asked 6 Dec.: would statistics per size be fairer? Not on the data so
-  far (export of 3 Dec., after the first 40 games):
-  - Performance − Skill: 5×5 −0.05 (mean −0.04 ± 0.09, 91 games), 6×6 −0.09 (−0.17 ± 0.07, 152), 7×7 −0.15 (−0.38 ±
-    0.13, 38; −0.08 without the evening of 14 Nov., when 22 of them were played). 7×7 also had easier puzzles
-    (median 3.9 against 4.5 on 5×5).
-  - Easy moves against the reference: 1.81, 1.83, 1.84 (the size term works there). Hard finds: 2.38, 2.91, 1.90 (no
-    order by size; few finds on 7×7).
-  - Focus: 106, 101, 96. The one steady pattern: a larger board taking more attention, or a habit (7×7 late in a
-    session); not yet told apart.
-- **Splitting would cost more than it gains:** each size gets a third of the games, so wider bands and a slower Skill
-  (7×7 had 38 games). A size difference belongs in the reference (one term for how hard steps grow with the board;
-  `sim.js` shows +0.3 in that exponent puts 5×5 0.06–0.33 above 7×7), so every game still counts towards one Skill.
-- **At each new export:** check Performance − Skill and Focus by size (`node tools/stats/sizes.js` on all exports). Add
-  a size term to the reference if 7×7 stays more than 0.15 below the others with about 60 games or more on it; look at
-  Focus by size against the place in the session and the time of day.
-- **The export of 8 Dec.** (after the first 40 games; Performance − Skill as the app has it, then with the away moves
-  counted as ordinary ones, see "Interruptions"): 5×5 −0.05 / +0.04 (104 games), 6×6 −0.26 / −0.03 (184), 7×7 −0.40 /
-  −0.12 (55). So 7×7 is 0.10 below the others, inside the 0.15, with 55 games. Focus 105, 104, 104. 7×7 games had an
-  away move more often (30 of 55, against 52 of 184 on 6×6 and 18 of 104 on 5×5): longer games, more interruptions.
-
-### Interruptions: they may cost Performance and Focus, never Skill (decided 9 Dec.)
+### Interruptions: a break you stop the clock for costs nothing; one you do not counts as play (decided 17 Dec.)
+- **Since Skill counts struggles** (17 Dec.), a break without stopping the clock during a hard step makes that step
+  long: if it passes 3 × your usual, the game is a struggle and weighs against Skill. Before (9 Dec.), such a step was
+  left out of Skill and could cost only Performance and Focus. Stopping the clock (pause, app switch, screen off) still
+  costs nothing. Whether unpaused breaks are common enough to matter shows in the seal sheet's struggle line ("pairs
+  took 14:20") and in `reqs.js`; nothing to tune until they do.
 - **What the export of 8 Dec. shows:** after the first 40 games, Performance − Skill is −0.23 (the app's own rebuild:
   −0.21), against −0.09 on 3 Dec. All of it comes from the moves judged "away" (an easy step over 60 s and 6 × your
   normal, or since 7 Dec. a search cut by a stop of the clock of 5 s or more): their time is in Performance but not in
@@ -137,24 +141,59 @@ Ideas from how others grade, run on the exports.
 - **Since the clock logs its stops** (12 games, 7–8 Dec.): 18 away moves, 11 of them cut by a logged stop (stops of
   6 s to 2 h 16 min), 7 without one (83 s to 460 s on an easy step: a break with the app open, or a long search).
 - **Checked on the 405 games:** Skill is 6.60 whether the away moves are left out or counted as ordinary ones (the easy
-  steps reach Skill through a median). A hard step cut by a logged stop is left out of Skill since 9 Dec. (7 so far,
-  +0.02). `conditions.js` tells C1 on the games without an away move: −0.01 (244 games; −0.75 in the 100 with one).
-- **A break on a hard step with the app open is not seen** (the away rule is for easy steps only, as hard steps take
-  long anyway). 13 hard steps took over 10 minutes without a stop; if they were all breaks, Skill would be 0.09 higher
-  (6.69). Later exports can show how many long hard steps follow a logged stop.
-- **The thresholds are guesses:** a stop is logged from 2 s and cuts a search from 5 s (`PAUSE_MIN`, `MJ.PZ_CUT`); an
-  easy step is away from 6 × your normal and 60 s.
+  steps reach Skill through a median). A hard step cut by a logged stop is left out of Skill since 9 Dec. (12 by the
+  export of 15 Dec., 11 of 93 hard steps since 9 Dec., all found without help; counted, Skill would read 0.02
+  higher). `conditions.js` tells C1 on the games without an away move: −0.01 (244 games; −0.75 in the 100 with one).
+- **Since 9 Dec. most games have one** (export of 15 Dec.): 54 of your 67 new games had an away move (before, about 4 in
+  10), 103 in all, a median 101 s each, 39 of them cut by a logged stop. They are the whole of the board-size trend in
+  Performance − Skill (5×5 −0.11, 6×6 −0.32, 7×7 −0.40 as played; +0.06, +0.01, −0.01 with the away moves at your
+  normal pace, 75 games on 7×7): longer games hold more of them (per hour of play 3.3, 7.3 and 9.5). So the reference
+  needs no size term (settled 16 Dec.; the rule was 7×7 more than 0.15 below the others with about 60 games).
+- **Time away is only a stop of the clock** (decided 17 Dec.): a break with the app open counts as play, on an easy
+  step as on a hard one; you mark a break by stopping the clock. Before, an easy step over 6 × your normal and 60 s was
+  away by its time alone, which cannot tell a break from a long search: 160 of those had ended beyond a single, and of
+  the other 57, 11 came since stops are logged (8 Dec.), all singles of 65 s to 4.5 min. On today's code, from the last
+  build's rule to now: Performance − Skill over all games −0.41 → −0.13 (−0.10 → −0.11 without an interruption);
+  games in the slowest tenth of their expected range 112 → 41 of 372 (place by tenth, slowest first, now 41 48 28 47
+  41 32 31 40 29 35), slower than every draw 55 → 11; games with an interruption 181 → 36; Skill 6.99 throughout (6.2 since Skill's credit takes many finds, 17 Dec.);
+  games under 50 Focus 20 → 47. Left: 55 away steps, all cut by a logged stop.
+- **The thresholds are guesses:** a stop is logged from 2 s and cuts a search from 5 s (`PAUSE_MIN`, `MJ.PZ_CUT`).
 - **Focus** leaves the away moves out today, as Skill does; it may count them, but nothing asks for that yet.
+
+### Skill's struggle model: its conventions (since 17 Dec.)
+- **Set by judgement, not from data** (tools/stats/README.md): a struggle is help or a hard step over `LONG` = 3 × your
+  usual; your usual from your `TOP` = 100 hardest games; the level where 1 game in 4 has one (`Q`), at most the mean
+  grade of your 12 hardest games (3 ÷ Q, the rule of three); a game counts half after 30 days within its grade (`HALF`,
+  for speed too); Relax where 1 game in 10 has a struggle, Challenge where 1 in 3 has (`SK.MODES`). `LONG` sets the
+  level most: on the exports of 17 Dec. 4.4 at 2 ×, 6.3 at 3 ×, 7.1 at 4 ×.
+- **A sanity check, not a fit:** the level should sit at or a little above the grades you choose yourself (games
+  without a mode, not the daily, over the last 14 days; `needs.js`). On the exports of 17 Dec.: the level 6.6, your
+  choice 5.7 over 36 games. A level below your choice says `LONG` is too short; one far above, too long. (Checking
+  `LONG` against the struggles in Relax and Challenge games was circular: the curve is made from the same definition,
+  so it fits itself for any `LONG`.)
+- **From grade 7 up** the curve rests on 6 games (the band 5.98 to 7.43): games there narrow it.
+- **The modes' shares** (1 in 10 for flow, 1 in 3 for a stretch) are the user's choice of 17 Dec.: on your record
+  Relax 5.36 and Challenge 6.77. Whether Relax feels like flow and Challenge like a stretch is for you to say after a
+  few weeks of each.
+
+### Easy games read quicker against the reference
+- Your hard finds in games of grade 4 read about 0.25 grade quicker against the reference than those in grades 5 and
+  6 (exports of 17 Dec.: 1.21 grades over the reference's typical find, against 1.48 and 1.45), so easy games lift speed
+  a little (`reqs.js`: 100 easy games +0.05). Refitting the reference's grade terms on all 479 games (17 Dec.,
+  `fit_reference.py`; `gradeHard` −0.0008 → −0.0342, `gradeBasic` 0.0236 → −0.0065) widened the gap to 0.40 (1.27
+  against 1.65 and 1.72) and moved speed from −0.01 to −0.21, so it was not applied: the cause is not the grade term.
+  What would settle it: the same comparison on other players' exports, or a term that explains it (where in the game
+  the hard step comes, the board's fill).
 
 ### Steadiness per technique
 - The bars (`SM.STEADY`: 20 finds, steady up to 0.78, hit-or-miss from 1.65) come from the simulated players, which
-  keep an ordinary player from being called either more than one time in ten. On your 405 games (export of 8 Dec.)
-  nothing is said: pairs 0.94, triples 0.85, single-number chain 0.84 are all in between. Check on more games, and on
+  keep an ordinary player from being called either more than one time in ten. On your 472 games (export of 15 Dec.)
+  nothing is said: pairs 0.92, triples 0.89, single-number chain 1.06, bivalue chain 1.12 are all in between. Check on more games, and on
   other players' exports, that the words come often enough to be of use; the simulated finds' shape is the exports',
   the players' spreads (0.6 steady, 1.7 erratic) are guesses.
 
 ### Hint constants
-- `MISS_STRUGGLE`, `W_WRONG` and the like (the README's "To be set from data"), from exports made after hints became
+- `MISS_SEARCH`, `W_WRONG` and the like (the README's "To be set from data"), from exports made after hints became
   events in the moves (27 Nov.): about 30 games with a hint are needed (see the table).
 
 ### Comparing games with the same aid
@@ -186,12 +225,6 @@ Ideas from how others grade, run on the exports.
   60 s) also rises (11 % to 43 % of games), mostly through the 60 s.
 - **To do when there is more data** (games from other levels, other players): check that the board-relative signal
   holds away from your level, then decide whether the modes get their progression back.
-
-### The solved page's bar
-- The solved page speaks when a pattern you missed cost 30 s or more (takeaway.js `QUIET_COST`: a lesson or a long
-  search while easy numbers were ready), or on your first find of a technique beyond the singles without help. The aim
-  is about one game in five or fewer. In the 12 games of 7–8 Dec. it spoke in 5, three of them for 32 s to 50 s.
-  Count again over 50 games and move the bar.
 
 ### Campaign: the rating, the bar and practice
 - The rating's numbers (campaign.js): the start (1500 ± 350, or 1600 ± 250 after 3 solved games that need the

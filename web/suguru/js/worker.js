@@ -19,6 +19,10 @@ importScripts(
   "code.js",
   "../../shared/js/route.js",
   "../../shared/js/statmodel.js",
+  "../../shared/js/focus.js",
+  "../../shared/js/skill.js",
+  "../../shared/js/perf.js",
+  "../../shared/js/curios.js",
   "../../shared/js/trytask.js",
   "../../shared/js/traingen.js",
 );

@@ -1,10 +1,16 @@
 {
   "_about": "Sudoku: all the numbers in the difficulty. Edit here, then run: python3 tools/grade/gen.py (writes web/sudoku/js/gradew.js). Raise fit when the numbers change. The technique numbers are the same as in Suguru: 0 naked single, 1 hidden single, 2 locked candidates, 3 naked pair, 4 hidden pair, 5 naked triple, 6 hidden triple, 7 single-number chain (X-wing etc.), 8 xy chain (XY-wing etc.), 9 mixed chain, 10 single-number what-if, 11 what-if with singles, 12 both ways, 13 what-if with techniques, 14 mixed pair (Suguru only, level 4; added 26 Nov. 2026), 15 mixed triple (Suguru only, unit 14 after the triples; added 28 Nov. 2026), 16 short single-number chain (Suguru: the three-link chain, a method of the single-number chain's unit, priced as the chain; added 28 Nov. 2026), 17 nook (Suguru: a cell that touches all of a region but one cell is that cell's number; a method of neighbour elimination's unit, recognition 1.0 by hand; added 28 Nov. 2026).",
   "fit": 6,
+  "_aidModel": "Which aid model prices the aids (web/shared/js/grade.js AID_MODELS): terms = the pencil terms below and Suppose's move towards the rung below. The route never depends on it.",
+  "aidModel": "terms",
+  "_aidPrice": "The aid model 'price' (grade.js): the effort no aid changes plus one price per technique (by its id in techniques.json) and aid. none: the price without pencil, fitted on played games by tools/grade/fitprice.js; diff: what the pencil saves (a guess until games with pencil come in: the median difference the 'terms' model makes between without and with pencil). With pencil = none - diff. Techniques not listed: 0.",
+  "aidPrice": { "none": {}, "diff": {} },
+  "_mem": "Memory per thing kept in mind at once (x log2(1 + n)), as no aid changes it: what the tutor prices its choices with (whatIfCost). The aid models set their own memory weight per aid (terms: pencil.none.mem and diff).",
+  "mem": 0.3,
   "_recog": "Recognition per technique. Starting values (21 Nov. 2026) from Sudoku Explainer's order (locked candidates 2.6-2.8; naked pair 3.0; X-wing 3.2; hidden pair 3.4; naked triple 3.6; hidden triple 4.0; XY-wing 4.2; forcing chains 7-8; nishio 7.5-8.5; cell/region chains 8-9; dynamic chains 8.5-9.5), put on the same scale as Suguru. Not fitted to played times yet.",
-  "recog": [0, 0, 0.6, 1.8, 2.4, 3.0, 3.6, 2.1, 2.8, 3.2, 3.4, 3.6, 3.8, 3.6, 1.8, 3.0, 2.1, 0.6, 2.8, 3.2],
+  "recog": [0, 0, 0.6, 1.8, 2.4, 3, 3.6, 2.1, 2.8, 3.2, 3.4, 3.6, 3.8, 3.6, 1.8, 3, 2.1, 0.6, 2.8, 3.2, 0],
   "_link": "Length by method: each link of the reasoning beyond the first costs this much, per technique (chains and what-ifs). On top of len (log2 of the length, for every step). 0.1 for the what-ifs (14 Dec. 2026, the player's judgement: a long what-if is clearly harder than anything without one; there are too few timed games to fit it).",
-  "link": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0, 0, 0],
+  "link": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0, 0, 0, 0],
   "_inner": "Techniques inside a what-if: inner x the recognition of the hardest of them.",
   "inner": 0.6,
   "_vis": "How well this particular case hides: vis x (shape + openness + work).",
@@ -27,7 +33,7 @@
   "loadOver": 1.5,
   "loadTechRepeat": 0.25,
   "loadScale": 9,
-  "loadWeight": 1.0,
+  "loadWeight": 1,
   "loadCountScale": 12,
   "early": 0.3,
   "_singles": "Puzzles with only singles: how few places there are to make progress in the first 25 steps (Pelánek 2011), how often the path is completely narrow, and how large a share of the steps needs a naked single (Sudoku Explainer: naked single 2.3 against hidden single 1.2-1.5).",
@@ -40,24 +46,27 @@
   "singlesOptsSpan": 5,
   "singlesNarrowW": 0.15,
   "singlesNarrowSpan": 0.15,
-  "_pencil": "Pencil: with pencil = base - (1 - anchor) x diff, without pencil = base + anchor x diff, as you used to play = base. diff is the same guess as in Suguru until there are played Sudoku times.",
+  "_pencil": "Pencil: without pencil = none (per term and technique; terms not listed are 0), with pencil = none - diff. diff is the same guess as in Suguru until there are played Sudoku times. Until 17 Dec. 2026 derived from a base (Sudoku Explainer's values, which assume written candidates from pairs up) with an anchor per technique; the numbers did not change.",
   "pencil": {
-    "_anchor": "Share of the games the base values apply to that were played with pencil, per technique. Sudoku Explainer's values assume written candidates from pairs up (the 'direct' forms without candidates are set lower), so the anchor is with pencil from pairs up, and without pencil for singles and locked candidates.",
-    "anchor": [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1],
-    "_base": "Fitted values (the same for both grades, before the pencil difference). Terms not listed here have base 0.",
-    "base": {
-      "mem": [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3]
+    "_none": "Without pencil, per technique: 0 naked single, 1 hidden single, 2 neighbour, 3 naked pair, 4 hidden pair, 5 naked triple, 6 hidden triple, 7 single-number chain, 8 xy chain, 9 mixed chain, 10-13 what-if, 14 mixed pair, 15 mixed triple, 16 short single-number chain, 17 nook, 18 XY-Wing, 19 W-Wing, 20 region shape.",
+    "none": {
+      "mem": [0.3, 0.3, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.5, 0.5, 0.3],
+      "tech": [0, 0, 0, 0.3, 0.5, 1, 1.2, 0.4, 1, 1.2, 0.3, 1.5, 1.5, 1.5, 0.3, 1, 0.4, 0, 1, 1.2, 0],
+      "multi": [0, 0, 0, 0.25, 0.25, 0.25, 0.25, 0, 0.25, 0.25, 0, 0, 0.25, 0, 0.25, 0.25, 0, 0, 0.25, 0.25, 0],
+      "trial": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.3, 0, 0.3, 0, 0, 0, 0, 0, 0, 0],
+      "built": [0, 0, 0, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0, 0.4, 0.4, 0],
+      "len": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0, 0, 0, 0, 0, 0, 0]
     },
     "_diff": "How much harder without pencil, per term and technique. mem: w x log2(1 + things in your head); tech: fixed; multi: w x cells with several options left (at most multiCap in both directions); trial: what-if from a cell with 3+ options (0/1); built: w x log2(1 + cells built on earlier eliminations); repeat: saves w x the recognition when the pattern has been used before (0/1); partial: partial triple (0/1). len: w x log2(the length of the whole reasoning) for what-ifs (without pencil the whole chain of assumed numbers must be remembered; with pencil it is not written down either, but easier to follow).",
     "diff": {
-      "mem": [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0.2, 0.2],
-      "tech": [0, 0, 0, 0.3, 0.5, 1, 1.2, 0.4, 1, 1.2, 0.3, 1.5, 1.5, 1.5, 0.3, 1, 0.4, 0, 1, 1.2],
-      "multi": [0, 0, 0, 0.25, 0.25, 0.25, 0.25, 0, 0.25, 0.25, 0, 0, 0.25, 0, 0.25, 0.25, 0, 0, 0.25, 0.25],
-      "trial": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.3, 0, 0.3, 0, 0, 0, 0, 0, 0],
-      "built": [0, 0, 0, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0, 0.4, 0.4],
-      "repeat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "partial": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "len": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0, 0, 0, 0, 0, 0]
+      "mem": [0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0, 0.2, 0.2, 0],
+      "tech": [0, 0, 0, 0.3, 0.5, 1, 1.2, 0.4, 1, 1.2, 0.3, 1.5, 1.5, 1.5, 0.3, 1, 0.4, 0, 1, 1.2, 0],
+      "multi": [0, 0, 0, 0.25, 0.25, 0.25, 0.25, 0, 0.25, 0.25, 0, 0, 0.25, 0, 0.25, 0.25, 0, 0, 0.25, 0.25, 0],
+      "trial": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.3, 0, 0.3, 0, 0, 0, 0, 0, 0, 0],
+      "built": [0, 0, 0, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0, 0.4, 0.4, 0],
+      "repeat": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "partial": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "len": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2, 0.2, 0.2, 0.2, 0, 0, 0, 0, 0, 0, 0]
     },
     "multiCap": 1
   }

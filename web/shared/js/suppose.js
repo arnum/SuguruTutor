@@ -27,10 +27,11 @@ function supLoad(saved) {
   supArmed = !!(sup && sup.wait);
 }
 const supSave = () => sup || undefined;
-const supSnap = () => ({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot() });
+const supSnap = () => ({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot(), auto: autoX.slice() });
 function supSet(b) {
   entries = b.entries.slice();
   notes = b.notes.slice();
+  if (b.auto) autoX = b.auto.slice(); // Autopencil's crossings (autopen.js)
   chainRestore({ col: Object.assign({}, (b.chain && b.chain.col) || {}) });
 }
 
@@ -105,7 +106,7 @@ function supEnd(how) {
   undoStack.length = Math.max(0, s.u - 1); // the steps inside the layer go
   let msg = "";
   if (how === "keep" || how === "shared") {
-    undoStack.push({ entries: s.base.entries.slice(), notes: s.base.notes.slice(), chain: s.base.chain });
+    undoStack.push({ entries: s.base.entries.slice(), notes: s.base.notes.slice(), chain: s.base.chain, autoX: s.base.auto });
     if (how === "keep") supSet(layer);
     else {
       supSet(s.base);
@@ -120,9 +121,10 @@ function supEnd(how) {
   } else {
     supSet(s.base);
     if (how === "fail" && !s.wait) {
-      undoStack.push({ entries: s.base.entries.slice(), notes: s.base.notes.slice(), chain: s.base.chain });
+      undoStack.push({ entries: s.base.entries.slice(), notes: s.base.notes.slice(), chain: s.base.chain, autoX: s.base.auto });
       const had = notes[c] & (1 << v);
       notes[c] &= ~(1 << v);
+      autoCross(c, 1 << v); // with Autopencil on, the mark stays away (autopen.js)
       msg = had ? tr("It fails: not {v} there. Its pencil mark is gone.", { v }) : tr("It fails: not {v} there.", { v });
     }
   }

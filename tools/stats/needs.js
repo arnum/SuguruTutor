@@ -6,7 +6,7 @@
 const fs = require("fs");
 const { load } = require("../lib/load");
 const { loadExports } = require("./exports");
-const A = load("suguru", "return { TT, SM, statRebuild, smSteady, smSpreadOf };");
+const A = load("suguru", "return { TT, SM, statRebuild, smSteady, smSpreadOf, gradeFor };");
 const paths = process.argv.slice(2);
 if (!paths.length) {
   console.error("usage: node tools/stats/needs.js EXPORT.json [EXPORT.json …]");
@@ -22,10 +22,14 @@ const sorted = list.slice().sort((a, b) => Date.parse(a.end) - Date.parse(b.end)
 const rows = [];
 const row = (item, need, have, enough) => rows.push({ item, need, have, ok: enough ? "enough" : "not yet" });
 
-// price per link: hard steps found directly (not ahead, not a hint), with their length
+// price per link: hard steps found directly (not ahead, not a hint), with their length; from the moves, or the step log
+// the app keeps when it clears them (statmodel.js smStepLog: D the technique found directly, len, own time)
 const direct = (L) => {
   let n = 0;
-  for (const g of list) for (const m of g.moves || []) if ((m.direct || 0) === L && (m.cls === "easy" || m.cls === "harder") && m.len && m.dt > 0) n++;
+  for (const g of list) {
+    if (g.moves) for (const m of g.moves) n += (m.direct || 0) === L && (m.cls === "easy" || m.cls === "harder") && m.len && m.dt > 0 ? 1 : 0;
+    else for (const e of g.stepLog || []) n += e[9] === L && e[7] && e[4] > 0 ? 1 : 0;
+  }
   return n;
 };
 const wi = direct(byName("single-number what-if")),
@@ -94,6 +98,20 @@ row("Suppose's price in the grade", "about 30 games played with Suppose", `${sup
 // the modes' progression: games from other levels (other players)
 const lastSkill = sorted.map((g) => seals[g.id]).filter((x) => x && x.skill != null).pop();
 row("Modes: a step rule that follows difficulty", "games from other levels: other players' exports", `your games only (Skill ${lastSkill ? lastSkill.skill.toFixed(1) : "?"})`, false);
+
+// Skill's struggle threshold (LONG, 18 Dec. 2026): a sanity check, not a fit (fitted to the curve, any LONG fits
+// itself): the level ("comfortable up to") should sit at or a little above the grades you choose yourself, the games
+// without a mode, not the daily, over the last 14 days of play (TUNING.md)
+const tEnd = sorted.length ? Date.parse(sorted[sorted.length - 1].end) : 0,
+  chosen = sorted.filter((g) => !g.mode && !g.daily && !g.replay && A.gradeFor(g) && Date.parse(g.end) > tEnd - 14 * 86400e3).map((g) => A.gradeFor(g)).sort((a, b) => a - b),
+  chosenMid = chosen.length ? chosen[chosen.length >> 1] : null,
+  level = lastSkill && lastSkill.level != null ? lastSkill.level : null;
+row(
+  "Skill's struggle threshold: a sanity check",
+  "the level at or up to a grade above the grades you choose (14 days)",
+  `level ${level != null ? level.toFixed(1) : "?"}, you choose ${chosenMid != null ? chosenMid.toFixed(1) : "?"} (${chosen.length} games)`,
+  level != null && chosenMid != null && chosen.length >= 10 && level >= chosenMid && level <= chosenMid + 1,
+);
 
 console.log(`Exports: ${paths.length} (newest ${String(newest.exported || "?").slice(0, 10)}), ${list.length} games, ${sorted[0] ? sorted[0].end.slice(0, 10) : "?"} to ${sorted.length ? sorted[sorted.length - 1].end.slice(0, 10) : "?"}`);
 for (const r of rows) console.log(`- ${r.item.padEnd(42)} ${r.ok.padEnd(8)} has ${r.have}\n  ${"".padEnd(42)}          needs ${r.need}`);

@@ -4,10 +4,10 @@
 
 // ---------- The record
 // Built from your games, oldest first, and updated after each game's route analysis. Kept between visits and rebuilt
-// from the games when the model, its reference or the grade's weights (GW.fit) change (statFP), after an import or a
+// from the games when the model, its numbers, its reference or the grade's weights change (statmodel.js smFingerprint), after an import or a
 // reset, and after the games are regraded (main.js: it waits for the regrade, which gives them their new grades and steps).
 // A game's seal is stored in the game (g.seal), so it survives the archive, which drops the moves.
-const statFP = () => [SM.V, GW.fit, STAT_REF.perGrade, (STAT_REF.readStart || {}).focus, STAT_PROFILE.made, smFitted() ? "f" : "u"].join("|");
+const statFP = () => smFingerprint();
 const ST = { R: undefined, busy: false, wait: [], redraw: false, again: false, draws: null };
 const statAll = () => SCOPE_ALL || games;
 const byEnd = (a, b) => (a.end < b.end ? -1 : a.end > b.end ? 1 : 0);
@@ -30,21 +30,29 @@ function statWhen(fn) {
   if (statRec()) fn();
   else ST.wait.push(fn);
 }
-// One game into the record; its seal into the game. An older seal stays where the game's moves are gone and the new one
-// would say less (a rebuild after a model change reads such games from their summary only).
+// One game into the record; its seal into the game. A game whose data is missing (neither moves nor a step log) gets
+// the new seal too, Focus only: its older one, from another model or a Skill at its start, is not kept (16 Dec. 2026).
 // band: Skill's band in the seal too (statmodel.js smBandAt: each new game, and in a rebuild the last of each day or week)
-function statFeed(R, g, rebuild, band = true) {
+function statFeed(R, g, band = true) {
   let s = null;
   try {
     s = statAddGame(R, g, band);
   } catch (e) {
+    statFail(R, e);
     return g.seal || null;
   }
   if (s && s.focus == null && s.perf == null) s = null;
-  if (rebuild && !g.moves && g.seal && g.seal.perf != null && (!s || s.perf == null)) return g.seal;
   if (s) g.seal = s;
   else delete g.seal;
   return s;
+}
+// A game or a question the model could not answer (an error in it): counted in the record and shown on Debug (before
+// 17 Dec. 2026 the game kept its old seal without a word)
+function statFail(R, e) {
+  if (!R) return;
+  R.err = R.err || { n: 0, last: "" };
+  R.err.n++;
+  R.err.last = String((e && e.message) || e).slice(0, 120);
 }
 // The rebuild runs in short slices, so the app stays responsive (about 13 ms a game on a laptop, more on a phone)
 function statBuild() {
@@ -57,7 +65,7 @@ function statBuild() {
   const step = () => {
     const t0 = Date.now();
     while (i < list.length && Date.now() - t0 < 30) {
-      statFeed(R, list[i], true, late || smBandAt(list, i));
+      statFeed(R, list[i], late || smBandAt(list, i));
       i++;
     }
     if (i < list.length) return setTimeout(step, 0);
@@ -192,7 +200,9 @@ function sealSheet(g, back) {
     `<div class="sealrow">${sic(SIC[k])}<div><b>${name} ${v}</b>${band ? ` <small>${band}</small>` : ""}<br><span class="sub">${what}</span></div></div>`;
   let html = "";
   if (s.perf != null) html += row("perf", tr("Performance"), gr1(s.perf), bandTxt(s.perfLo, s.perfHi, gr1), tr("This game, on the grade scale."));
-  if (s.skill != null) html += row("skill", tr("Skill"), gr1(s.skill), bandTxt(s.skillLo, s.skillHi, gr1), tr("Your level: the techniques you find, and how fast."));
+  if (s.skill != null) html += row("skill", tr("Skill"), gr1(s.skill), bandTxt(s.skillLo, s.skillHi, gr1), tr("The grades you are comfortable up to, and how fast you find the hard steps."));
+  const sg = s.skill != null ? sealStruggle(g) : "";
+  if (sg) html += `<p class="sub">${esc(sg)}</p>`;
   if (s.focus != null) html += row("focus", tr("Focus"), pc0(s.focus), bandTxt(s.focusLo, s.focusHi, pc0), tr("Your attention on the easy numbers. 100 is your usual."));
   // the way back is the main button: the seal is a closer look from the solved page (or the game's sheet)
   html += `<div class="actions row2"><button class="secondary" type="button" id="sealStats">${tr("Statistics")}</button><button class="primary" type="button" id="sealBack">${tr("Back")}</button></div>`;
@@ -205,6 +215,21 @@ function sealSheet(g, back) {
       setTimeout(() => go("stats"), 280);
     };
   });
+}
+// The game's struggle in one line (skill.js smGameStruggle, against your usual hard step as it is now), or "" for a game
+// without a hard step
+function sealStruggle(g) {
+  try {
+    const R = !microNow() && smFitted() ? statRec() : null,
+      v = R && g.end ? smGameStruggle(R, Date.parse(g.end) / 1000) : null;
+    if (!v) return "";
+    if (!v.struggle) return tr("No struggle: every hard step within {k} × your usual ({u}).", { k: SK.LONG, u: fmtS(v.usual) });
+    if (v.help) return tr("A struggle: help in this game.");
+    if (v.miss) return tr("A struggle: help with {tech}.", { tech: TT.lower(v.N) });
+    return tr("A struggle: {tech} took {t} (your usual hard step {u}).", { tech: TT.lower(v.N), t: fmtS(v.t), u: fmtS(v.usual) });
+  } catch (e) {
+    return "";
+  }
 }
 // ---------- The one expected time (package 2, 2 Dec. 2026): the statistics model's, read by place in your own spread,
 // never as a share of it. After a game, the seal's (priced on your route as you played it); before a game, the same
@@ -240,7 +265,7 @@ function expectedBefore(lv, rows, cols, grade) {
         const r = statAll()
           .filter((g) => hasPerf(g) && g.solved && !g.hints && g.lv && g.lv.length)
           .slice(-30)
-          .map((g) => g.ms / 1000 / statPre(R, g.lv, g.rows, g.cols, g.value).median)
+          .map((g) => g.ms / 1000 / statPre(R, g.lv, g.rows, g.cols, gradeFor(g)).median)
           .filter((x) => isFinite(x) && x > 0);
         PRE_Q = { n: R.n, q: r.length >= 8 ? Math.max(0.6, Math.min(1.4, medianOf(r))) : 1 };
       }
@@ -367,26 +392,34 @@ function focusNoteHtml(g) {
 
 // ---------- Charts
 const CW = 320;
-// A game's dot by its aid (7 Dec. 2026; core.js aidOf): no aid a disc, colours a diamond, pencil a square, Suppose a
-// triangle; with a hint the same shape hollow. So games with the same aid can be compared in every chart.
+// A game's dot by its aid (7 Dec. 2026; its shape is in grade.js AIDS): no aid a disc, colours a diamond, pencil a
+// square, Autopencil a hexagon, Suppose a triangle; with a hint the same shape hollow. So games with the same aid can be
+// compared in every chart.
 function aidDot(cx, cy, g, fill, r = 4, edge = "var(--cell)") {
-  const a = aidTools(g),
-    hint = !!(g.hints || g.revealed),
-    f = hint ? "var(--cell)" : fill,
+  return aidShape(cx, cy, aidTools(g), !!(g.hints || g.revealed), fill, r, edge);
+}
+function aidShape(cx, cy, a, hint, fill, r = 4, edge = "var(--cell)") {
+  const f = hint ? "var(--cell)" : fill,
     st = hint ? fill : edge,
     w = hint ? 1.8 : 1.5,
-    p = (d) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round"/>`;
+    p = (d) => `<path d="${d}" fill="${f}" stroke="${st}" stroke-width="${w}" stroke-linejoin="round"/>`,
+    dot = AIDS[a].dot;
   cx = +cx;
   cy = +cy;
-  if (a === AID.COLOURS) {
+  if (dot === "diamond") {
     const k = r * 1.3;
     return p(`M${cx} ${(cy - k).toFixed(1)}L${(cx + k).toFixed(1)} ${cy}L${cx} ${(cy + k).toFixed(1)}L${(cx - k).toFixed(1)} ${cy}Z`);
   }
-  if (a === AID.PENCIL) {
+  if (dot === "square") {
     const k = r * 0.92;
     return `<rect x="${(cx - k).toFixed(1)}" y="${(cy - k).toFixed(1)}" width="${(2 * k).toFixed(1)}" height="${(2 * k).toFixed(1)}" rx="1" fill="${f}" stroke="${st}" stroke-width="${w}"/>`;
   }
-  if (a === AID.SUPPOSE) {
+  if (dot === "hexagon") {
+    const k = r * 1.1,
+      pt = (i) => `${(cx + k * Math.cos((Math.PI / 3) * i)).toFixed(1)} ${(cy + k * Math.sin((Math.PI / 3) * i)).toFixed(1)}`;
+    return p(`M${[0, 1, 2, 3, 4, 5].map(pt).join("L")}Z`);
+  }
+  if (dot === "triangle") {
     const k = r * 1.25;
     return p(`M${cx} ${(cy - k).toFixed(1)}L${(cx + k * 0.95).toFixed(1)} ${(cy + k * 0.72).toFixed(1)}L${(cx - k * 0.95).toFixed(1)} ${(cy + k * 0.72).toFixed(1)}Z`);
   }
@@ -396,11 +429,10 @@ function aidDot(cx, cy, g, fill, r = 4, edge = "var(--cell)") {
 function aidLegend(list, col = "var(--ink)") {
   const has = new Set(list.map(aidTools)),
     hint = list.some((g) => g.hints || g.revealed);
-  if (has.size <= 1 && !has.has(AID.COLOURS) && !has.has(AID.PENCIL) && !has.has(AID.SUPPOSE) && !hint) return "";
-  const item = (a, label, h) =>
-    `<span><svg viewBox="-7 -7 14 14" width="13" height="13" aria-hidden="true">${aidDot(0, 0, { col: a === AID.COLOURS, pen: a === AID.PENCIL ? PEN_MIN : 0, sups: a === AID.SUPPOSE ? 1 : 0, hints: h ? 1 : 0 }, col, 4.2)}</svg> ${esc(label)}</span>`;
+  if (!hint && (has.size === 0 || (has.size === 1 && has.has(AID.NONE)))) return "";
+  const item = (a, label, h) => `<span><svg viewBox="-7 -7 14 14" width="13" height="13" aria-hidden="true">${aidShape(0, 0, a, h, col, 4.2)}</svg> ${esc(label)}</span>`;
   return (
-    [AID.NONE, AID.COLOURS, AID.PENCIL, AID.SUPPOSE]
+    AIDS.map((x, a) => a)
       .filter((a) => has.has(a))
       .map((a) => item(a, aidName(a)))
       .join("") + (hint ? item(AID.NONE, tr("with hints (hollow)"), true) : "")
@@ -585,21 +617,35 @@ function fitScatter(pts, o) {
     Y = (v) => T + (H - T - B) * (1 - (tx(Math.max(y0, Math.min(y1, v))) - tx(y0)) / Math.max(1e-9, tx(y1) - tx(y0)));
   let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(o.label)}">`;
   (o.yt || []).forEach((v) => {
-    s += `<line x1="${X0}" x2="${CW - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${o.fy ? o.fy(v) : v}</text>`;
+    s += `<line x1="${X0}" x2="${CW - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="var(--mute)">${o.fy ? o.fy(v) : v}</text>`;
   });
-  (o.xt || []).forEach((v) => (s += `<text x="${X(v)}" y="${H - 9}" font-size="10" text-anchor="middle" fill="var(--mute)">${o.fx ? o.fx(v) : v}</text>`));
-  if (o.ref != null) s += `<line x1="${X0}" x2="${CW - R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--mute)" stroke-dasharray="4 3"/>`;
-  if (o.diag) s += `<line x1="${X(Math.max(x0, y0))}" y1="${Y(Math.max(x0, y0))}" x2="${X(Math.min(x1, y1))}" y2="${Y(Math.min(x1, y1))}" stroke="var(--mute)" stroke-dasharray="4 3"/>`;
+  (o.xt || []).forEach((v) => (s += `<text x="${X(v)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="var(--mute)">${o.fx ? o.fx(v) : v}</text>`));
+  if (o.ref != null) s += `<line x1="${X0}" x2="${CW - R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  if (o.diag) s += `<line x1="${X(Math.max(x0, y0))}" y1="${Y(Math.max(x0, y0))}" x2="${X(Math.min(x1, y1))}" y2="${Y(Math.min(x1, y1))}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  // the games stay in the background (16 Dec. 2026: they were as dark as the medians on top of them); a game with an
+  // interruption (p.ring: a move judged away) is a ring in the warning colour, as it ran slower than your normal
   pts.forEach((p) => {
-    s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3" fill="var(--ink)" opacity="0.55"/>` + (p.tip ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="9" fill="transparent" data-tip="${esc(p.tip)}"/>` : "");
+    s +=
+      (p.ring ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3" fill="none" stroke="var(--warn)" stroke-width="1.5"/>` : `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="2.5" fill="var(--you)" opacity="0.4"/>`) +
+      (p.tip ? `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="9" fill="transparent" data-tip="${esc(p.tip)}"/>` : "");
   });
-  // the binned medians with their 90 % band: what the eye should follow
-  (o.bins || []).forEach((b) => {
+  // the binned medians with their 90 % band, the strongest mark: what the eye should follow. o.ticks: the same medians
+  // with the interruptions in (a short line), where the bins leave them out
+  (o.bins || []).forEach((b, k) => {
     if (b.n < 3) return;
-    if (b.lo != null) s += `<line x1="${X(b.x)}" x2="${X(b.x)}" y1="${Y(b.lo)}" y2="${Y(b.hi)}" stroke="var(--you)" stroke-width="3" opacity="0.45" stroke-linecap="round"/>`;
-    s += `<circle cx="${X(b.x)}" cy="${Y(b.m)}" r="5" fill="var(--you)" stroke="var(--cell)" stroke-width="2" data-tip="${esc(b.tip || "")}"/>`;
+    if (b.lo != null) s += `<line x1="${X(b.x)}" x2="${X(b.x)}" y1="${Y(b.lo)}" y2="${Y(b.hi)}" stroke="var(--ink)" stroke-width="6" opacity="0.25" stroke-linecap="round"/>`;
+    const t = (o.ticks || []).find((x) => x.x === b.x);
+    if (t) s += `<line x1="${X(t.x) - 8}" x2="${X(t.x) + 8}" y1="${Y(t.m)}" y2="${Y(t.m)}" stroke="var(--warn)" stroke-width="3" stroke-linecap="round" data-tip="${esc(t.tip || "")}"/>`;
+    s += `<circle cx="${X(b.x)}" cy="${Y(b.m)}" r="5.5" fill="var(--ink)" stroke="var(--cell)" stroke-width="2" data-tip="${esc(b.tip || "")}"/>`;
   });
-  s += `</svg><div class="legendrow" style="justify-content:space-between"><span>${o.axes}</span>${o.bins ? `<span><i style="background:var(--you);border-radius:50%"></i> ${tr("median, with its 90 % band")}</span>` : ""}</div>`;
+  const rings = pts.some((p) => p.ring);
+  s += `</svg><div class="legendrow" style="justify-content:space-between"><span>${o.axes}</span></div>`;
+  s +=
+    `<div class="legendrow lg2">${lgi(`<i style="background:var(--you);opacity:0.6;border-radius:50%;width:8px;height:8px"></i>`, tr("a game"))}` +
+    (rings ? lgi(`<i style="border:1.5px solid var(--warn);border-radius:50%;width:8px;height:8px;box-sizing:border-box"></i>`, tr("with an interruption")) : "") +
+    (o.bins ? lgi(`<i style="background:var(--ink);border-radius:50%"></i>`, o.ticks ? tr("median without interruptions, with its 90 % band") : tr("median, with its 90 % band")) : "") +
+    (o.ticks ? lgi(`<i style="background:var(--warn);height:3px;border-radius:2px"></i>`, tr("median as played")) : "") +
+    `</div>`;
   return s;
 }
 // Medians in bins of x (for fitScatter)
@@ -631,7 +677,7 @@ function statIndicesHtml() {
   let html = `<div class="idxs">`;
   const skill = showsSkill();
   if (skill) {
-    const sk = smSkillNow(R),
+    const sk = smSkillNow(R, shownAid()),
       pl = list.filter(hasPerf);
     const ago = Date.now() - 14 * 864e5,
       old = pl.filter((g) => Date.parse(g.end) <= ago).pop();
@@ -664,21 +710,23 @@ function statSkillLine() {
 }
 
 // ---------- Skill
-// The techniques: spotting (when the board needed it, did you find it?), your typical time for it and their bands
-function ladderHtml(R, sk) {
-  const parts = sk.speedParts,
+// The techniques: spotting (when the board needed it, did you find it?), your typical time for it and their bands, from
+// the record (not from Skill: the same whichever Skill model is in use)
+function ladderHtml(R) {
+  const parts = smSpeedParts(R),
+    spot = smSpotting(R),
     cells = STAT_PROFILE.rows * STAT_PROFILE.cols,
     la = Math.log(smSpeedAnchor()),
     lg = Math.log(SM.PER_GRADE);
   const rows = [],
-    unseen = [];
+    notMet = [];
   for (const c of TT.list()) {
     if (!smHard(c)) continue;
-    const sp = sk.spotting[c],
+    const sp = spot[c],
       finds = R.tech[c] ? R.tech[c].att.length : 0,
       needs = sp ? sp.n : 0;
-    if (!needs && !finds) {
-      unseen.push(TT.lower(c));
+    if (!smMet(R, c)) {
+      notMet.push(TT.lower(c));
       continue;
     }
     const sd = Math.sqrt((sp.a * sp.b) / ((sp.a + sp.b) ** 2 * (sp.a + sp.b + 1))),
@@ -702,7 +750,7 @@ function ladderHtml(R, sk) {
     `<div class="ladh"><span>${tr("Technique")}</span><span>${tr("Found")}</span><span>${tr("Speed")}</span></div>` +
     rows.join("") +
     steadyHtml(R) +
-    (unseen.length ? `<p class="techfew">${tr("Not met yet: {list}.", { list: unseen.join(", ") })}</p>` : "") +
+    (notMet.length ? `<p class="techfew">${tr("Not met yet: {list}.", { list: notMet.join(", ") })}</p>` : "") +
     `<p class="techfew">${tr("Found: how often you get past it without help. Speed: grades faster (+) or slower (−) than the typical player.")}</p>`
   );
 }
@@ -728,57 +776,38 @@ function steadyHtml(R) {
     (nar ? `<p class="steady">${esc(tr("You are getting steadier with {tech}.", { tech: TT.lower(nar.c) }))}</p>` : "")
   );
 }
-// Practise next: the technique where Skill has most to gain, from what it adds to the puzzles you can solve and how much
-// slower than the typical player you find it
-function practiseNext(R, sk) {
-  const parts = sk.speedParts,
-    w = smWeights(sk.repertoire),
-    W = Object.values(w).reduce((a, b) => a + b, 0) || 1,
-    la = Math.log(smSpeedAnchor()),
-    lg = Math.log(SM.PER_GRADE);
-  let best = null;
-  for (const c in w) {
-    const L = +c;
-    if (!smHard(L) || !TT.known(L)) continue;
-    const m2 = Object.assign({}, sk.mastery, { [L]: Math.max(sk.mastery[L] || 0, 0.97) });
-    const gainRep = smRepertoire(m2) - sk.repertoire,
-      gainSpeed = parts.mu[L] > la ? (w[L] / W) * ((parts.mu[L] - la) / lg) : 0,
-      gain = gainRep + gainSpeed;
-    if (!best || gain > best.gain) best = { L, gain, gainRep, gainSpeed };
-  }
-  if (!best || best.gain < 0.05) return null;
-  const T = R.tech[best.L] || { need: [] };
-  return Object.assign(best, { found: T.need.filter((x) => x[0]).length, needs: T.need.length, speed: (la - parts.mu[best.L]) / lg });
-}
 // ---------- What to practise next: one answer for the home row, the solved page, Statistics and Learn (2 Dec. 2026;
 // before, each had its own, and Learn's changed once Statistics had been opened)
 //   - the basics, when they are the gap: your pace on the easy numbers is under the ordinary player's (smFluent < 0.9);
-//   - otherwise the technique where Skill has most to gain (practiseNext), from the record as stored (statRec), so it does
-//     not wait for Statistics to be opened;
+//   - otherwise the technique that holds you up most (skill.js smPractise), from the record as stored (statRec), so it
+//     does not wait for Statistics to be opened;
 //   - without the model (Sudoku until it has its own reference, 4×4, the first games): the campaign's next step.
-// { L, why: "basics" | "skill" | "campaign", p: practiseNext's facts } or null.
+// { L, why: "basics" | "skill" | "campaign", p: smPractise's facts } or null.
 function whatToPractise() {
+  let R = null;
   try {
-    const R = !microNow() && smFitted() ? statRec() : null;
+    R = !microNow() && smFitted() ? statRec() : null;
     if (R && R.n >= 5) {
       if (R.basic.length >= 5 && smFluent(R) < 0.9) return { L: TT.SINGLES, why: "basics" };
-      const p = practiseNext(R, smSkillNow(R));
+      const p = smPractise(R);
       if (p) return { L: p.L, why: "skill", p };
     }
-  } catch (e) {}
+  } catch (e) {
+    statFail(R, e);
+  }
   const L = campStep();
   return L ? { L, why: "campaign" } : null;
 }
-function practiseHtml(R, sk) {
+function practiseHtml(R) {
   const w = whatToPractise(),
     p = w && w.why === "skill" ? w.p : null;
   if (!p) return "";
   const st = R ? smSteady(R, p.L) : null;
   const facts = [
+    tr("held you up {a} of {b} times", { a: p.held, b: p.steps }),
     p.needs ? tr("found {a} of {b}", { a: p.found, b: p.needs }) : "",
-    tr("speed {g}", { g: sgn1(p.speed) }),
+    p.speed != null ? tr("speed {g}", { g: sgn1(p.speed) }) : "",
     st && st.word === "steady" ? tr("steady") : st && st.word === "erratic" ? tr("hit-or-miss") : "",
-    tr("Skill +{g}", { g: dec(p.gain, 1) }),
   ].filter(Boolean);
   return (
     `<div class="fcard weak"><span class="eyebrow">${tr("Practise next")}</span><strong>${esc(cap(TT.lower(p.L)))}</strong>` +
@@ -792,18 +821,74 @@ function skillPanel() {
   if (!showsSkill()) return "";
   const R = statRec();
   if (!R) return statIndicesHtml();
-  const sk = smSkillNow(R),
+  const sk = smSkillNow(R, shownAid()),
     pl = sealedGames().filter(hasPerf);
   let html =
     `<div class="panelcard"><h3>${sic(SIC.skill)} ${tr("Skill")} <span class="hval">${gr1(sk.grade)}<small>${bandTxt(sk.lo, sk.hi, gr1)}</small></span></h3>` +
-    `<p>${tr("Your level over time: the techniques you find, and how fast. The dots are your Performance.")}</p>`;
+    `<p>${tr("Skill over time: the grades you are comfortable up to, and how fast you find the hard steps. The dots are your Performance.")}</p>`;
   if (pl.length >= 3) html += skillChart(pl, sk);
   html +=
-    `<table class="data"><tr><td>${tr("What you can solve")}</td><td class="num"><b>${gr1(sk.repertoire)}</b></td></tr>` +
+    `<table class="data"><tr><td>${tr("Comfortable up to")}</td><td class="num"><b>${gr1(sk.level)}</b></td></tr>` +
     `<tr><td>${tr("Speed")}</td><td class="num"><b>${sgn1(sk.speed)}</b></td></tr></table>` +
     `</div>`;
-  html += `<div class="panelcard"><h3>${tr("Techniques")}</h3>${practiseHtml(R, sk)}${ladderHtml(R, sk)}</div>`;
+  if (sk.line && sk.line.length) html += struggleHtml(sk);
+  html += `<div class="panelcard"><h3>${tr("Techniques")}</h3>${practiseHtml(R)}${ladderHtml(R)}</div>`;
   return html;
+}
+
+// Skill's struggle curve (the struggle model, skill.js), as Skill reads it: per grade, the share of your games with a
+// struggle (a dot per grade, its size the games; recent games weighing more), the line through them that only rises,
+// where it reaches 1 game in 4 (comfortable up to), the cap (the mean grade of your hardest games) and the modes' aims
+function struggleHtml(sk) {
+  const H = 160,
+    X0 = 34,
+    RM = 14,
+    T = 12,
+    B = 30,
+    gs = sk.grades,
+    line = sk.line,
+    relax = smModeAim(sk, "relax").grade,
+    chal = smModeAim(sk, "challenge").grade;
+  const g0 = Math.floor(line[0].g),
+    g1 = Math.ceil(Math.max(gs[gs.length - 1].k + 1, sk.shown || 0, chal || 0));
+  const x = (g) => X0 + ((g - g0) / Math.max(1, g1 - g0)) * (CW - X0 - RM),
+    y = (p) => T + (H - T - B) * (1 - p);
+  let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Struggles by grade"))}">`;
+  for (const v of [0, 0.25, 0.5, 0.75, 1])
+    s += `<line x1="${X0}" x2="${CW - RM}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${pc0(100 * v)} %</text>`;
+  for (let k = g0; k <= g1; k++) s += `<text x="${x(k)}" y="${H - 16}" font-size="10" text-anchor="middle" fill="var(--mute)">${k}</text>`;
+  // beyond your hardest games (the cap: the level stops there)
+  if (sk.shown != null && sk.shown < g1) s += `<rect x="${x(sk.shown)}" y="${y(1)}" width="${x(g1) - x(sk.shown)}" height="${y(0) - y(1)}" fill="var(--grid)" opacity="0.5"/>`;
+  // the modes' aims, named at the top (Relax to the left of its line, Challenge to the right)
+  const aim = (g, t, a) => (g != null ? `<line x1="${x(g)}" x2="${x(g)}" y1="${y(1)}" y2="${y(0)}" stroke="var(--mute)" stroke-dasharray="1 3"/><text x="${x(g) + (a === "end" ? -3 : 3)}" y="${T - 2}" font-size="9" text-anchor="${a}" fill="var(--mute)">${esc(t)}</text>` : "");
+  s += aim(relax, tr("Relax"), "end") + aim(chal, tr("Challenge"), "start");
+  // the curve Skill reads
+  s += `<polyline points="${line.map((p) => x(p.g) + "," + y(p.r)).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  for (const p of line.slice(1)) s += `<circle cx="${x(p.g)}" cy="${y(p.r)}" r="2.5" fill="var(--you)"/>`;
+  // each grade's share
+  for (const q of gs) {
+    const tip = tr("grade {k}: a struggle in {s} of {n} games ({p} % with recent games counting more)", { k: q.k, s: q.struggles, n: q.games, p: pc0((100 * q.y) / q.n) });
+    s +=
+      `<circle cx="${x(q.k + 0.5)}" cy="${y(q.y / q.n)}" r="${Math.min(8, 2 + Math.sqrt(q.games) / 1.5).toFixed(1)}" fill="var(--ink)" opacity="0.45"/>` +
+      `<rect x="${x(q.k)}" y="${T}" width="${x(q.k + 1) - x(q.k)}" height="${H - T - B}" fill="transparent" data-tip="${esc(tip)}"/>`;
+  }
+  // comfortable up to
+  const lq = sk.share != null ? sk.share : SK.Q;
+  s +=
+    `<line x1="${x(sk.level)}" x2="${x(sk.level)}" y1="${y(0)}" y2="${y(lq)}" stroke="var(--ink)" stroke-dasharray="3 3"/>` +
+    `<circle cx="${x(sk.level)}" cy="${y(lq)}" r="3.5" fill="var(--ink)"/>` +
+    `<text x="${x(sk.level) + 6}" y="${y(lq) - 6}" font-size="11" font-weight="700" fill="var(--ink)">${gr1(sk.level)}</text>`;
+  s += `<text x="${X0}" y="${H - 2}" font-size="10" fill="var(--mute)">${tr("games with a struggle ↑ · grade →")}</text></svg>`;
+  return (
+    `<div class="panelcard"><h3>${tr("Struggles by grade")}</h3>` +
+    `<p>${tr("A struggle: a hard step you needed help with, or one that took far longer than your usual. You are comfortable up to the grade where 1 game in 4 has one, and no further than your hardest games.")}</p>` +
+    s +
+    `<div class="legendrow lg2">` +
+    lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("the curve Skill reads")) +
+    lgi(`<i style="background:var(--ink);opacity:.45;border-radius:50%"></i>`, tr("a grade's games")) +
+    lgi(`<i style="background:var(--grid)"></i>`, tr("beyond your hardest games")) +
+    `</div></div>`
+  );
 }
 
 // ---------- Focus
@@ -1008,7 +1093,7 @@ function debugPanel() {
     kv(tr("A move's ordinary spread"), "×" + dec(Math.exp(STAT_REF.spread || 0), 1)) +
     kv(tr("A hard step's ordinary spread"), "×" + dec(Math.exp(STAT_REF.spreadHard || 0), 1)) +
     kv(tr("The typical player's easy numbers"), "×" + dec(Math.exp((STAT_REF.readStart || {}).focus || 0), 2)) +
-    kv(tr("Grade profile"), tr("{n} puzzles on {size}, grades {a} to {b}", { n: STAT_PROFILE.puzzles.length, size: STAT_PROFILE.cols + "×" + STAT_PROFILE.rows, a: dec(STAT_PROFILE.puzzles[0][0]), b: dec(STAT_PROFILE.puzzles[STAT_PROFILE.puzzles.length - 1][0]) })) +
+    kv(tr("Grade profile"), tr("{n} puzzles on {size}, grades {a} to {b}", { n: STAT_PROFILE.units.length, size: STAT_PROFILE.cols + "×" + STAT_PROFILE.rows, a: dec(Math.min(...STAT_PROFILE.grades[shownAid()])), b: dec(Math.max(...STAT_PROFILE.grades[shownAid()])) })) +
     `</table>`;
   const cells = STAT_PROFILE.rows * STAT_PROFILE.cols;
   html +=
@@ -1018,20 +1103,31 @@ function debugPanel() {
       .join("") +
     `</table>` +
     `</div>`;
-  // the fit on your games, after the first 40 (the record is still young before)
+  // the fit on your games, from the 40th that fed Skill (the record is still young before)
   const sealed = sealedGames(),
     young = 40,
-    pl = sealed.filter(hasPerf).slice(young);
+    pl = sealed.filter((g) => hasPerf(g) && g.seal.fed >= young);
   if (fit && !microNow() && pl.length >= 10) {
-    const d = pl.map((g) => ({ x: gradeFor(g), y: g.seal.perf - g.seal.skill, tip: `${dShort(g.end)} · ${dec(gradeFor(g))} · ${g.cols}×${g.rows}: ${dec(g.seal.perf - g.seal.skill, 2)}` }));
+    // a game with an interruption (a move judged away) is a ring; the medians to follow leave those games out, since an
+    // interruption costs Performance by design and long games hold more of them (16 Dec. 2026)
+    const away = (g) => g.seal.nAway > 0;
+    const d = pl.map((g) => ({ x: gradeFor(g), y: g.seal.perf - g.seal.skill, ring: away(g), tip: `${dShort(g.end)} · ${dec(gradeFor(g))} · ${g.cols}×${g.rows}: ${dec(g.seal.perf - g.seal.skill, 2)}` }));
     const c1 = medBand(
       d.map((p) => p.y),
       false,
     );
+    const calm = d.filter((p) => !p.ring),
+      c0 = medBand(
+        calm.map((p) => p.y),
+        false,
+      );
     const ys = d.map((p) => p.y);
+    const binLabel = (a, b, m) => tr("grades {a} to {b}: median {m} ({n} games)", { a, b, m: dec(m.m, 2), n: m.n });
     html +=
       `<div class="panelcard"><h3>${tr("Performance against Skill")}</h3>` +
-      `<p>${tr("Median {m} ({a} to {b}), {n} games", { m: d1(c1.m, 2), a: d1(c1.lo, 2), b: d1(c1.hi, 2), n: pl.length })}</p>` +
+      `<p>${tr("Median {m} ({a} to {b}), {n} games", { m: d1(c1.m, 2), a: d1(c1.lo, 2), b: d1(c1.hi, 2), n: pl.length })}` +
+      (calm.length >= 3 && calm.length < d.length ? `<br>${tr("Without interruptions: median {m} ({n} games)", { m: d1(c0.m, 2), n: calm.length })}` : "") +
+      `</p>` +
       fitScatter(d, {
         label: tr("Performance minus Skill against the puzzle's grade"),
         ref: 0,
@@ -1041,13 +1137,14 @@ function debugPanel() {
         xt: [1, 2, 3, 4, 5, 6, 7, 8, 9],
         x0: 1,
         x1: 9.5,
-        bins: binMedians(d, [0, 2, 3, 4, 5, 6, 7, 8, 10], false, (a, b, m) => tr("grades {a} to {b}: median {m} ({n} games)", { a, b, m: dec(m.m, 2), n: m.n })),
+        bins: binMedians(calm, [0, 2, 3, 4, 5, 6, 7, 8, 10], false, binLabel),
+        ticks: calm.length < d.length ? binMedians(d, [0, 2, 3, 4, 5, 6, 7, 8, 10], false, binLabel) : null,
         axes: tr("Performance − Skill ↑ · puzzle grade →"),
       }) +
       sizeTable(pl) +
       `</div>`;
     // expected against actual time
-    const e = pl.filter((g) => g.seal.expected > 0).map((g) => ({ x: g.seal.expected, y: g.ms / 1000, tip: `${dShort(g.end)}: ${tr("expected {a}, took {b}", { a: fmt(g.seal.expected * 1000), b: fmt(g.ms) })}` }));
+    const e = pl.filter((g) => g.seal.expected > 0).map((g) => ({ x: g.seal.expected, y: g.ms / 1000, ring: g.seal.nAway > 0, tip: `${dShort(g.end)}: ${tr("expected {a}, took {b}", { a: fmt(g.seal.expected * 1000), b: fmt(g.ms) })}` }));
     if (e.length >= 10) {
       const faster = e.filter((p) => p.y < p.x).length;
       const lo = Math.min(...e.map((p) => Math.min(p.x, p.y))) * 0.9,
@@ -1072,6 +1169,7 @@ function debugPanel() {
         }) +
         `</div>`;
     }
+    html += placeHtml(pl);
   }
   // Focus: by grade, and how often its band holds 100
   const fl = sealed.filter(hasFocus).slice(young);
@@ -1098,7 +1196,7 @@ function debugPanel() {
       `</div>`;
   }
   // Skill's two parts over time
-  const sp = sealed.filter((g) => hasPerf(g) && g.seal.rep != null);
+  const sp = sealed.filter((g) => hasPerf(g) && g.seal.level != null);
   if (fit && !microNow() && sp.length >= 5) html += partsHtml(sp.slice(-120));
   html += `<div class="panelcard"><h3>${tr("The model's numbers")}</h3><table class="data">` +
     [
@@ -1108,51 +1206,135 @@ function debugPanel() {
       [tr("A wrong number on an easy move adds"), tr("{s} s", { s: SM.W_WRONG })],
       [tr("Skill and Performance from"), tr("{n} cells", { n: SM.MIN_CELLS })],
       [tr("Your record"), tr("{n} games", { n: R.n || 0 }) + " · " + SM.V],
+      [tr("Errors in the model"), R.err ? `${R.err.n} · ${esc(R.err.last)}` : "0"],
     ]
       .map(([k, v]) => kv(k, v))
       .join("") +
     `</table></div>`;
+  // Skill's models side by side (skill.js SKILL_MODELS), on the grade you are shown, and the struggle model's terms
+  html += skillModelsHtml(R, kv);
   return html;
 }
-// Performance − Skill and Focus by board size (C5: no trend with size)
+// The Skill models side by side, and the struggle model's terms: your usual hard step per board size and its conventions
+function skillModelsHtml(R, kv) {
+  if (!smFitted() || microNow()) return "";
+  const names = { struggle: tr("Struggles by grade"), techniques: tr("Techniques found") };
+  let html = `<div class="panelcard"><h3>${tr("Skill's models")}</h3><table class="data"><tr><th></th><th>${tr("Skill")}</th><th>${tr("Comfortable up to")}</th><th>${tr("Speed")}</th></tr>`;
+  let st = null;
+  for (const m of Object.keys(SKILL_MODELS)) {
+    const k = smSkill(R, false, shownAid(), m);
+    if (m === "struggle") st = k;
+    html += `<tr><td>${esc(names[m] || m)}${m === SK.model ? " · " + tr("in use") : ""}</td><td class="num">${gr1(k.grade)}</td><td class="num">${gr1(k.level)}</td><td class="num">${sgn1(k.speed)}</td></tr>`;
+  }
+  html += `</table>`;
+  const sg = R.sg || [];
+  if (st && sg.length) {
+    const cells = (z) => z.split("x").reduce((p, q) => p * q, 1),
+      sizes = [...new Set(sg.map((e) => e[2]))].sort((a, b) => cells(a) - cells(b)),
+      one = (q) => tr("1 in {n}", { n: Math.round(1 / q) }),
+      at = (q) => (st.at(q) != null ? gr1(st.at(q)) : tr("not within your games")),
+      aim = (m) => (smModeAim(st, m).on === "curve" ? gr1(smModeAim(st, m).grade) : tr("not within your games: {g}", { g: gr1(smModeAim(st, m).grade) }));
+    html +=
+      `<h4 class="dh">${tr("Your usual hard step")}</h4><table class="data">` +
+      sizes.map((z) => kv(z.replace("x", "×"), fmtS(st.usual(z)) + " · " + tr("{n} games", { n: sg.filter((e) => e[2] === z).length }))).join("") +
+      `</table><h4 class="dh">${tr("The struggle model's numbers")}</h4><table class="data">` +
+      [
+        [tr("A struggle: help, or a hard step longer than"), tr("{k} × your usual", { k: SK.LONG })],
+        [tr("Your usual hard step: from your hardest"), tr("{n} games", { n: SK.TOP })],
+        [tr("Comfortable up to: games with a struggle"), one(SK.Q) + " · " + at(SK.Q)],
+        [tr("At most: the mean grade of your hardest"), tr("{n} games", { n: SK_SHOWN }) + " · " + gr1(st.shown)],
+        [tr("Relax: games with a struggle"), one(SK.MODES.relax.q) + " · " + aim("relax")],
+        [tr("Challenge: games with a struggle"), one(SK.MODES.challenge.q) + " · " + aim("challenge")],
+        [tr("Half the games have a struggle from grade"), at(0.5)],
+        [tr("A game counts half after"), tr("{n} days", { n: SK.HALF })],
+        [tr("Games with a hard step"), tr("{n} games", { n: sg.length })],
+      ]
+        .map(([k, v]) => kv(k, v))
+        .join("") +
+      `</table>`;
+  }
+  return html + `</div>`;
+}
+// Each game's place among the model's draws of your normal (the share of them slower than your time), in tenths, slowest
+// first: even bars mean the expected time's range is right. Games with an interruption are stacked on top: they crowd
+// the slow end, as their time is in Performance and not in the normal (16 Dec. 2026).
+function placeHtml(pl) {
+  const list = pl.filter((g) => g.seal.place != null);
+  if (list.length < 20) return "";
+  const calm = Array(10).fill(0),
+    away = Array(10).fill(0);
+  list.forEach((g) => (g.seal.nAway > 0 ? away : calm)[Math.min(9, Math.floor(10 * g.seal.place))]++); // place 0: slower than every draw
+  const nCalm = calm.reduce((a, b) => a + b, 0),
+    top = Math.max(...calm.map((v, i) => v + away[i]), nCalm / 10) * 1.1;
+  const H = 150,
+    X0 = 30,
+    R = 8,
+    T = 8,
+    B = 22,
+    bw = (CW - X0 - R) / 10,
+    Y = (v) => T + (H - T - B) * (1 - v / top);
+  let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Where your times fall in your normal"))}">`;
+  const step = top > 60 ? 20 : top > 24 ? 10 : 5;
+  for (let v = 0; v <= top; v += step) s += `<line x1="${X0}" x2="${CW - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${Y(v) + 4}" font-size="11" text-anchor="end" fill="var(--mute)">${v}</text>`;
+  calm.forEach((v, i) => {
+    const x = X0 + i * bw + 2,
+      w = bw - 4,
+      tip = esc(tr("{a} without an interruption, {b} with one", { a: v, b: away[i] }));
+    s += `<rect x="${x}" y="${Y(v)}" width="${w}" height="${Y(0) - Y(v)}" fill="var(--you)" data-tip="${tip}"/>`;
+    if (away[i]) s += `<rect x="${x}" y="${Y(v + away[i])}" width="${w}" height="${Math.max(0, Y(v) - Y(v + away[i]) - 2)}" fill="var(--warn)" data-tip="${tip}"/>`;
+  });
+  s += `<line x1="${X0}" x2="${CW - R}" y1="${Y(nCalm / 10)}" y2="${Y(nCalm / 10)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
+  s += `<text x="${X0}" y="${H - 6}" font-size="11" fill="var(--mute)">${tr("slower")}</text><text x="${CW - R}" y="${H - 6}" font-size="11" text-anchor="end" fill="var(--mute)">${tr("faster")}</text></svg>`;
+  const mid = list.filter((g) => !(g.seal.nAway > 0) && g.seal.place >= 0.1 && g.seal.place <= 0.9).length;
+  return (
+    `<div class="panelcard"><h3>${tr("Where your times fall in your normal")}</h3>` +
+    `<p>${tr("Without interruptions: {a} of {b} games inside your normal's middle 80 % ({pct} %)", { a: mid, b: nCalm, pct: Math.round((100 * mid) / Math.max(1, nCalm)) })}</p>${s}` +
+    `<div class="legendrow lg2">${lgi(`<i style="background:var(--you)"></i>`, tr("without an interruption"))}${lgi(`<i style="background:var(--warn)"></i>`, tr("with an interruption"))}${lgi(`<i style="border-top:2px dashed var(--mute);height:0;border-radius:0"></i>`, tr("even"))}</div></div>`
+  );
+}
+// Performance − Skill and Focus by board size (C5: no trend with size); also without interruptions (seal.perfNoAway),
+// the comparison that tells whether the model has a size trend
 function sizeTable(pl) {
   const by = {};
   pl.forEach((g) => (by[g.cols + "×" + g.rows] = by[g.cols + "×" + g.rows] || []).push(g));
   const rows = Object.entries(by).sort((a, b) => a[1][0].rows * a[1][0].cols - b[1][0].rows * b[1][0].cols);
   return (
-    `<table class="data"><tr><th>${tr("Board")}</th><th class="num">${tr("Games")}</th><th class="num">${tr("Performance − Skill")}</th><th class="num">${sic(SIC.focus)}</th></tr>` +
+    `<table class="data"><tr><th>${tr("Board")}</th><th class="num">${tr("Games")}</th><th class="num">${tr("Performance − Skill")}</th><th class="num">${tr("Without interruptions")}</th><th class="num">${sic(SIC.focus)}</th></tr>` +
     rows
       .map(([k, l]) => {
         const b = medBand(
           l.map((g) => g.seal.perf - g.seal.skill),
           false,
         );
-        return `<tr><td>${k}</td><td class="num">${l.length}</td><td class="num">${d1(b.m, 2)}${l.length >= 5 && b.lo != null ? `<small> (${d1(b.lo)} to ${d1(b.hi)})</small>` : ""}</td><td class="num">${pc0(medianOf(l.filter(hasFocus).map((g) => g.seal.focus)))}</td></tr>`;
+        const q = l.filter((g) => g.seal.perfNoAway != null),
+          c = q.length ? medBand(q.map((g) => g.seal.perfNoAway - g.seal.skill), false) : null;
+        const cell = (x, n) => (x ? `${d1(x.m, 2)}${n >= 5 && x.lo != null ? `<small> (${d1(x.lo)} to ${d1(x.hi)})</small>` : ""}` : "–");
+        return `<tr><td>${k}</td><td class="num">${l.length}</td><td class="num">${cell(b, l.length)}</td><td class="num">${cell(c, q.length)}</td><td class="num">${pc0(medianOf(l.filter(hasFocus).map((g) => g.seal.focus)))}</td></tr>`;
       })
       .join("") +
     `</table>`
   );
 }
-// Skill and what you can solve, game by game: the gap is your speed
+// Skill and comfortable up to, game by game: the gap is your speed
 function partsHtml(list) {
   const H = 150,
     X0 = 26,
     R = 8,
     T = 8,
     B = 18;
-  const vals = list.flatMap((g) => [g.seal.skill, g.seal.rep]),
+  const vals = list.flatMap((g) => [g.seal.skill, g.seal.level]),
     lo = Math.floor(Math.min(...vals) - 0.2),
     hi = Math.ceil(Math.max(...vals) + 0.2);
   const x = (i) => X0 + (list.length <= 1 ? 0 : (i * (CW - X0 - R)) / (list.length - 1)),
     y = (v) => T + (H - T - B) * (1 - (v - lo) / Math.max(0.5, hi - lo));
-  let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Skill and what you can solve over time"))}">`;
+  let s = `<svg class="trend" viewBox="0 0 ${CW} ${H}" role="img" aria-label="${esc(tr("Skill and comfortable up to, over time"))}">`;
   yTicks(lo, hi).forEach((v) => (s += `<line x1="${X0}" x2="${CW - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${X0 - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dec(v, v % 1 ? 1 : 0)}</text>`));
-  s += `<polyline points="${list.map((g, i) => x(i) + "," + y(g.seal.rep)).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 3"/>`;
+  s += `<polyline points="${list.map((g, i) => x(i) + "," + y(g.seal.level)).join(" ")}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="5 3"/>`;
   s += `<polyline points="${list.map((g, i) => x(i) + "," + y(g.seal.skill)).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2"/>`;
-  list.forEach((g, i) => (s += `<rect x="${x(i) - 3}" y="${T}" width="6" height="${H - T - B}" fill="transparent" data-tip="${esc(`${dShort(g.end)}: ${tr("Skill {s} = what you can solve {r} + speed {v}", { s: gr1(g.seal.skill), r: gr1(g.seal.rep), v: sgn1(g.seal.speed) })}`)}"/>`));
+  list.forEach((g, i) => (s += `<rect x="${x(i) - 3}" y="${T}" width="6" height="${H - T - B}" fill="transparent" data-tip="${esc(`${dShort(g.end)}: ${tr("Skill {s} = comfortable up to {r} + speed {v}", { s: gr1(g.seal.skill), r: gr1(g.seal.level), v: sgn1(g.seal.speed) })}`)}"/>`));
   s += `<text x="${X0}" y="${H - 4}" font-size="10" fill="var(--mute)">${dShort(list[0].end)}</text><text x="${CW - R}" y="${H - 4}" font-size="10" text-anchor="end" fill="var(--mute)">${dShort(list[list.length - 1].end)}</text></svg>`;
   return (
     `<div class="panelcard"><h3>${tr("Skill's two parts")}</h3>${s}` +
-    `<div class="legendrow lg2">${lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("Skill"))}${lgi(`<i style="background:var(--mute);height:3px;border-radius:2px"></i>`, tr("what you can solve"))}</div></div>`
+    `<div class="legendrow lg2">${lgi(`<i style="background:var(--you);height:3px;border-radius:2px"></i>`, tr("Skill"))}${lgi(`<i style="background:var(--mute);height:3px;border-radius:2px"></i>`, tr("comfortable up to"))}</div></div>`
   );
 }

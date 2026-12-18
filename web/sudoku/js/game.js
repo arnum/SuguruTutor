@@ -42,6 +42,7 @@ const GAME = {
     "A rule break is two equal numbers in the same row, column or box. Numbers that are only wrong compared with the solution are never shown by themselves. “Check errors” always shows all errors.",
   ),
   aboutNote: tr("Puzzle codes (SD1) and ordinary 81-character puzzles can be loaded on the home screen."),
+  curioRegions: false, // Curiosities, what makes a number quick: not by the box (all boxes are alike, and a row or column counts as much)
   codePrefix: "SD1", // puzzle codes and shared links (#SD1-…)
   // Starting value for the time estimate before you have played Sudoku: the typical time for an easy move (a in calib.js). Suguru's starting value
   // (3.1 s) gave about 2 minutes for a puzzle with only hidden/naked singles; a number in Sudoku needs you to go through the row, column

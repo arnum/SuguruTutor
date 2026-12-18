@@ -10,6 +10,7 @@
     "unit.rare": "puzzles that need it are rare: New game warns that the search can take long",
     "unit.games": "only in these games (default: all)",
     "method.weight": "the solver's preference within a unit (lower first)",
+    "method.naked": "the number is seen in the cell itself, not by scanning a house (the naked single, Suguru's region shape): the grade's share of naked steps",
     "method.train": "has training of its own (the nook, 14 Dec. 2026): boards where its unit gives a number only with it",
     "method.pattern": "a pattern on the board (neighbour elimination and the subsets): the grade's shape term, and tried first inside a what-if",
     "method.inner": "usable inside a what-if with techniques",
@@ -22,7 +23,7 @@
   },
   "guess": 13,
   "units": [
-    {"code": 1, "id": "singles", "family": "basic", "rung": 1, "methods": [0, 1], "band": {"suguru": 1, "sudoku": 1}},
+    {"code": 1, "id": "singles", "family": "basic", "rung": 1, "methods": [0, 1, 20], "band": {"suguru": 1, "sudoku": 1}},
     {"code": 2, "id": "neighbour", "family": "basic", "rung": 2, "learn": true, "methods": [2, 17], "band": {"suguru": 3, "sudoku": 2}},
     {"code": 3, "id": "pairs", "family": "basic", "rung": 3, "train": true, "learn": true, "methods": [3, 4], "band": {"suguru": 4, "sudoku": 4}},
     {"code": 4, "id": "mixedPair", "family": "basic", "rung": 3.5, "train": true, "learn": true, "games": ["suguru"], "methods": [14], "band": {"suguru": 4}, "variant": true},
@@ -37,7 +38,7 @@
     {"code": 12, "id": "whatIfTech", "family": "whatif", "rung": 11, "train": true, "tries": 1, "rare": true, "methods": [13], "band": {"suguru": 9, "sudoku": 9}}
   ],
   "methods": [
-    {"m": 0, "id": "nakedSingle", "weight": 1},
+    {"m": 0, "id": "nakedSingle", "weight": 1, "naked": true},
     {"m": 1, "id": "hiddenSingle", "weight": 1},
     {"m": 2, "id": "neighbour", "weight": 4, "pattern": true, "inner": true},
     {"m": 3, "id": "nakedPair", "weight": 8, "pattern": true, "inner": true},
@@ -56,7 +57,8 @@
     {"m": 16, "id": "shortChain", "weight": 19, "chain": true, "byLength": true, "inner": true},
     {"m": 17, "id": "nook", "weight": 5, "pattern": true, "inner": true, "train": true},
     {"m": 18, "id": "xyWing", "weight": 21, "chain": true, "byLength": true, "inner": true},
-    {"m": 19, "id": "wWing", "weight": 23, "chain": true, "byLength": true, "inner": true}
+    {"m": 19, "id": "wWing", "weight": 23, "chain": true, "byLength": true, "inner": true},
+    {"m": 20, "id": "regionShape", "weight": 1, "naked": true}
   ],
   "texts": {
     "suguru": {
@@ -93,6 +95,7 @@
         "mixedPair": {"label": "Mixed pair", "desc": "Two touching cells with the same two options are those two numbers. A cell in the same region as one of them that touches the other cannot hold them."},
         "mixedTriple": {"label": "Mixed triple", "desc": "Three cells that see each other with only three options between them are those three numbers. A cell that sees all three, some through its region and the rest by touching, cannot hold them."},
         "shortChain": {"label": "Short single-number chain", "desc": "A number has two places in each of two regions, and one place in the first touches one in the second. They cannot both be the number, so one of the two far places is. Cells that see both far places cannot hold it."},
+        "regionShape": {"label": "Region shape", "said": "the region shape", "desc": "A cell touches every cell of a region one smaller than its own. It cannot be any of that region's numbers, so it is the largest number of its own region."},
         "nook": {"label": "Nook", "said": "the nook", "desc": "A cell touches every cell of a region but one, and its own region is no bigger. Its number must be in that region, and there only the one cell is left: the two cells are the same number."},
         "xyWing": {"label": "XY-Wing", "desc": "A cell with two options sees two cells with two options each, and each shares one of its numbers. The two outer cells share a third number, and one of them holds it: cells that see both cannot."},
         "wWing": {"label": "W-Wing", "desc": "Two cells have the same two options. If one of the numbers has only two places in a region, and each cell sees one of them, then one of the two cells holds the other number: cells that see both cannot."}

@@ -114,7 +114,7 @@ public final class SuguruCode {
         if (k == 0) throw new IllegalArgumentException(SuguruText.t("The code gives a puzzle with no solution."));
         if (k != 1) throw new IllegalArgumentException(SuguruText.t("The code gives a puzzle with more than one solution."));
         int[] solution = solver.first.clone();
-        SuguruEngine.Rating rating = new SuguruEngine.Rater(G, d.region).rate(d.givens);
+        SuguruEngine.Rating rating = new SuguruTutor(G, d.region).rate(d.givens, SuguruGrade.last());
         int maxRegion = 0;
         int[] size = new int[d.region.length];
         for (int r : d.region) size[r]++;

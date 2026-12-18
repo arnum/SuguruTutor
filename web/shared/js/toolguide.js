@@ -238,6 +238,7 @@ function renderToolGuide() {
       tr("The colours mean what you want them to mean. A third tap clears one, and Clear clears them all."),
       tr("Where the marks are big enough, you can also tap a mark to colour it, with no number chosen."),
       tr("With the pencil's help on (Settings), a number you place takes its marks away around it."),
+      tr("Autopencil (in the pencil's bar) fills in the numbers each cell can still have and keeps them up to date as you place numbers. Nothing more: pairs and the rest are yours. A mark you take away stays away. It counts as the pencil."),
       tr("From mark {n} on, the game counts as played with pencil. If that changes the grade, a badge on the pencil shows the new one.", { n: PEN_MIN }),
       tr("Only a hint makes a game “with help”. The pencil, the colours and Suppose are your own tools."),
       tr("The timed trial has none of these tools."),

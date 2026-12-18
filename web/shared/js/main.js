@@ -41,7 +41,7 @@ let REGRADING = false;
 const needsRoute = (g) => g.moves && g.moves.length && g.code && g.rfit !== routeVer() && !g.noRegrade && !g.camp && !g.trial && !g.train;
 function regradeOld() {
   // All at once in the background (40 ms at a time); newest first, saving along the way every 500 games
-  const todo = games.filter((g) => (g.fit !== GW.fit || (!g.lv && !g.arc)) && g.code && !g.noRegrade).reverse();
+  const todo = games.filter(gameGradeStale).reverse();
   if (!todo.length && !games.some(needsRoute)) return false;
   REGRADING = true;
   let i = 0,
@@ -51,32 +51,7 @@ function regradeOld() {
     while (i < todo.length && Date.now() - t0 < 40) {
       const g = todo[i++];
       try {
-        const d = decodePuzzle(g.code),
-          G2 = E.makeGeometry(d.rows, d.cols);
-        const st = solveProfile(createTutor(G2, d.region), d.givens),
-          gr = st && gradeFromSteps(st);
-        if (gr) {
-          g.value = gr.value;
-          g.level = gr.band;
-          g.tech = gr.tech;
-          g.peak = gr.peak;
-          g.load = gr.load;
-          g.nHard = gr.nHard;
-          g.scale = 2;
-          g.fit = GW.fit;
-          g.np = gr.np ? gr.np.value : g.value;
-          if (g.sups) g.sg = gr.sg; // played with Suppose: its own grade (grade.js)
-          g.npk = gr.np ? gr.np.peak : g.peak;
-          g.npl = gr.np ? gr.np.load : g.load;
-          if (g.pen == null) {
-            // games from before pencil use was recorded: the grade as you used to play (the one the weights are fitted to)
-            const tg = gradeFromSteps(st, null);
-            g.tg = tg.value;
-            g.tgk = tg.peak;
-            g.tgl = tg.load;
-          }
-          g.lv = gr.lv;
-        } else g.noRegrade = 1;
+        if (!regradeGame(E, g)) g.noRegrade = 1;
       } catch (e) {
         g.noRegrade = 1;
       }
@@ -107,7 +82,7 @@ function reanalyseOld(done) {
   const todo = games.filter(needsRoute).reverse();
   if (!todo.length) return done();
   const K = Math.max(1, Math.min(4, ((typeof navigator !== "undefined" && navigator.hardwareConcurrency) || 2) - 1)),
-    typ = typicalTimes();
+    typ = { micro: typicalTimes(true), board: typicalTimes(false) }; // each game judged against its own scope's normal
   let n = 0,
     lanes = 0;
   const store1 = (g, list) => {
@@ -124,14 +99,7 @@ function reanalyseOld(done) {
   };
   const job = (g) => {
     try {
-      const raw = [];
-      g.moves.forEach((m) => {
-        if (m.hint) raw.push({ hint: m.hint, hc: m.c, t: m.hintT != null ? m.hintT : m.t });
-        (m.pzs || []).forEach(([t, p, k]) => raw.push({ p, t, k }));
-        (m.sps || []).forEach((e) => raw.push(Object.assign({ sp: 1 }, e)));
-        raw.push(m.sup ? { c: m.c, v: m.v, t: m.t, s: 1 } : { c: m.c, v: m.v, t: m.t, h: m.cls === "hint" ? 1 : 0 });
-      });
-      return { type: "route", puzzle: puzzleFromCode(g.code), moves: raw, typ };
+      return { type: "route", puzzle: puzzleFromCode(g.code), moves: routeRaw(g.moves), typ: typ[isMicro(g) ? "micro" : "board"] };
     } catch (e) {
       g.rfit = routeVer(); // a code that cannot be read: left as it is
       return null;

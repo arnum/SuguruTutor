@@ -24,7 +24,7 @@ import subprocess, math, sys
 import numpy as np
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from moves import load
+from moves import load, GUESS
 
 MIN_N = 12
 EXPERT = 0.5          # the reference: half the fitted typical time (documented in the README; set by step 2)
@@ -46,8 +46,9 @@ def design(r, levels):
     return x
 
 def fit(rows):
-    levels = sorted({r['L'] for r in rows if r['L'] < 13})
-    rows = [r for r in rows if r['i'] > 0 and r['L'] < 13]
+    # every level but the guess (16 Dec. 2026: before, every code from 13 up, which also left out the mixed triple, 14)
+    levels = sorted({r['L'] for r in rows if r['L'] != GUESS})
+    rows = [r for r in rows if r['i'] > 0 and r['L'] != GUESS]
     X = np.array([design(r, levels) for r in rows]); y = np.log([r['dt'] for r in rows])
     keep = np.ones(len(y), bool)
     for _ in range(3):
@@ -111,7 +112,7 @@ def main():
     # the game level: how a game's reading (log of its basics' total time ÷ their reference) grows with the puzzle's
     # grade, beyond the moves (long searches before an easy move in a harder puzzle). Focus's normal is for the grade.
     pred = {}
-    allrows = [r for r in rows if r['i'] > 0 and r['L'] < 13]
+    allrows = [r for r in rows if r['i'] > 0 and r['L'] != GUESS]
     for r in allrows:
         if r['L'] in BASIC:
             x = np.array(design(r, levels))

@@ -64,6 +64,10 @@ def used_keys():
     return keys | p.out
 
 
+# The indices' names are names, capitalised wherever they stand, as in English ("your Skill"): "din Færdighed", like
+# "dit Fokus" and "spillets Præstation" (until 17 Dec. 2026, "din færdighed" 9 times and "din Færdighed" 3)
+NAMES = {"da.js": re.compile(r"\b(færdighed|præstation|fokus)(en|ens|s)?\b")}
+
 def main():
     keys, bad = used_keys(), 0
     for f in sorted(os.listdir(LANGDIR)):
@@ -75,11 +79,13 @@ def main():
         missing = sorted(keys - set(d))
         unused = sorted(set(d) - keys)
         ph = [k for k, v in d.items() if sorted(set(PH.findall(k))) != sorted(set(PH.findall(v)))]
-        print(f"{f}: {len(d)} translations, {len(missing)} missing, {len(unused)} unused, {len(ph)} with wrong placeholders")
+        low = [k for k, v in d.items() if NAMES.get(f) and NAMES[f].search(v)]
+        print(f"{f}: {len(d)} translations, {len(missing)} missing, {len(unused)} unused, {len(ph)} with wrong placeholders, {len(low)} with an index's name in lower case")
         for k in missing: print("  missing:", k)
         for k in unused: print("  unused:", k)
         for k in ph: print("  placeholder:", k, "->", d[k])
-        bad += len(missing) + len(ph)
+        for k in low: print("  lower case:", k, "->", d[k])
+        bad += len(missing) + len(ph) + len(low)
     sys.exit(1 if bad else 0)
 
 

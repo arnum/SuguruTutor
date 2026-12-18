@@ -32,6 +32,7 @@ function statTabs() {
     ["skill", tr("Skill"), statSkillTab],
     ["fokus", tr("Focus"), focusPanelNew],
     ["opgaver", tr("Games"), statGamesTab],
+    ["kuriosa", tr("Curiosities"), curioPanel],
   ].concat(settings.debug ? [["debug", tr("Debug"), () => debugPanel() + ratingPanel()]] : []);
 }
 function renderStats() {
@@ -175,7 +176,7 @@ function statGamesTab() {
 // Compare games with the same aid (7 Dec. 2026): a filter over "Difficulty over time" when more than one aid was used
 const aidFiltered = (list) => (ui.aidF == null || ui.aidF < 0 ? list : list.filter((g) => aidTools(g) === ui.aidF));
 function aidFilterHtml(list) {
-  const has = [AID.NONE, AID.COLOURS, AID.PENCIL, AID.SUPPOSE].filter((a) => list.some((g) => aidTools(g) === a));
+  const has = AIDS.map((x, a) => a).filter((a) => a !== AID.HINT && list.some((g) => aidTools(g) === a));
   if (has.length < 2) {
     ui.aidF = -1;
     return "";
@@ -201,7 +202,7 @@ function gameRow(g) {
   ].filter(Boolean);
   return (
     `<button class="game ${g.solved ? "" : "lost"}" type="button" data-code="${esc(g.code)}" data-id="${esc(g.id)}"><span class="v">${dec(gradeFor(g))}</span>` +
-    `<span><span class="t">${esc(BAND[gBand(g)])} · ${g.cols}×${g.rows}</span><br><span class="s">${when}${tags.length ? " · " + tags.join(" · ") : ""}${g.peak != null ? "<br>" + plText(g) : ""}${sealLine(g) ? "<br>" + sealLine(g) : ""}</span></span>` +
+    `<span><span class="t">${esc(BAND[gBand(g)])} · ${g.cols}×${g.rows}</span><br><span class="s">${when}${tags.length ? " · " + tags.join(" · ") : ""}${plText(g) ? "<br>" + plText(g) : ""}${sealLine(g) ? "<br>" + sealLine(g) : ""}</span></span>` +
     `<span class="b">${g.solved ? fmt(g.ms) : Math.round((100 * (g.filled || 0)) / Math.max(1, g.empty || 1)) + " %"}</span></button>`
   );
 }
@@ -325,7 +326,7 @@ function trendChart(list) {
   s += `<polyline points="${list.map((g, i) => x(i) + "," + y(gradeFor(g))).join(" ")}" fill="none" stroke="var(--you)" stroke-width="2" stroke-linejoin="round" opacity="0.55"/>`;
   list.forEach((g, i) => {
     const d = new Date(g.end).toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
-    const tip = `${d}: ${BAND[gBand(g)]} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${fmt(g.ms)}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}${g.peak != null ? " · " + plText(g) : ""}`;
+    const tip = `${d}: ${BAND[gBand(g)]} ${dec(gradeFor(g))} · ${g.cols}×${g.rows} · ${fmt(g.ms)}${g.hints ? " · " + (g.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.hints })) : ""}${plText(g) ? " · " + plText(g) : ""}`;
     s += aidDot(x(i), y(gradeFor(g)), g, "var(--you)", 4.5) + `<circle cx="${x(i)}" cy="${y(gradeFor(g))}" r="13" fill="transparent" data-tip="${esc(tip + (aidText(g) ? " · " + aidText(g) : ""))}"/>`;
   });
   const lg = aidLegend(list, "var(--you)");

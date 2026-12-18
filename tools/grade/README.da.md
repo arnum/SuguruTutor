@@ -22,30 +22,86 @@ de sværeste opgaver uden blyant sig ved loftet. Ufjernet går de 142 testopgave
 Der er stadig 9 navngivne niveauer: niveau 9 (Djævelsk) dækker alt fra 9 og op, og en opgave over 10 tæller som øverst i
 niveau 9, når nye opgaver vælges.
 
+## Hjælpemidlerne: én søm (17. dec. 2026)
+
+Hvad et hjælpemiddel gør ved graden, hører til én hjælpemiddel-model (`AID_MODELS` i `grade.js`); `aidModel` i
+`weights.json` angiver den aktive. Der er to:
+
+- `price` (aktiv siden 17. dec. 2026): den indsats, intet hjælpemiddel ændrer, plus én pris pr. teknik og
+  hjælpemiddel (`aidPrice`: `none` uden blyant, `diff` hvad blyanten sparer; med blyant = none − diff; teknikker ved
+  deres id i teknik-tabellen, den samme for alle deres metoder). Sudoku bliver på `terms`.
+- `terms` (ved siden af; aktiv indtil 17. dec. 2026): blyant-leddene nedenfor, led for led og teknik for teknik.
+
+Begge behandler Antag ens: blyantens tal, derefter Antags fradrag. Resten af graden ved intet om hjælpemidlerne:
+
+- Hjælpemidlerne er `none` (intet eller farver, standarden), `pencil` og `suppose`; `true` og `false` betyder stadig med
+  og uden blyant.
+- `stepEffort(s, aid)` lægger leddene sammen i en fast rækkefølge (den samme i Java). Dem, et hjælpemiddel ændrer
+  (hukommelse og blyant-leddene), kommer fra modellens `weights(T, aid)`, og modellens egen pris pr. metode og
+  hjælpemiddel, `aidT`, lægges til sidst (0 i `terms`), så en model, der prissætter hver teknik pr. hjælpemiddel, passer
+  ind uden at ændre rækkefølgen.
+- `gradeFromSteps(steps, aid)` er én løkke for alle hjælpemidler; modellen kan justere et skridts indsats til sidst
+  (`adjust`: Antags fradrag). Graden med blyant bærer graden uden som et helt objekt (`np`) og graden med Antag som et
+  tal (`sg`).
+- Et gemt spil har sine grader som felter (`value`, `np`, `npk`, `npl`, `sg`, `peak`, `load`). Kun `gradeOf(x, aid)`
+  læser en grad, for en opgave eller et spil, og kun `gradeFields` skriver et spils, så hvordan graderne gemmes, kendes
+  to steder. Et spillet spil tæller med graden for, hvordan det blev spillet (`gradeFor`: med blyant fra `PEN_MIN`
+  noter, indstillingen eller Autoblyant; Antag med sin egen grad; ellers uden blyant), og statistikken læser den sådan.
+- Ruten afhænger aldrig af modellen: tutoren sammenligner hvis-så med den hukommelsesvægt, intet hjælpemiddel ændrer
+  (`mem`, 0,3), så en model kan flytte grader, aldrig en rute, et hint eller et bedømt træk.
+- `features.js` skriver alle modellers fit side om side, uanset hvilken der er aktiv, så en ny model prøves ved at
+  tilføje den i `AID_MODELS`. Java har begge (`aidWeights`); `gen.py` afviser en aktiv model, Java ikke har.
+
+**Priserne, tilpasset (`fitprice.js`, eksport fra 17. dec.).** Ruten afhænger ikke af hjælpemiddel-modellen, så hver
+opgave løses én gang og gradueres igen for hvert forsøg. Priserne uden blyant blev tilpasset for de teknikker, der er
+det tungeste skridt i 20 eller flere rene spil uden blyant (nabo-eliminering, par, tripler, de to første kæder); de
+sjældnere deler prisen under sig. I stikprøven hjælper de lidt (r 0,614 / 0,722 mod 0,603 / 0,739 med alle priser 0, på
+345 spil registreret uden blyant / 99 fra før). På spil, de ikke blev tilpasset på, taber de i alle fire tjek: tilpasset
+på det ene sæt og prøvet på det andet (0,691 mod 0,739; 0,556 mod 0,603) og på skiftevis halvdele af de registrerede spil
+(0,579 mod 0,604; 0,591 mod 0,603). De tilpassede priser er også uenige fra sæt til sæt (nabo-eliminering +0,7 på de
+registrerede spil, −0,6 på de ældre), hvilket ligner din læring, ikke opgaverne. Så `none` er 0: **uden blyant er graden
+selve indsatsen.** `diff` har ingen spil at blive tilpasset på (ét rent spil med blyant siden 20. nov.); den holder graden
+med blyant, hvor `terms` har den, som medianen over de opgaver, hvis tungeste skridt med blyant er af teknikken: par 0,5,
+tripler 0,6, de korte kæder 0,8, intet fra de længere kæder og op. Det intet er ikke målt: `terms` graduerer de
+teknikker med blyant til den rene indsats (dens første vægte blev tilpasset tidlige spil, hvor kæder og hvis-så blev
+spillet med blyant, og prisen uden blyant blev lagt ovenpå), så at holde det niveau efterlader ingen besparelse.
+Besluttet 17. dec.: hold dagens niveau, ikke dagens forskel (1,3 til 3,2), indtil spil med blyant viser, hvad den
+sparer; blyanten kan ikke gøre et skridt sværere, så 0 er bunden. Skiftet 17. dec. (`fit` 20; side om side følger
+`price` dine tider bedre, r 0,603 / 0,739 mod 0,587 / 0,687). Af 489 opgaver: uden blyant beholder 368 deres grad, og
+resten går ned (en tiendedel med 1,4 eller mere, højst 3,5: kæderne og hvis-så, hvor `terms` lægger mest til); 100
+skifter bånd. Med blyant beholder 330 den, medianen flytter sig 0, men en tiendedel går op med 0,4 eller mere (højst
+1,7: par og korte kæder, hvor mange felter har flere muligheder, eller mønstret bygger på tidligere strygninger, som
+`terms` giver en større besparelse); 54 skifter bånd. Af dine 490 spil mod build 2026-12-14a: 91 skiftede grad (89 ned,
+median −1,0), 72 bånd; spillene fra før blyantsbrug blev registreret beholdt deres. Ikke testet: de tre sværeste hvis-så
+(hvis-så med singler, begge veje, hvis-så med teknikker), med ét registreret spil iblandt dem.
+
 ## Blyant
 
-Blyant-leddene står i `weights.json` som tre ting pr. led og teknik, og `gen.py` udleder graderne:
+Dette afsnit beskriver `terms`-modellen (Sudokus, og Sugurus ved siden af den aktive `price`). Blyant-leddene står i `weights.json` som to ting pr. led og teknik, og `gen.py` skriver de to grader:
 
-- `base`: de tilpassede tal (kun hukommelsen, 0,3, er ikke 0)
-- `diff`: hvor meget sværere det er uden blyant (et kvalificeret skøn fra 20. nov. 2026)
-- `anchor`: hvor stor en del af de spil, grundtallene er tilpasset, der blev spillet med blyant (0 = uden, 1 = med)
+- `none`: tallene uden blyant (led, der ikke står der, er 0)
+- `diff`: hvor meget blyanten trækker fra (et kvalificeret skøn fra 20. nov. 2026)
 
 ```
-med blyant      = base - (1 - anchor) * diff
-uden blyant     = base + anchor * diff
-som du plejede  = base
+uden blyant = none
+med blyant  = none - diff
 ```
 
-`anchor` er sat ud fra spillerens egne ord: hvis-så og kæder over to-mulighedsfelter blev løst med blyant (1), tripler
-nogle gange, når søgningen blev lang (0,5), og resten uden (0). Grundtallene gælder altså for den blandede måde at spille
-på, og de to grader ligger på hver sin side af dem.
+Et spil gemmes med graden med blyant ved 3 eller flere noter, ellers uden; spil fra før blyant blev registreret får
+graden uden blyant. Appen viser som standard graden uden blyant. Graden med Antag tager udgangspunkt i graden med blyant
+(nedenfor).
 
-Historik: først var graden med blyant ankeret (tillæg uden blyant). 96 rene spil passede dårligere med tillæggene
-(R² 0,58 mod 0,60), så ankeret blev flyttet til uden blyant (fradrag med blyant). Det pressede skalaen sammen med blyant
-(alt fra par til hvis-så mellem 4 og 6), fordi de sværeste spil faktisk var løst med blyant. Derfor `anchor` pr. teknik.
-
-Et spil gemmes med graden med blyant ved 3 eller flere noter, ellers uden. Spil fra før blyant blev registreret får
-graden som du plejede (`g.tg`), så deres tal er de samme som før. Appen viser som standard graden uden blyant.
+Historik: indtil 17. dec. 2026 var der en tredje grad, *som du plejede*: den blandede måde i de første spil (hvis-så og
+kæder over to-mulighedsfelter med blyant, tripler nogle gange, resten uden), som de første vægte blev tilpasset. Den var
+den `base`, begge grader blev udledt af med et `anchor` pr. teknik (andelen spillet med blyant), og gamle spil fik den.
+Den gik, fordi der kun er tre måder at spille på tilbage (ingen hjælp, blyant, Antag): `none` er den gamle
+`base + anchor × diff`, så de to grader beholdt deres tal. Gamle spil fik graden uden blyant (114 spil i eksporterne til
+17. dec.: medianændring 0, middel +0,43, 28 skiftede bånd; den fulgte deres tider dårligere, r 0,687 mod 0,739).
+Løserens pris til at sammenligne hvis-så (`whatIfCost`) brugte den også; nu bruger den den hukommelsesvægt, intet
+hjælpemiddel ændrer (`mem`), med de samme tal, så ingen opgave skiftede grad (i en dag brugte den graden uden blyant, og
+3 af 490 opgaver flyttede sig 0,2 til 0,7). Før det var graden med blyant først ankeret (tillæg uden blyant); 96 rene spil
+passede dårligere med tillæggene (R² 0,58 mod 0,60), så ankeret blev flyttet til uden blyant, hvilket pressede skalaen
+sammen med blyant, fordi de sværeste spil faktisk var løst med blyant.
 
 | Led       | Træk                                                                       | `diff` (uden minus med blyant)  |
 |-----------|----------------------------------------------------------------------------|---------------------------------|
@@ -64,9 +120,9 @@ paritetstesten sammenligner dem skridt for skridt.
 ## Hvis-så: længden afgør, ikke slagsen
 
 De fire slags hvis-så (med ét tal, med enkle tal, begge veje, med teknikker) sammenlignes på indsats, ikke på slags.
-Hints, ruteanalysen og graden vælger det hvis-så med mindst indsats (`whatIfCost` i `tutor.js`, samme regnestykke
-som `stepEffort` "som du plejede"): genkendelse + længden af hele ræsonnementet (de skridt, det bygger på, antagelsen
-og kædens relevante skridt) + teknikkerne inde i kæden + hukommelse. Et kort hvis-så med et par slår derfor et langt
+Hints, ruteanalysen og graden vælger det hvis-så med mindst indsats (`whatIfCost` i `tutor.js`, gradens led, som
+intet hjælpemiddel ændrer): genkendelse + længden af hele ræsonnementet (de skridt, det bygger på, antagelsen og
+kædens relevante skridt) + prisen pr. skridt + teknikkerne inde i kæden + hukommelse (`mem`). Et kort hvis-så med et par slår derfor et langt
 med enkle tal. Hvis-så med teknikker, der konkurrerer, søges kun med teknikker op til tripler indeni og kun så langt,
 at de kan blive kortere end det bedste andet. Et skridt i et hvis-så med teknikker, der giver en modstrid med det
 samme, tages først i de første tre skridt, så det korte ræsonnement findes.
@@ -90,7 +146,7 @@ I ruteanalysen er de fire slags ét trin, når et træk sammenlignes med det let
 ## Det næste tal efter pris (25. nov. 2026)
 
 Den simulerede løser tager ikke længere den letteste teknik først. Den tager den billigste vej til et tal, prissat med
-`whatIfCost` (de samme led som `stepEffort` "som du plejede at spille": genkendelse, længde, teknikker indeni,
+`whatIfCost` (de samme led som `stepEffort` uden blyant: genkendelse, længde, teknikker indeni,
 hukommelse). Den prøver stadig teknikkerne fra den letteste, men når en vej er fundet, søges der i sværere teknikker, så
 længe deres bund (metoden ved sin korteste) er under vejens pris. Trin, der kun fjerner muligheder, bruges helt og søges
 videre derfra (som før), og hvor de fører hen, sammenlignes med sværere teknikker, der giver et tal direkte. En vejs pris
@@ -99,7 +155,10 @@ indtil tiderne støtter den. Hvis-så-søgningerne får den fundne pris som loft
 kørslerne stoppes ved cirka det dobbelte af de led, de har råd til. JS og Java gør det samme, og paritetstesten dækker det.
 
 **Regionsformer:** et felt, der rører alle felter i en region én mindre end dets egen, er en single af sin egen slags
-(`shape`, score 0,5, teknik 0). Den bygger ikke på noget på pladen, så den har ingen afhængigheder i hvis-så-kæder.
+(`shape`, score 0,5). Den bygger ikke på noget på pladen, så den har ingen afhængigheder i hvis-så-kæder. Siden 15.
+dec. 2026 er den en metode for sig i singlernes enhed (teknik 20, `regionShape`), med den nøgne singles pris og `naked`
+(gradens andel af nøgne skridt tæller den med), så graderne flyttede sig ikke; den har sit eget navn i hints og en side i
+guiden. Før blev den talt som en nøgen single (teknik 0).
 
 **Det blandede par (26. nov. 2026):** et nøgent pars mål deles efter, hvordan de ser de to felter. Et mål, der rører
 begge eller ligger i region med begge, hører til det almindelige par (teknik 3, niveau 3). Et mål, der ser det ene felt
@@ -128,7 +187,7 @@ testopgaver rykkede fra 7,3 til 7,2, fordi den korteste kæde fundet først gav 
 **Krogen (28. nov. 2026):** et felt x, der rører alle felter i en region på nær ét, y, mens x's egen region ikke er
 større, har samme tal som y: x's tal er et, regionen har, og alle andre pladser dér rører x. Hver beholder kun de
 muligheder, den anden har. Metode 17 i nabo-eliminationens enhed (kode 2), kun Suguru; parrene følger af formerne, så
-begge tutorer (og Javas bedømmer) lister dem én gang per plade. Talt før den kom med: med kun singler giver den et tal
+begge tutorer lister dem én gang per plade. Talt før den kom med: med kun singler giver den et tal
 ved 286 af 930 grundlæggende trin i én spillers 243 opgaver, og den gjorde en kæde eller et hvis-så unødvendigt ved 45
 af 226 svære trin i testopgaverne (9 af 113 i spillerens). Dens genkendelse er nabo-eliminationens (0,6): fittet på de
 128 spil uden blyant var 0,469 ved 0,6 og 0,475 ved 2,2, så tiderne kan ikke skelne, og den er lige så hurtig at få øje
@@ -141,8 +200,7 @@ af teknik-numre.
 Sudoku beholder dem inde i sine kæder indtil videre). XY-Wing (18, enhed 7) er kæden med to muligheder med tre stærke
 led, tre felter; kæden med to muligheder (8) starter så ved fire i Suguru (med to er det et par, fundet tidligere).
 W-Wing (19, enhed 8) er den blandede kæde i én form: x=y i et felt med mulighederne x og y, y mellem sine to pladser i en
-region, y=x i et andet felt med de samme muligheder (`isWing` i tutor.js, `isW` i Javas bedømmer, som beholder kædens
-vej). Den blandede kæde (9) udelader den form i tutoren, så et trin ikke listes to gange. Vægt 21 og 23, mellem
+region, y=x i et andet felt med de samme muligheder (`isWing` i begge tutorer, ud fra kædens vej). Den blandede kæde (9) udelader den form i tutoren, så et trin ikke listes to gange. Vægt 21 og 23, mellem
 kædernes (20, 22, 24); genkendelse som deres kæder. I 253 testopgaver bruger løseren XY-Wing 14 gange og W-Wing én gang;
 4 grader rykkede 0,2–0,3 ned. Før de kom med var tallene: XY-Wing gav et tal, hvor den korte kæde ikke gjorde, ved 4 af
 113 svære trin i én spillers spil (14 af 226 i testopgaverne), W-Wing ved 5 (11).
@@ -172,15 +230,16 @@ Den har tre dele:
   spørger `TT.name`, `TT.lower` (navnet inde i en sætning), `TT.info`, `TT.tip`, `TT.label` og `TT.desc`.
 
 `gen.py` skriver tabellen og `techs.js` (spørgsmålene, `TT`) ind i begge `gradew.js`, og de samme data som konstanter
-ind i `SuguruGrade.java` (med `rank`, `harder`, `max` og resten skrevet i hånden ved siden af). Reglen: **en kode er et
+ind i `SuguruGrade.java` (med `rank`, `harder`, `max` og resten skrevet i hånden ved siden af), også Sugurus navne og
+tekster med deres dansk fra `da.js`, så hæftet kalder en teknik det samme som appen. Reglen: **en kode er et
 navn, ikke en plads.** Ingen kode sammenligner koder som tal; den spørger tabellen: `TT.rank`, `TT.harder`, `TT.beyond`
 (sværere end de enkle tal), `TT.max`, `TT.list("train")`, `TT.family`, `TT.rung`, og `TT.num` for det tal, spilleren
 ser (enhedens plads i spillets rækkefølge). Gemte data (spil, øvelser, kampagne, træning) beholder koderne, så en ny
-enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan.
+enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan, i apperne og i `java/src`.
 
 **Tilføj en teknik:**
 - *En variant af en, spilleren allerede kender:* en ny metode (det næste nummer) i den enheds `methods` med dens
-  tekster, en finder i tutoren (`FIND` i tutor.js; i Java `find` i tutoren og bedømmeren) og dens række i
+  tekster, en finder i tutoren (`FIND` i tutor.js, `find` i SuguruTutor.java) og dens række i
   `weights.json`.
 - *En ny enhed:* den næste ledige kode (15 og op), sat ind i listen, hvor den hører til, med sit bånd og sine tekster
   per spil (og `train`, hvis den trænes); `gen.py` afviser en enhed uden dem. Derefter det danske
@@ -188,21 +247,28 @@ enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan
 - **Én løser i JS:** tutoren finder skridtene til hints, ruten og graden, og dens stige (`rate`) fortæller generatoren,
   om en plade kan løses op til et mål. En opgaves teknik er den sværeste på dens billigste vej (`grade.tech`, `techOf`
   i grade.js), så navnet, det gemte spil og "kræv en teknik" er enige med hints. Sugurus egen bedømmer (omkring 500
-  linjer) forsvandt 28. nov. Java genererer stadig med sin bedømmer; dens grader passer med appens på 253 opgaver.
+  linjer) forsvandt 28. nov., Javas 15. dec.: Java genererer med samme stige (`SuguruTutor.rate`), så samme frø giver
+  samme opgave i begge (paritetstesten, nedenfor).
 
 ## Sådan kalibreres
 
 1. Eksportér statistikken fra appen (Indstillinger, «Eksportér statistik») og læg filen et sted uden for repoet.
 2. `node tools/grade/features.js eksport.json > spil.csv`
    Én linje pr. spil med tid, hjælp, blyantsbrug, begge grader og hvert led i det tungeste skridt med og uden blyant.
-   Opsummeringen (stderr) viser, hvor godt graden følger log(tid) for rene spil, delt efter blyantsbrug.
+   Opsummeringen (stderr) viser, hvor godt graden følger log(tid) for rene spil, delt efter blyantsbrug, og det samme
+   for alle hjælpemiddel-modeller side om side. `node tools/grade/fitprice.js eksport.json` tilpasser `price`-modellens
+   priser og tjekker dem på spil, de ikke blev tilpasset på; den foreslår `aidPrice` og ændrer ingen fil.
 3. Prøv et forslag uden at røre appen: kopiér `weights.json`, ret tallene, og kør
    `node tools/grade/features.js eksport.json --weights forslag.json > /dev/null`. Sammenlign opsummeringerne.
 4. Når spil med registreret blyant er kommet til, kan `diff` tilpasses direkte (forskellen mellem spil med og uden
-   blyant på samme slags opgaver), og `anchor` kan rettes, hvis den blandede måde at spille på ændrer sig.
+   blyant på samme slags opgaver).
 5. Når et forslag er bedre: ret `weights.json`, hæv `fit` (så gemte spil og opgaver regrades), og kør
    `python3 tools/grade/gen.py`.
-6. Kør paritetstesten, så JS og Java stadig giver samme grad og samme træk for hvert skridt.
+6. Kør paritetstesten, så JS og Java stadig giver samme grad og samme træk for hvert skridt:
+   `node tools/grade/parity.js 60` (kræver Java; JAVA_HOME eller `java` på PATH). I 60 sekunder laver den opgaver med
+   appens kode, størrelser fra 5×5 til 8×8 og hver teknik som mål, og sammenligner Javas svar linje for linje: opgaven
+   lavet fra samme frø, stigen op til målet og op til toppen (niveau og træk per metode) og graden med hvert skridts
+   træk. Den slutter med 1 ved enhver forskel.
    `python3 tools/grade/gen.py --check` fejler, hvis en af filerne ikke svarer til `weights.json`.
 
 Et nyt træk kræver kode: beregn det i `build` i begge tutorer (eller i `solveProfile`, hvis det går på tværs af

@@ -8,7 +8,7 @@ function loadPuzzle(p, saved, opts = {}) {
   hint = null;
   if (!p.maxRegion) p.maxRegion = 5;
   NOTE_POS = notePos(p.maxRegion);
-  if (!p.grade || !p.grade.hard || p.grade.load === undefined || p.grade.fit !== GW.fit || !p.grade.lv) {
+  if (!gradeCurrent(p.grade)) {
     const st = solveProfile(tutor, p.givens);
     p.grade = st ? gradeFromSteps(st) : null;
   }
@@ -54,6 +54,7 @@ function loadPuzzle(p, saved, opts = {}) {
           moves: [],
         };
   if (!meta.moves) meta.moves = [];
+  autoLoad(saved && saved.autoX); // Autopencil: your crossings, and the marks if it is on (autopen.js)
   if (!p.code) p.code = encodePuzzle(p);
   setMsg("", "");
   renderHint();
@@ -61,7 +62,7 @@ function loadPuzzle(p, saved, opts = {}) {
 }
 function saveCurrent() {
   if (!P) return;
-  store.set("current", { puzzle: P, entries, notes, chain: chainEmpty() ? undefined : chainState, sup: supSave(), elapsed: elapsed(), solved, meta, stop: clockStop || undefined });
+  store.set("current", { puzzle: P, entries, notes, chain: chainEmpty() ? undefined : chainState, autoX: autoSave(), sup: supSave(), elapsed: elapsed(), solved, meta, stop: clockStop || undefined });
 }
 function recordGame(won) {
   if (!P || !meta) return;
@@ -72,22 +73,16 @@ function recordGame(won) {
     rows: P.rows,
     cols: P.cols,
     maxRegion: P.maxRegion,
-    level: P.grade ? P.grade.band : TT.band(techOf(P)), // the ordinary grade (with pencil)
+    // the grade with and without pencil, and with Suppose when it was used (grade.js gradeFields)
+    ...(P.grade ? gradeFields(P.grade, meta.sups) : { level: TT.band(techOf(P)), value: TT.band(techOf(P)), np: null, npk: null, npl: null, peak: null, load: null, nHard: null }),
     tech: techOf(P),
     scale: 2,
     fit: GW.fit,
-    np: P.grade && P.grade.np ? P.grade.np.value : null, // the grade without pencil
-    npk: P.grade && P.grade.np ? P.grade.np.peak : null, // and its peak and load
-    npl: P.grade && P.grade.np ? P.grade.np.load : null,
     pen: meta.pen || 0, // number of pencil notes written in the game (0 = played without pencil)
     col: meta.col || undefined, // colours put on (chains.js): the aid "colours" (core.js aidOf)
     sups: meta.sups || undefined, // times Suppose was used (suppose.js): the aid "Suppose"
-    sg: meta.sups && P.grade && P.grade.sg != null ? P.grade.sg : undefined, // the grade with Suppose (grade.js)
+    auto: meta.auto || undefined, // Autopencil was on (autopen.js): its own aid on the record, counted as the pencil
     penOn: noPen() || meta.trial ? undefined : 1, // the setting "with pencil": the game counts as with pencil, notes or not
-    peak: P.grade ? P.grade.peak : null,
-    load: P.grade ? P.grade.load : null,
-    nHard: P.grade ? P.grade.nHard : null,
-    value: P.grade ? P.grade.value : TT.band(techOf(P)),
     ms: elapsed(),
     hints: meta.hints,
     hintTechs: meta.hintTechs.slice(),

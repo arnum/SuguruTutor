@@ -29,6 +29,7 @@ const GUIDE_TEXT = {
   // why
   only: tr("The blue numbers rule out all the others. Only {v} is left."),
   place: tr("The blue {v}s rule out the rest of the outline. This is the only place left for {v}."),
+  shape: tr("The ringed cell touches every cell of the outlined region. That region holds 1 to {n}, so the ringed cell is none of those, and in its own region only {v} is left."),
   neighbourWhy: tr("{d} must go in one of the blue cells. The yellow cell sees them both, so it cannot be {d} either way."),
   nookWhy: tr("The arrow starts in a cell that sees all of the outline except one cell. Its own region is no bigger, so its number is in the outline too, and fits only in that one cell."),
   nookSo: tr("So the two are the same number. The first can only be {a} or {b}, so the yellow one loses the rest."),
@@ -74,6 +75,10 @@ const GUIDE_TEXT = {
 const GUIDE_WORDS = {
   nakedSingle: [tr("A cell with only one number left."), GUIDE_SU ? tr("Cells in small regions, and cells with many numbers around them.") : tr("Cells whose row, column and box are nearly full.")],
   hiddenSingle: [tr("A number with only one place left."), GUIDE_SU ? tr("The highest numbers in a region, 4 and 5: they have the fewest places.") : tr("A number that is already in many rows and columns. Scan one box at a time.")],
+  regionShape: [
+    tr("A cell that is its region's largest number, whatever else is on the board."),
+    tr("A cell that touches every cell of a region one smaller than its own: in the bend of a region that wraps around a small one, or beside a short straight one."),
+  ],
   neighbour: [
     tr("Wherever the number lands, it blocks the same cell."),
     GUIDE_SU ? tr("A number with two places close together in a region, and regions of two cells.") : tr("A box where a number only fits in one row or column, or a row or column where it only fits in one box."),

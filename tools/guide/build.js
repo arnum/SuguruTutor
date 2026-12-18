@@ -45,7 +45,7 @@ function pictures(id, h) {
   const all = (o) => Object.values(o || {}).reduce((a, x) => a | x, 0);
   if (!v) {
     add("answer", {});
-    add(id === "nakedSingle" ? "only" : "place", L(last, { target: [] }));
+    add(id === "nakedSingle" ? "only" : id === "regionShape" ? "shape" : "place", L(last, { target: [] }), { n: h.v - 1 });
     return out;
   }
   // a chain: its two ends, then what ties them together, each way on its own, and what is left when one of the ends is

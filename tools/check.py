@@ -77,15 +77,17 @@ def check_generated():
 
 # Expressions that hold a technique code. Their order is the table's, so they are compared with TT (harder, max, rank, ...),
 # never with <, >, <=, >= or by subtraction. A line that must (an old numbering, say) says why with "numeric:" in a comment.
-TECH = r"(?:moveLevel\([^()]*\)|\b(?:\w+\.)?(?:L|tech|direct|avail|must|startAt|hardestLevel)\b|rating\.level|TT\.code\([^()]*\))"
+TECH = r"(?:moveLevel\([^()]*\)|\b(?:\w+\.)?(?:L|tech|direct|avail|must|startAt|hardestLevel|hardL)\b|rating\.level|TT\.code\([^()]*\))"
 OP = r"(?:<=|>=|<(?!=)|>(?!=)|(?<![-+])-(?![-=>]))"
 # a technique on either side of an order comparison (the other side a number, another technique or a name holding one)
 NUMERIC = [re.compile(TECH + r"\s*" + OP + r"\s*[\w(]"), re.compile(r"[\w)]\s*" + OP + r"\s*" + TECH)]
 
 
 def check_numeric():
+    """the apps' scripts and the Java (its comments and strings are written as in JS, so the same blanking does)"""
     hits = []
-    for f in app_js():
+    java = [os.path.join("..", "java", "src", f) for f in sorted(os.listdir(os.path.join(ROOT, "java", "src"))) if f.endswith(".java")]
+    for f in app_js() + java:
         raw = open(os.path.join(WEB, f), encoding="utf-8").read().split("\n")
         for i, line in enumerate(strip_js("\n".join(raw)).split("\n")):
             if "numeric:" in raw[i]:
@@ -93,7 +95,7 @@ def check_numeric():
             for p in NUMERIC:
                 m = p.search(line)
                 if m:
-                    hits.append(f"{f}:{i + 1} {m.group(0)}")
+                    hits.append(f"{os.path.relpath(os.path.join(WEB, f), ROOT)}:{i + 1} {m.group(0)}")
                     break
     report(not hits, "no technique code put in order as a number", "; ".join(hits[:6]))
 
@@ -282,7 +284,7 @@ def one_app(b, url, game):
     # export → import on a new device → export
     e1 = A.evaluate("JSON.stringify(dataExport())")
     B = page(b, url, errs, game + " (new device)")
-    B.evaluate("(t) => { dataImport(JSON.parse(t)); regradeOld() || statReset(); }", e1)
+    B.evaluate("(t) => { dataImport(JSON.parse(t), (g) => typicalTimes(isMicro(g))); regradeOld() || statReset(); }", e1)
     wait(B, "!REGRADING && !!statRec()", 120)
     a, c = json.loads(e1), json.loads(B.evaluate("JSON.stringify(dataExport())"))
     same = []

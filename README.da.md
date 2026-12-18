@@ -43,6 +43,7 @@ web/
     js/replay.js   gennemgang af et færdigt spil træk for træk, med det hint spillet ville have givet ved hvert
     js/chains.js   farverne: to overstregningstuscher til blyantsmærker og felter
     js/suppose.js  Antag: prøv et tal i et lag, du selv afslutter (holder ikke, behold, begge veje, forkast)
+    js/autopen.js  Autoblyant: blyantsmærkerne følger tallene på pladen (en kontakt i blyantens bjælke)
     js/trytask.js  hvis-så, kæder og begge veje som forsøg at øve på: hvad der følger, hvad der strider, hvad begge tager
     js/traingen.js finder øvelsespositioner (kører i workeren); js/train.js træningen: sættene, trinene,
                    opgaverne, træningsskærmen
@@ -152,23 +153,25 @@ De danske navne på valgene (`--antal`, `--str`, `--grad`, `--ud` …) virker st
 
 | Fil | Indhold |
 |---|---|
-| `SuguruEngine.java` | regioner, løser, teknik-rater og generator (appen vurderer nu med sin tutor) |
-| `SuguruTutor.java` | det letteste næste tal (samme logik som `shared/js/tutor.js`) |
-| `SuguruGrade.java` | sværhedsgrad (samme beregning som `shared/js/grade.js`) |
+| `SuguruEngine.java` | regioner, løser og generator (den spørger tutorens stige, som appen) |
+| `SuguruTutor.java` | det letteste næste tal og stigen (samme logik som `shared/js/tutor.js`) |
+| `SuguruGrade.java` | sværhedsgrad (samme beregning som `shared/js/grade.js`) og teknik-tabellen med dens navne (genereret) |
 | `SuguruCode.java` | opgavekoder |
 | `SuguruText.java` | hæftets og konsollens tekster: engelsk i koden, dansk i en tabel |
 | `SuguruBook.java` | hæfte til print; alle valg står øverst i filen |
 
 Kilderne er UTF-8. Byggescriptet oversætter med `-encoding UTF-8`, så æ, ø og å virker på alle systemer.
+`node tools/grade/parity.js 60` (kræver Java) laver opgaver med appens kode i 60 sekunder og tjekker, at Java laver de
+samme, løser dem på samme måde og giver hvert skridt samme grad.
 
 ## Sværhedsgraden
 
 Tallet måler indsats, ikke hvilken teknik der bruges. En menneskelig løsning simuleres, og hvert skridt får en indsats
 ud fra genkendelse, hukommelse, længde og overblik. Opgavens tal er **top** (det tungeste skridt) plus et tillæg for
-**mængde** (hvor mange tunge skridt der er). Der er fire tal pr. opgave: med blyant, uden blyant, med Antag (kæderne og
-hvis-så rykker halvvejs mod teknikken et trin lavere) og "som du plejede" for gamle spil, hvor det ikke vides. Et spil
-tæller med graden for det mest, det brugte af pladens redskaber: intet eller farver, blyanten, Antag. Kun et hint gør et
-spil til "med hjælp". Graden kan gå over 10; niveau 9 dækker alt fra 9 og op.
+**mængde** (hvor mange tunge skridt der er). Der er tre tal pr. opgave: uden blyant, med blyant og med Antag (kæderne og
+hvis-så rykker halvvejs mod teknikken et trin lavere). Gamle spil, hvor blyantbrug ikke vides, tæller uden blyant. Et spil
+tæller med graden for det mest, det brugte af pladens redskaber: intet eller farver, blyanten (eller Autoblyant, der
+gemmes som sin egen hjælp, men tæller som blyanten), Antag. Kun et hint gør et spil til "med hjælp". Graden kan gå over 10; niveau 9 dækker alt fra 9 og op.
 
 Vægtene står i `tools/grade/weights.json` (Suguru) og `tools/grade/sudoku.json` (Sudoku).
 `python3 tools/grade/gen.py` skriver dem ind i `web/suguru/js/gradew.js`, `web/sudoku/js/gradew.js` og
