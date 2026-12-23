@@ -5,7 +5,7 @@
 const fs = require("fs"), path = require("path"), WEB = path.join(__dirname, "../../web/");
 const PROF = process.env.PROF || WEB + "suguru/js/statprof.js";
 function load() {
-  return require("../lib/load").load("suguru", "return {TT, SM, SK, STAT_REF, smProfile, smRef, smSkill, smFacts, statRecNew, statAddGame, smSpreadOf};", { replace: { "suguru/js/statprof.js": PROF } });
+  return require("../lib/load").load("suguru", "return {TT, SM, SK, STAT_REF, smProfile, smRef, smSkill, smModeAim, smFacts, smImprovised, smUsual, statRecNew, statAddGame};", { replace: { "suguru/js/statprof.js": PROF } });
 }
 const M = load(), TT = M.TT, PROFILE = M.smProfile("none"), P = PROFILE.puzzles; // the simulated players play without pencil
 if (process.env.SKILL_MODEL) M.SK.model = process.env.SKILL_MODEL;
@@ -316,26 +316,64 @@ for (const [nm, sh, sp] of [["steady", 0.6, 0.9], ["erratic", 1.2, 0.9], ["spott
   const sh = M.statAddGame(R1, gHint), sf = M.statAddGame(R2, gFind);
   check("hint after a 2-minute struggle vs finding it then: Performance", `${sh.perf} vs ${sf.perf}`, sh.perf <= sf.perf, "hint <= find");
 }
-// 12. steadiness per technique (SM.STEADY): after n finds of its own, an ordinary player (finds shaped as the exports'
-// at sigmaHard 1.1) is called steady or hit-or-miss at most 1 in 10 times each way, and "getting steadier" when nothing
-// changed at most 1 in 10 times; a steady (0.6) and an erratic (1.7) player are named so more often than not
-{
-  const S = M.SM.STEADY, r = rng(77), K = 3000, draws = (sig, n) => Array.from({ length: n }, () => hardDraw(r, sig));
-  let st = 0, hm = 0, s6 = 0, s17 = 0, nar = 0;
-  for (let k = 0; k < K; k++) {
-    const a = M.smSpreadOf(draws(1.1, S.n));
-    if (a <= S.lo) st++;
-    if (a >= S.hi) hm++;
-    if (M.smSpreadOf(draws(0.6, S.n)) <= S.lo) s6++;
-    if (M.smSpreadOf(draws(1.7, S.n)) >= S.hi) s17++;
-    if (M.smSpreadOf(draws(1.1, S.n)) <= S.lo && M.smSpreadOf(draws(1.1, S.n)) >= S.mid) nar++;
-  }
-  check(`steadiness: an ordinary player called steady after ${S.n} finds`, st / K, st / K <= 0.1, "<= 0.1");
-  check(`steadiness: an ordinary player called hit-or-miss after ${S.n} finds`, hm / K, hm / K <= 0.1, "<= 0.1");
-  check("steadiness: a steady player (0.6) called steady", s6 / K, s6 / K >= 0.6, ">= 0.6");
-  check("steadiness: an erratic player (1.7) called hit-or-miss", s17 / K, s17 / K >= 0.5, ">= 0.5");
-  check("steadiness: getting steadier, when nothing changed", nar / K, nar / K <= 0.1, "<= 0.1");
+// 12. a player who never struggles: two easy games a day at grade 2.5 to 3.5 for a year (the curve has nothing but the
+// typical player's games to hold it), then one struggle, and 200 harder games after it
+if (M.SK.model === "struggle") {
+  const DAY = 86400, sg = [], skill = () => M.smSkill({ sg }, false, "none", "struggle"), aim = (m) => M.smModeAim(skill(), m).grade;
+  const add = (i, grade, help) => sg.push([1.7e9 + (i * DAY) / 2, grade, "6x6", help, [["P", 60, help]], help ? [] : [1]]);
+  for (let i = 0; i < 730; i++) add(i, 2.5 + (i % 11) / 10, 0);
+  check("a year of easy games (2.5 to 3.5) without a struggle: Relax's grade", aim("relax").toFixed(1), aim("relax") <= 6.5, "at most 3 grades over them");
+  check("  ... and no Skill", skill().grade, skill().grade == null, "none before a struggle");
+  add(730, 3.4, 1);
+  for (let i = 731; i < 931; i++) add(i, 4 + (i % 5) / 10, 0);
+  check("  ... then a struggle, and 200 harder games without one: Skill is still there", skill().grade == null ? "none" : skill().grade.toFixed(2), skill().grade != null, "shown");
 }
-
+// 13. games on the line between a struggle and none: a game with ordinary steps moves your usual by a few seconds, and
+// turns none of them over (22 Dec. 2026: on the real record four such games moved the level 0.41 up and 0.37 down again)
+if (M.SK.model === "struggle") {
+  const sg = [], skill = () => M.smSkill({ sg }, false, "none", "struggle");
+  const add = (i, grade, steps, help = 0) => sg.push([1.7e9 + i * 43200, grade, "6x6", help, steps.map((t) => ["P", t, help]), []]);
+  for (let i = 0; i < 80; i++) add(i, 4.5 + (i % 9) / 4, [60 * Math.pow(4, (i % 11) / 10)], i % 6 === 3 ? 1 : 0);
+  const u = skill().usual("6x6");
+  for (let i = 0; i < 6; i++) add(80 + i, 6, [M.SK.LONG * u * (0.99 + i / 250)]); // six games a hair from the line
+  let mx = 0;
+  for (let i = 0; i < 12; i++) {
+    const a = skill().level;
+    add(86 + i, 5, i % 2 ? [60, 61, 62] : [200, 210, 220]); // now a quick game, now a slow one, none of them a struggle
+    mx = Math.max(mx, Math.abs(skill().level - a));
+  }
+  check("six old games on the line, then quick and slow ones by turns: the level's largest move", mx, mx <= 0.15, "<= 0.15 grade");
+}
+// 14. improvised games (in every fourth cell two wrong numbers before the right one, the hard steps guessed in 2 seconds) say
+// nothing of what you can prove: Skill, the techniques and your usual times stay as they were. An error is not
+// improvising: not one number in 20 wrong by mistake, nor one error with a trail of 12 wrong numbers, each mended once
+{
+  const pl = base(), R = M.statRecNew(), r = rng(21), list = [];
+  const add = (g) => (list.push(g), M.statAddGame(R, g));
+  // wrong(k): how many wrong numbers the k'th cell gets before its right one
+  const withWrong = (g, wrong, guess) => {
+    const moves = [];
+    g.moves.filter((m) => m.cls !== "wrong").forEach((m, k) => {
+      for (let j = 0; j < wrong(k); j++) moves.push({ cls: "wrong", c: k, dt: 2000 });
+      moves.push(Object.assign({}, m, { c: k }, guess && m.avail > 2 ? { cls: "easy", dt: 2000 } : {}));
+    });
+    return Object.assign(g, { moves });
+  };
+  let called = 0;
+  for (let i = 0; i < 150; i++) {
+    const g = withWrong(makeGame(pl, pickPuzzle(r, 3, 7.5), i, 3000 + i), i % 2 ? () => (r() < 0.05 ? 1 : 0) : (k) => (k >= 5 && k < 17 ? 1 : 0));
+    called += M.smImprovised(g) ? 1 : 0;
+    add(g);
+  }
+  const what = () => JSON.stringify([M.smSkill(R, false).grade, R.tech, M.smUsual(list)]), was = what();
+  let missed = 0;
+  for (let i = 150; i < 190; i++) {
+    const g = withWrong(makeGame(pl, pickPuzzle(r, 4, 7.5), i, 3000 + i), (k) => (k % 4 === 1 ? 2 : 0), true);
+    missed += M.smImprovised(g) ? 0 : 1;
+    add(g);
+  }
+  check("errors that were mended, one by one or 12 in a trail: games called improvised", `${called} of 150`, called === 0, "none");
+  check("40 improvised games: Skill, the techniques and your usual times", what() === was ? "unchanged" : "changed", what() === was && !missed, "unchanged");
+}
 for (const r of results) console.log(r[0], "|", r[1], "|", r[2], "|", r[3]);
 console.log(results.filter((r) => r[0] === "PASS").length + "/" + results.filter((r) => r[0] !== "MEASURE").length + " pass");

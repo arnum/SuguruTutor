@@ -1,8 +1,9 @@
-// Service worker: makes the app available offline.
-// Its own files are fetched from the network first (at most 3 seconds), so changes show at once; without a network the stored copy is used.
-// The build comes in the address (sw.js?b=<build>, from shared/js/build.js), and the offline storage is named after it.
-// A new build is a new address, so the browser installs this worker again and stores a fresh copy of every file.
-const BUILD = new URL(location.href).searchParams.get("b") || "dev";
+// Service worker for Suguru (suguru/): a build is served as a whole, from the phone, with or without a network.
+// A new build is stored next to the old one, every file or none, and takes over when the app says so (home.js takeBuild: on the
+// home screen, with nothing going on). Never file by file: an old page with a new script does not start (23 Dec. 2026: before,
+// each file came from the network when it answered in time, else from the phone).
+// tools/files.py writes this from web/shared/js/build.js
+const BUILD = "2026-12-23a";
 const CACHE = "suguru-" + BUILD;
 const FONTS = "suguru-fonts";
 // tools/files.py writes this from web/files.json
@@ -21,6 +22,7 @@ const SHELL = [
   "./js/gradew.js",
   "./js/statref.js",
   "./js/statprof.js",
+  "../shared/js/kit.js",
   "./js/engine.js",
   "../shared/js/tutor.js",
   "../shared/js/grade.js",
@@ -32,6 +34,7 @@ const SHELL = [
   "../shared/js/skill.js",
   "../shared/js/perf.js",
   "../shared/js/curios.js",
+  "../shared/js/character.js",
   "../shared/js/trytask.js",
   "../shared/js/traingen.js",
   "../shared/js/data.js",
@@ -70,12 +73,15 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) => c.addAll(SHELL))
-      .then(() => self.skipWaiting()),
-  );
+  // straight from the server, past the browser's own cache
+  const all = caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" }))));
+  // up to 2026-12-18b the worker (sw.js?b=<build>) could mix two builds, and a page that does not start says nothing: such a one
+  // is replaced at once
+  const was = self.registration.active;
+  e.waitUntil(was && was.scriptURL.includes("?b=") ? all.then(() => self.skipWaiting()) : all);
+});
+self.addEventListener("message", (e) => {
+  if (e.data === "go") self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
@@ -83,12 +89,9 @@ self.addEventListener("activate", (e) => {
     caches
       .keys()
       // only Suguru's own old caches (also those from before the move to suguru/): Sudoku has its own (sudoku-…)
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("suguru-") && k !== CACHE && k !== FONTS).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("suguru-") && k !== CACHE && k !== FONTS).map((k) => caches.delete(k)))),
   );
 });
-
-const timeout = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -115,20 +118,11 @@ self.addEventListener("fetch", (e) => {
 
   e.respondWith(
     (async () => {
-      const c = await caches.open(CACHE);
-      try {
-        // revalidated with the server (no-cache), so a new build.js is seen at once rather than after the browser's own cache
-        const fresh = req.mode === "navigate" ? req : new Request(req, { cache: "no-cache" });
-        const r = await Promise.race([fetch(fresh), timeout(3000)]);
-        if (r.ok) c.put(req, r.clone());
-        return r;
-      } catch (err) {
-        return (
-          (await c.match(req, { ignoreSearch: true })) ||
-          (req.mode === "navigate" ? await c.match("./index.html") : null) ||
-          Response.error()
-        );
-      }
+      const c = await caches.open(CACHE),
+        hit = await c.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      // not one of the build's files: from the network; without one, any address here opens the app
+      return fetch(req).catch(async () => (req.mode === "navigate" && (await c.match("./index.html"))) || Response.error());
     })(),
   );
 });

@@ -14,10 +14,12 @@ wait for one (in the Sudoku app: Settings → Data → Export statistics).
 | Mixed pair and mixed triple price | about 30 finds of each | 13 and 11 | their training boards (since 11 Dec.); the campaign |
 | Campaign rating numbers | about 20 campaign boards | 10 | the campaign |
 | Timed trial limit per size | about 10 trials on each size | 20 boards, all 6×6 | since 9 Dec. larger boards come with the level: 7×7 from level 5, 8×8 from 7 (your hardcore level is 4.5) |
-| Steadiness bars | other players' exports | 479 games of yours; pairs (0.64) and the single-number what-if (0.68) now read steady, the others not yet (triples 0.86, single-number chain 1.14, bivalue chain 1.12) | other players |
 | Hint constants (statistics) | about 30 games with a hint since 27 Nov. | 20 | comes by itself |
-| Modes: a step rule that follows difficulty | games from other levels | your games only (Skill 6.5) | other players' exports |
-| Skill's struggle threshold: a sanity check | the level at or up to a grade above the grades you choose (14 days) | level 6.6, you choose 5.7 (36 games): holds | comes by itself |
+| Modes: a step rule that follows difficulty | games from other levels | your games only (Skill 6.0) | other players' exports |
+| Skill's struggle threshold: a sanity check | the level at or up to a grade above the grades you choose (14 days) | level 6.0, you choose 5.7 (36 games): holds | comes by itself |
+| When a game is improvised | games from somebody who guesses | none (simulated ones only) | another player's export |
+| The character sheet's two waiting rows | a few other players' games | yours only | other players' exports |
+| Your normal in the first games: the spread | the first 16 games of several players | your record, started at many places | other players' exports |
 | Suppose's price in the grade | about 30 games played with Suppose | 5 | play with Suppose on hard puzzles |
 | What the pencil saves in the grade | about 30 clean games played with pencil, a third of them chains or what-ifs | 1 since 20 Nov. | play with pencil on hard puzzles |
 
@@ -165,11 +167,31 @@ Ideas from how others grade, run on the exports.
   usual; your usual and the curve from your `TOP` = 100 hardest games; the level where 1 game in 4 has one (`Q`); a
   game counts half after 30 days (`HALF`, for speed too); Relax where 1 game in 10 has a struggle, Challenge where 1 in
   3 has (`SK.MODES`). `LONG` sets the level most: on the exports of 17 Dec. 4.4 at 2 ×, 6.3 at 3 ×, 7.1 at 4 ×.
+- **How sharp that line is** (`EDGE` = 6, 22 Dec.) is set by judgement and matters little: on your record the level is 5.93
+  at 4, 6.03 at 6 and 6.11 at 12, and its largest move 0.15 or 0.16 at all of them. Nothing to settle unless the level
+  starts to jump again.
 - **The curve's width** (`WIDTH` = 2.7 grades from 1 in 4 to 3 in 4, 18 Dec.) is fitted on your record (all 240
   games, the middle and the width together: 2.71) and then fixed: 100 games do not hold a width of their own (it
   wandered from 1.5 to 2.7 between your 160th and 240th game). It sets the modes' distances (Relax 1.35 under the
   level, Challenge 0.50 over it) and the estimate above your games. Refit it when the record has doubled, and from
   other players' exports to see whether it is a player's or the grade scale's.
+- **The typical player the curve starts from** (`START`: comfortable up to grade 3.5, counting as 3 games, 22 Dec.) is a
+  guess: 3.5 is the grade the app starts new players at, and 3 keeps one game from moving a new Skill by more than half
+  a grade (0.45 at most in your first 60 games; 0.95 without). It costs a strong newcomer time: with a true level of 9,
+  Skill is 2.6 under after 40 games, 1.9 without. First games from other players' exports would set both.
+  Simulated newcomers (about 45 of each kind, 22 Dec.), how often Skill's range holds where they settle (it says 9 in 10),
+  and how far Skill is off (root mean square), after 10 games:
+
+  | Hard steps take, settles at | No typical player | 3 games at 3.5 (now) | 1 game at 3.5 | 3 games at 4.5 |
+  |---|---|---|---|---|
+  | ×1, 6.9 | 80 %, 1.4 | 59 %, 1.7 | 72 %, 1.6 | 62 %, 1.5 |
+  | ×2, 5.9 | 93 %, 1.1 | 76 %, 1.3 | 93 %, 1.2 | 86 %, 1.1 |
+  | ×4, 4.8 | 98 %, 0.9 | 93 %, 0.9 | 98 %, 0.9 | 95 %, 0.8 |
+  | Largest move of your Skill in 60 games | 0.95 | 0.45 | 0.68 | 0.45 |
+
+  The simulated players take their times from your record, so they say how the start works, not where newcomers are.
+  Kept at 3.5 (the user's choice, 22 Dec.), with 4.5 the better one on these players; other players' first games would
+  say whether to move it.
 - **Your hardest `TOP` = 100** (the games your usual and the curve read; what you can do, not what you play), measured
   on your record (18 Dec., `reqs.js`): 50 and 75 are too few (30 games at the level as played move the level −0.32 and
   +0.34, one game up to 0.46 and 0.33); 150 and 200 reach down to where Relax plays (your 150th hardest is at grade 5.4,
@@ -187,6 +209,32 @@ Ideas from how others grade, run on the exports.
   Relax 5.19 and Challenge 7.04. Whether Relax feels like flow and Challenge like a stretch is for you to say after a
   few weeks of each.
 
+### When a game is improvised (`SM.IMPROVISED`, since 22 Dec.)
+- At least 5 cells had a wrong number, and most of them (over half) got a wrong one again. "Most" is what the rule means, not a
+  number set from data; the 5 matters little (from 1 to 6 nearly the same games are caught). Of your 432 games with moves, 33 have
+  5 such cells, and at most half got a wrong one again. Three kinds of simulated guessers over the same puzzles: 72, 74 and 55 %
+  of their games with a wrong number are caught.
+- No real player who improvises has been seen. An export from one would say whether "most" is right for people. Guest mode keeps
+  no games, so it takes a phone of their own.
+
+### The character sheet: two rows that wait for other players
+- **Tide or stream** (long thoughts and then a run, or a steady flow): the puzzle explains 41 % of it, so it takes what is usual
+  for a puzzle. On your record two thirds of the time goes on the slowest tenth of the numbers.
+- **Step by step or ahead** (numbers found after others in your head): 5 in 100 on your record; nothing says yet what is much.
+- Both need a few other players' exports.
+
+### Your normal in the first games: how wide a typical player's spread is
+- Measured on your record as if a new player started at many places in it (games without hints; the starts overlap). The
+  share of games inside a span that says 80 %, with three typical games added to your own:
+
+  | Games | Now | Spread ±0.35 | Spread ±0.7 |
+  |---|---|---|---|
+  | 4–6 | 63 % | 65 % | 78 % |
+  | 7–10 | 71 % | 69 % | 81 % |
+  | 11–16 | 73 % | 72 % | 78 % |
+
+- ±0.7 (in log time: half to double) fits, on one experienced player. A real beginner's first games would settle it.
+
 ### Easy games read quicker against the reference
 - Your hard finds in games of grade 4 read about 0.25 grade quicker against the reference than those in grades 5 and
   6 (exports of 17 Dec.: 1.21 grades over the reference's typical find, against 1.48 and 1.45), so easy games lift speed
@@ -195,13 +243,6 @@ Ideas from how others grade, run on the exports.
   against 1.65 and 1.72) and moved speed from −0.01 to −0.21, so it was not applied: the cause is not the grade term.
   What would settle it: the same comparison on other players' exports, or a term that explains it (where in the game
   the hard step comes, the board's fill).
-
-### Steadiness per technique
-- The bars (`SM.STEADY`: 20 finds, steady up to 0.78, hit-or-miss from 1.65) come from the simulated players, which
-  keep an ordinary player from being called either more than one time in ten. On your 472 games (export of 15 Dec.)
-  nothing is said: pairs 0.92, triples 0.89, single-number chain 1.06, bivalue chain 1.12 are all in between. Check on more games, and on
-  other players' exports, that the words come often enough to be of use; the simulated finds' shape is the exports',
-  the players' spreads (0.6 steady, 1.7 erratic) are guesses.
 
 ### Hint constants
 - `MISS_SEARCH`, `W_WRONG` and the like (the README's "To be set from data"), from exports made after hints became
@@ -213,7 +254,7 @@ Ideas from how others grade, run on the exports.
   by it.
 
 ### The cue factors
-- How much faster a find is when you know which technique to look for (`CUE`), from the training log: the time to the
+- How much faster a find is when you know which technique to look for (not in the code until it is measured), from the training log: the time to the
   find on a training board (`used`; since 11 Dec. 2026, for every technique from pairs up) against game finds of the same
   technique. Only the boards where you find it all count: `st` is a number there, `follow` or `choose` in the first two
   parts of the what-ifs, the chains and both ways (14 Dec. 2026). Needed before campaign and training boards can feed Skill (TODO.md).

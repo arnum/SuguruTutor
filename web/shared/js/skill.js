@@ -5,7 +5,8 @@
 // numbers re-seals the games (statmodel.js smFingerprint). The screens and the tools reach Skill only through:
 //   smSkill(R, band, aid) → { model, grade, lo, hi (90 %), level, speed, ... }: the level is "comfortable up to"
 //   smSkillNow(R, aid): the current Skill with its band, once per state of the record
-//   smPractise(R) → { L, held, steps, found, needs, speed } or null: what to practise next, whatever the model
+//   smCosts(games) → per technique what it costs you: how often you get stuck in it, and the time a game goes on it
+//   smPractise(cost) → { L, share, lost, ... } or null: what to practise next, from that, whatever the model
 //   smGameStruggle(R, end): a game's struggle, for its seal
 //   smModeAim(sk, mode): Relax's and Challenge's grade
 // The models:
@@ -17,26 +18,23 @@ const SK = {
   // The struggle model's numbers (conventions, TUNING.md): a struggle is a game in which a hard step needed help, or
   // took more than LONG × your usual hard step
   LONG: 3,
+  EDGE: 6, // how sharp that line is: a hard step at 2 × your usual counts 0.08 of a struggle, at 2.5 × 0.25, at 3 × half, at 4 × 0.85
   Q: 0.25, // the level ("comfortable up to"): where 1 game in 4 has a struggle
   TOP: 100, // your usual hard step and the curve: from your TOP hardest games (an easy game's hard steps are quicker)
   HALF: 30, // days: a game weighs half for every HALF days before your last game
+  // The curve starts from a typical player's, comfortable up to this grade (the grade the app starts new players at), as
+  // if you had played n such games among your hardest. So the first struggle does not decide everything
+  START: { grade: 3.5, n: 3 },
   WIDTH: 2.7, // the curve's width: the grades from 1 in 4 to 3 in 4 games with a struggle (your record, 18 Dec.)
-  START: 3, // the level before there is a curve
   // The modes' aims (smModeAim): the share of your games with a struggle there (q); where there is a Skill but no curve
   // (the techniques model), the distance (d) from Skill; newgame.js takes d from your usual grade where there is none
   MODES: { relax: { q: 0.1, d: -1 }, challenge: { q: 1 / 3, d: 0.5 } },
 };
 
 // ---------- The techniques model
-function smCompletion(R, c) {
-  const d = (R.tech[c] && R.tech[c].done) || [],
-    k = d.filter((x) => x).length;
-  return { a: k + SM.K_DONE * SM.START_DONE, b: d.length - k + SM.K_DONE * (1 - SM.START_DONE) };
-}
 // Skill's table (the grade profile, STAT_PROFILE) on one aid's grade: { top, puzzles: [[grade, units]] }. It holds each
-// puzzle's grade without pencil, with pencil and with Suppose, so Skill is on the scale of the grade it is set against:
-// a game's seal on the grade of how that game was played, the Statistics page and the modes on the grade you are shown
-// (17 Dec. 2026; before, always the grade with pencil)
+// puzzle's grade without pencil, with pencil and with Suppose, so Skill is on the scale of the grade it is set against: a
+// game's seal on the grade of how that game was played, the Statistics page and the modes on the grade you are shown
 const SM_PROF = {};
 function smProfile(aid = "none") {
   const P = STAT_PROFILE;
@@ -101,10 +99,7 @@ function skTechniques(R, band = true, aid = "none") {
   const mastery = {};
   for (const c of TT.list()) {
     if (smIsBasic(c)) mastery[c] = fl;
-    else if (sp[c]) {
-      const d = smCompletion(R, c);
-      mastery[c] = sp[c].mean * sp[c].conf * (d.a / (d.a + d.b));
-    }
+    else if (sp[c]) mastery[c] = sp[c].mean * sp[c].conf;
   }
   const rep = smRepertoire(mastery, aid),
     w = smWeights(rep, aid),
@@ -121,8 +116,7 @@ function skTechniques(R, band = true, aid = "none") {
     for (const c of TT.list()) {
       if (smIsBasic(c)) m[c] = fl;
       else if (spk[c]) {
-        const d = smCompletion(R, c);
-        m[c] = beta(spk[c].a, spk[c].b) * spk[c].conf * beta(d.a, d.b);
+        m[c] = beta(spk[c].a, spk[c].b) * spk[c].conf;
         mu[c] = parts.mu[c] + parts.share[c] * dOwn + parts.sd[c] * gauss();
       }
     }
@@ -145,22 +139,23 @@ function skTechniques(R, band = true, aid = "none") {
 }
 
 // ---------- The struggle model (17 Dec. 2026; one fitted curve since 18 Dec.)
-// Skill is where your games turn into struggles. A game is a struggle when a hard step (pairs and up, not cut by a stop
-// of the clock) needed help, or took more than LONG × your usual hard step. Your usual: the median of the hard steps you
-// got past on your own in your TOP hardest games, one for every board size (each step scaled to 6×6 by the reference's
-// size factor). The curve: the chance that a game at a grade is a struggle, a logistic (as in Elo and the Rasch model),
-// fitted to every game at its own grade, a struggle or not, recent ones weighing more (HALF). Two numbers: its middle
-// (half your games a struggle) and its width (the grades from 1 in 4 to 3 in 4), the width pulled towards the typical
-// WIDTH while you have few games (as if the typical were K_OWN games, as speed is). The level ("comfortable up to") is
-// where it reaches Q: its middle less half its width. Above your games the curve is the estimate. No buckets and no cap
-// (until 18 Dec.: whole-grade buckets joined by straight lines, capped at the mean of your 12 hardest games; the fitted
-// curve predicts games left out of the fit better, log loss 0.410 against 0.418). Without a struggle, or without a game
-// that was none, there is no curve, as with no games. Every game is judged against your usual as it is now, so Skill
-// comes from the record alone. Speed: your hard finds in all games, recent ones weighing more, against the typical
-// player. The band: the curve's own uncertainty (a game counting by its weight), where its band reaches Q, with speed's.
-// R.sg, one entry per game with a hard step: [end (s), grade, board size ("6x6"), help (1: shown the solution, or an
-// older hinted game, whose hinted steps are unknown), steps: [[technique needed, seconds, 1 got past with help]],
-// finds: [time ÷ reference]]. Every game is kept.
+// Skill is where your games turn into struggles. A game is a struggle when a hard step (pairs and up, not cut by a stop of
+// the clock) needed help, or took more than LONG × your usual hard step. For the curve the line is soft (EDGE): a game
+// counts as how much of a struggle it was, 0 to 1, half on the line, so a usual that moves by a few seconds moves every game
+// a little and turns none over. Your usual: the middle-half mean (smMid) of the hard steps you got past on your own in your
+// TOP hardest games, one for every board size (each step scaled to 6×6 by the reference's size factor). The curve: the
+// chance that a game at a grade is a struggle, a logistic (as in Elo and the Rasch model), fitted to every game at its own
+// grade, by how much of a struggle it was, recent ones weighing more (HALF). Two numbers: its middle (half your games a
+// struggle) and its width (the grades from 1 in 4 to 3 in 4), the width pulled towards the typical WIDTH while you have few
+// games (as if the typical were K_OWN games, as speed is). The level ("comfortable up to") is where it reaches Q: its middle
+// less half its width. Above your games the curve is the estimate. No buckets and no cap (until 18 Dec.: whole-grade buckets
+// joined by straight lines, capped at the mean of your 12 hardest games; the fitted curve predicts games left out of the fit
+// better, log loss 0.410 against 0.418). It starts from a typical player's (START), as if you had played a few such games.
+// Every game is judged against your usual as it is now, so Skill comes from the record alone. Speed: your hard finds in all
+// games, recent ones weighing more, against the typical player. The band: the curve's own uncertainty (a game counting by
+// its weight), where its band reaches Q, with speed's. R.sg, one entry per game with a hard step: [end (s), grade, board
+// size ("6x6"), help (1: shown the solution, or an older hinted game, whose hinted steps are unknown), steps: [[technique
+// needed, seconds, 1 got past with help]], finds: [time ÷ reference]]. Every game is kept.
 function sgAdd(R, f, g) {
   if (g.rows * g.cols < SM.MIN_CELLS || !f.full) return;
   const skip = new Set(f.oldHints),
@@ -174,27 +169,35 @@ function sgAdd(R, f, g) {
   R.sg.push([f.end, Math.round(100 * f.grade) / 100, f.size, help, steps, finds]);
 }
 const sgFac = (sz) => Math.exp((STAT_REF.sizeHard || 0) * Math.log(sz.split("x").reduce((a, b) => a * b, 1) / 36));
-// Your usual hard step (seconds, by board size: "6x6"): the median of the hard steps you got past on your own in your
-// TOP hardest games, scaled from 6×6 by the reference's size factor; null before any
 // Your TOP hardest games (by grade, the later first among equals): what your usual and the curve read
 const sgHardest = (list) => list.slice().sort((x, y) => y[1] - x[1] || y[0] - x[0]).slice(0, SK.TOP);
+// Your usual hard step (seconds, by board size: "6x6"): the middle-half mean of the hard steps you got past on your own in
+// your TOP hardest games, scaled from 6×6 by the reference's size factor; null before any
 function sgUsual(list) {
   const a = [];
-  for (const e of sgHardest(list)) for (const s of e[4]) if (!s[2]) a.push(s[1] / sgFac(e[2]));
-  const m = smMedian(a);
+  for (const e of sgHardest(list)) for (const s of e[4]) if (!s[2] && s[1] > 0) a.push(s[1] / sgFac(e[2]));
+  const m = a.length ? Math.exp(smMid(a)) : null;
   return (sz) => (m == null ? null : m * sgFac(sz));
 }
-// A step's verdict and a game's: a step needed help, or took longer than LONG × your usual
-const sgLong = (s, u) => !!(s[2] || (u != null && s[1] > SK.LONG * u));
-const sgStruggle = (e, usual) => !!(e[3] || e[4].some((s) => sgLong(s, usual(e[2]))));
 const sgLogit = (q) => Math.log(q / (1 - q)),
   sgSig = (z) => 1 / (1 + Math.exp(-z)),
   SG_B = (2 * Math.log(3)) / SK.WIDTH, // the curve's steepness, from its width
   SG_Z = 1.645; // the band: 9 in 10 (5 to 95 %)
-// The curve through games [{ g: grade, s: 1 a struggle, w: weight }]: { mid, sd } with the chance of a struggle at
-// grade g sgSig(SG_B (g − mid)), sd the uncertainty of its middle (a game counting by its weight, so a game of HALF
-// days ago gives half a game's certainty); null without both a struggle and a game that was none
-function sgFit(obs) {
+// How much of a struggle, 0 to 1: a step (1 when it needed help, else by its time against LONG × your usual, u), and a
+// game, its hardest step's. It is called a struggle from half, which is the line itself
+const sgStep = (s, u) => (s[2] ? 1 : u == null || !(s[1] > 0) ? 0 : sgSig(SK.EDGE * Math.log(s[1] / (SK.LONG * u))));
+const sgHow = (e, usual) => (e[3] ? 1 : Math.max(0, ...e[4].map((s) => sgStep(s, usual(e[2])))));
+const sgIs = (how) => how >= 0.5;
+const sgStruggle = (e, usual) => sgIs(sgHow(e, usual));
+// The curve through games [{ g: grade, s: how much of a struggle, w: weight }]: { mid, sd } with the chance of a struggle at
+// grade g sgSig(SG_B (g − mid)), sd the uncertainty of its middle (a game counting by its weight, so a game of HALF days ago
+// gives half a game's certainty). It includes the typical player's START.n games, at the middle of that player's curve, half
+// of them struggles, so there is a curve from your first game on, whether you struggle always or never. They weigh what your
+// games do on average: a fixed weight gains on yours as they get older (Skill -0.44 after 300 easy games), and one that
+// fades leaves a player who never struggles without a hold (Relax at grade 14 after a year at grade 3)
+function sgFit(own) {
+  const w = own.reduce((s, x) => s + x.w, 0) / own.length,
+    obs = own.concat({ g: SK.START.grade - sgLogit(SK.Q) / SG_B, s: 0.5, w: SK.START.n * w });
   let W = 0,
     Y = 0,
     G = 0;
@@ -203,7 +206,6 @@ function sgFit(obs) {
     Y += x.w * x.s;
     G += x.w * x.g;
   }
-  if (!(Y > 1e-9 && W - Y > 1e-9)) return null;
   let m = G / W - sgLogit(Y / W) / SG_B,
     h = 0;
   for (let it = 0; it < 100; it++) {
@@ -224,33 +226,37 @@ function sgFit(obs) {
 const sgAt = (c, q) => c.mid + sgLogit(q) / SG_B;
 const sgShare = (c, g) => sgSig(SG_B * (g - c.mid));
 const sgShareBand = (c, g) => [sgSig(SG_B * (g - c.mid - SG_Z * c.sd)), sgSig(SG_B * (g - c.mid + SG_Z * c.sd))];
-// The level, from your games: { level, usual, curve (null: none yet), games: [[grade, 1 a struggle, weight, 1 read by
+// The level, from your games: { level (null without games), usual, curve, seen: whether you have had a struggle, games: [[grade, how much of a struggle, weight, 1 read by
 // the curve]], band: the level's [lo, hi], fit: { loss, flat } (log loss per game the curve reads, of the curve and of
 // one share for every grade) }
 function sgLevel(list) {
-  if (!list.length) return { level: SK.START, usual: () => null, curve: null, games: [], band: [null, null], fit: null };
+  if (!list.length) return { level: null, usual: () => null, curve: null, seen: false, games: [], band: [null, null], fit: null };
   const usual = sgUsual(list),
     tl = list[list.length - 1][0],
     top = new Set(sgHardest(list)),
-    obs = list.map((e) => ({ g: e[1], s: sgStruggle(e, usual) ? 1 : 0, w: Math.pow(0.5, (tl - e[0]) / (SK.HALF * 86400)), top: top.has(e) })),
+    obs = list.map((e) => ({ g: e[1], s: sgHow(e, usual), w: Math.pow(0.5, (tl - e[0]) / (SK.HALF * 86400)), top: top.has(e) })),
     read = obs.filter((x) => x.top),
     c = sgFit(read),
-    out = { level: c ? sgAt(c, SK.Q) : SK.START, usual, curve: c, games: obs.map((x) => [x.g, x.s, x.w, x.top ? 1 : 0]), band: [null, null], fit: null };
-  if (c) {
-    out.band = [out.level - SG_Z * c.sd, out.level + SG_Z * c.sd];
-    let W = 0,
-      Y = 0,
-      L = 0;
-    for (const x of read) {
-      const p = Math.min(1 - 1e-9, Math.max(1e-9, sgShare(c, x.g)));
-      W += x.w;
-      Y += x.w * x.s;
-      L -= x.w * (x.s ? Math.log(p) : Math.log(1 - p));
-    }
-    const r = Y / W;
-    out.fit = { loss: L / W, flat: -(r * Math.log(r) + (1 - r) * Math.log(1 - r)) };
+    level = sgAt(c, SK.Q);
+  let W = 0,
+    Y = 0,
+    L = 0;
+  for (const x of read) {
+    const p = Math.min(1 - 1e-9, Math.max(1e-9, sgShare(c, x.g)));
+    W += x.w;
+    Y += x.w * x.s;
+    L -= x.w * (x.s * Math.log(p) + (1 - x.s) * Math.log(1 - p));
   }
-  return out;
+  const r = Y / W;
+  return {
+    level,
+    usual,
+    curve: c,
+    seen: obs.some((x) => sgIs(x.s)), // in any game: a Skill you have had does not go away when that game leaves your hardest
+    games: obs.map((x) => [x.g, x.s, x.w, x.top ? 1 : 0]),
+    band: [level - SG_Z * c.sd, level + SG_Z * c.sd],
+    fit: r > 0 && r < 1 ? { loss: L / W, flat: -(r * Math.log(r) + (1 - r) * Math.log(1 - r)) } : null,
+  };
 }
 // Speed: your hard finds in all your games (an easy game's finds are as much your speed as a hard one's), recent ones
 // weighing more as in the curve (HALF), against the typical player (smSpeedAnchor), pulled towards it while there are
@@ -270,10 +276,10 @@ function sgSpeed(list) {
     lg = Math.log(SM.PER_GRADE);
   return { speed: (la - mu) / lg, sd: (1.093 * smSpreadHard()) / Math.sqrt(n + SM.K_OWN) / lg, n };
 }
-// The struggle model's Skill: { model, known (a curve: a struggle and a game that was none among your hardest), grade,
-// lo, hi, level, levelBand: [lo, hi], speed, mid, width, at(q): where the curve reaches share q, share(g),
-// shareBand(g): its band at grade g, games: [[grade, struggle, weight, read]], fit, usual }. The band (lo, hi): the
-// level's and speed's, joined as the root of their squares
+// The struggle model's Skill: { model, grade and level (null until your first struggle: until then the curve is mostly the
+// typical player's, so it steers the modes but is not told as yours; 22 Dec. 2026), lo, hi, levelBand: [lo, hi], speed, mid,
+// width, at(q): where the curve reaches share q, share(g), shareBand(g): its band at grade g, games: [[grade, how much of a
+// struggle, weight, read]], fit, usual }. The band (lo, hi): the level's and speed's, joined as the root of their squares
 function skStruggle(R, band = true) {
   const list = R.sg || [],
     lv = sgLevel(list),
@@ -281,11 +287,10 @@ function skStruggle(R, band = true) {
     c = lv.curve,
     out = {
       model: "struggle",
-      known: !!c,
-      grade: lv.level + sp.speed,
+      grade: lv.seen ? lv.level + sp.speed : null,
       lo: null,
       hi: null,
-      level: lv.level,
+      level: lv.seen ? lv.level : null,
       levelBand: lv.band,
       speed: sp.speed,
       mid: c ? c.mid : null,
@@ -297,7 +302,7 @@ function skStruggle(R, band = true) {
       fit: lv.fit,
       usual: lv.usual,
     };
-  if (!band || lv.band[0] == null) return out;
+  if (!band || !lv.seen) return out;
   const s = Math.hypot(lv.level - lv.band[0], SG_Z * sp.sd);
   return Object.assign(out, { lo: out.grade - s, hi: out.grade + s });
 }
@@ -312,54 +317,64 @@ const SKILL_MODELS = {
 function smSkill(R, band = true, aid = "none", model = SK.model) {
   return SKILL_MODELS[model].skill(R, band, aid);
 }
-// Practise next, whatever the model: the technique that holds you up most against its own usual. A step held you up
-// when it needed help or took more than LONG × your usual for that technique (the median of its steps you got past on
-// your own); per technique the share of its steps that did, recent games weighing more (HALF), counted as if PR_K more
-// had gone fine, so one slow step of a rare technique is not yet a habit. Against your usual hard step of any kind
-// (until 17 Dec.), it named the technique that is slow by nature: a chain takes 1.6 × a pair's time.
-const PR_K = 5;
-function smPractise(R) {
-  const list = R.sg || [],
-    tl = list.length ? list[list.length - 1][0] : 0,
-    by = {};
-  for (const e of list) {
-    const w = Math.pow(0.5, (tl - e[0]) / (SK.HALF * 86400));
-    for (const s of e[4]) (by[s[0]] = by[s[0]] || []).push([s[1], s[2], w]);
-  }
-  let best = null;
-  for (const c in by) {
-    if (!TT.known(+c)) continue;
-    const u = smMedian(by[c].filter((x) => !x[1]).map((x) => x[0]));
-    let h = 0,
-      n = 0,
-      held = 0;
-    for (const [t, miss, w] of by[c]) {
-      n += w;
-      if (miss || (u != null && t > SK.LONG * u)) {
-        h += w;
-        held++;
-      }
+// What each technique costs you, over your games (list; 4×4 left out, as for Skill), whatever the model. You were stuck in a
+// step when it needed help or was a long search, the move judgement's (route.js longSearch), against your usual time for
+// the technique the board needed (smUsual). Per technique, by code: { steps, helped: how many; usual (seconds, or null);
+// share: how much of its steps you were stuck in; time: seconds a game goes on it, lost: the part of it over your usual
+// when you were stuck }. Recent games weigh more (HALF) in the last three.
+function smCosts(list) {
+  const G = list.filter((g) => g.rows * g.cols >= SM.MIN_CELLS).map((g) => [Date.parse(g.end) / 1000, smNeeds(g)]).filter((x) => x[1].length),
+    usual = smUsual(list.filter((g) => g.rows * g.cols >= SM.MIN_CELLS)),
+    tl = Math.max(0, ...G.map((x) => x[0])),
+    out = {};
+  let W = 0; // the games, by their weight
+  for (const [end, steps] of G) {
+    const w = Math.pow(0.5, (tl - end) / (SK.HALF * 86400));
+    W += w;
+    for (const [N, t, miss] of steps) {
+      const u = usual[N] != null ? usual[N] : null,
+        o = (out[N] = out[N] || { steps: 0, helped: 0, usual: u, n: 0, share: 0, time: 0, lost: 0 });
+      o.steps++;
+      o.helped += miss;
+      o.n += w;
+      o.time += w * t;
+      if (!miss && (u == null || !longSearch(t, u))) continue;
+      o.share += w;
+      o.lost += w * Math.max(0, t - (u || 0));
     }
-    const rate = h / (n + PR_K);
-    if (held && (!best || rate > best.rate)) best = { L: +c, rate, held, steps: by[c].length };
   }
-  if (!best) return null;
-  const T = R.tech[best.L] || { need: [] },
-    parts = smSpeedParts(R);
-  return Object.assign(best, { found: T.need.filter((x) => x[0]).length, needs: T.need.length, speed: parts.mu[best.L] != null ? (Math.log(smSpeedAnchor()) - parts.mu[best.L]) / Math.log(SM.PER_GRADE) : null });
+  for (const o of Object.values(out)) {
+    o.share /= o.n;
+    o.time /= W;
+    o.lost /= W;
+  }
+  return out;
+}
+// Practise next, from what each technique costs you (cost: smCosts'): the hard technique you get stuck in for the
+// largest share of its steps, among those you have met often enough to say (smOften); null before there is one. The
+// share, not the time lost: the time follows how common a technique is, so it names the most common hard one whatever you
+// do (pairs after every one of 359 games on your record, 22 Dec. 2026; the share, pairs, a chain and triples).
+const smOften = (x) => x.steps >= SM.OFTEN;
+function smPractise(cost) {
+  let best = null;
+  for (const c of TT.list()) {
+    const x = cost[c];
+    if (x && smHard(c) && smOften(x) && x.share > (best ? best.share : 0)) best = Object.assign({ L: c }, x);
+  }
+  return best;
 }
 
 // A mode's aim on Skill sk (newgame.js reads it; tools/stats/reqs.js plays it): on the struggle curve, where the mode's
 // share of your games is a struggle (Relax under the level, Challenge over it, as the curve rises); on a Skill without
-// a curve (the techniques model), the mode's distance from Skill; null where the struggle model has no curve yet. The
+// a curve (the techniques model), the mode's distance from Skill; null before your first hard game. The
 // curve alone, not speed: a quick player's Relax is not harder for being quick. { grade, on: "curve" | "skill" }
 function smModeAim(sk, mode) {
   const A = SK.MODES[mode];
   if (sk.at) return { grade: sk.at(A.q), on: "curve" };
-  return sk.known === false ? null : { grade: sk.grade + A.d, on: "skill" };
+  return sk.grade == null ? null : { grade: sk.grade + A.d, on: "skill" };
 }
 // A game's struggle (end: its end, in seconds), judged against your usual as it is now: null (not in the record: no
-// hard step), { struggle: false, usual }, or { struggle: true, usual, and help: shown the solution, or N (the
+// hard step, or improvised), { struggle: false, usual }, or { struggle: true, usual, and help: shown the solution, or N (the
 // technique), t (seconds), miss (got past it with help) }; the step that took longest stands for the game
 function smGameStruggle(R, end) {
   const list = R.sg || [],
@@ -367,7 +382,7 @@ function smGameStruggle(R, end) {
   if (!e) return null;
   const usual = sgUsual(list)(e[2]);
   if (e[3]) return { struggle: true, usual, help: true };
-  const s = e[4].filter((x) => sgLong(x, usual)).sort((a, b) => b[2] - a[2] || b[1] - a[1])[0];
+  const s = e[4].filter((x) => sgIs(sgStep(x, usual))).sort((a, b) => b[2] - a[2] || b[1] - a[1])[0];
   return s ? { struggle: true, usual, N: s[0], t: s[1], miss: !!s[2] } : { struggle: false, usual };
 }
 

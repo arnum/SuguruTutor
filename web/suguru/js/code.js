@@ -7,20 +7,6 @@
 // Data (bit by bit): walls to the right of each cell (height × (width-1)), walls below each cell
 // ((height-1) × width), for each cell 1 bit "given?" + 3 bits (number-1) if given, and finally a 10-bit check.
 // Character set: Crockford base32 (no I, L, O, U). Upper/lower case, spaces and hyphens do not matter.
-const CODE_ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-function codeChecksum(bits, rows, cols) {
-  let h = 2166136261 | 0;
-  const feed = (x) => {
-    h ^= x;
-    h = Math.imul(h, 16777619);
-  };
-  feed(rows);
-  feed(cols);
-  for (const b of bits) feed(b);
-  return h & 1023;
-}
-
 function encodePuzzle(p) {
   const { rows, cols, region, givens } = p,
     bits = [];
@@ -32,13 +18,7 @@ function encodePuzzle(p) {
       bits.push(1, (v >> 2) & 1, (v >> 1) & 1, v & 1);
     } else bits.push(0);
   }
-  const chk = codeChecksum(bits, rows, cols);
-  for (let k = 9; k >= 0; k--) bits.push((chk >> k) & 1);
-  while (bits.length % 5) bits.push(0);
-  let s = "";
-  for (let i = 0; i < bits.length; i += 5)
-    s += CODE_ALPHA[bits[i] * 16 + bits[i + 1] * 8 + bits[i + 2] * 4 + bits[i + 3] * 2 + bits[i + 4]];
-  return "SU1-" + cols + "X" + rows + "-" + s.match(/.{1,5}/g).join("-");
+  return codeText("SU1", rows, cols, bits);
 }
 
 /** Returns { rows, cols, region, givens } or throws an error with an explanation. */
@@ -49,30 +29,14 @@ function decodePuzzle(text) {
   const cols = +m[1],
     rows = +m[2];
   if (cols < 2 || rows < 2 || cols > 12 || rows > 12) throw new Error(tr("The size in the code does not make sense."));
-  const body = m[3].replace(/-/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
-  const bits = [];
-  for (const ch of body) {
-    const v = CODE_ALPHA.indexOf(ch);
-    if (v < 0) throw new Error(tr("Unknown character in the code: {ch}", { ch }));
-    for (let k = 4; k >= 0; k--) bits.push((v >> k) & 1);
-  }
-  let pos = 0;
-  const take = () => {
-    if (pos >= bits.length) throw new Error(tr("The code is too short. Is a part missing?"));
-    return bits[pos++];
-  };
+  const { take, end } = codeBits(m[3], rows, cols);
   const right = [],
     down = [];
   for (let i = 0; i < rows * (cols - 1); i++) right.push(take());
   for (let i = 0; i < (rows - 1) * cols; i++) down.push(take());
   const givens = new Array(rows * cols).fill(0);
   for (let i = 0; i < rows * cols; i++) if (take()) givens[i] = ((take() << 2) | (take() << 1) | take()) + 1;
-  const dataEnd = pos;
-  let chk = 0;
-  for (let k = 0; k < 10; k++) chk = (chk << 1) | take();
-  if (bits.length - pos >= 5 || bits.slice(pos).some((b) => b)) throw new Error(tr("The code is too long or has a typo."));
-  if (chk !== codeChecksum(bits.slice(0, dataEnd), rows, cols))
-    throw new Error(tr("The check does not match. There is probably a typo in the code."));
+  end();
   // regions: cells connected without a wall between them, numbered in reading order
   const region = new Array(rows * cols).fill(-1);
   let next = 0;

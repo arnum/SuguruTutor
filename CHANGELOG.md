@@ -5,6 +5,349 @@ the build you have. Before 22 November there were no builds, so those headings a
 timestamps of work files and screenshots. A change may be a day older than shown, and those days list only the main
 changes.
 
+## 2026-12-23a
+
+### Changed
+- **The techniques show what they cost you, not how often you find them.** You find nearly every technique 98 to 100 %
+  of the time, so that column said nothing. Each technique now has three numbers: your usual time for it, how often you
+  get **stuck** in it, and the time that loses you in a typical game. The bar is all the time a game goes on it. The easy
+  numbers have a group of their own above the hard steps: most of the time goes there (on your record 2:18 a game for
+  singles, 1:44 for neighbour elimination, 0:46 for pairs). A technique you have met under 20 times is only named.
+- **"Practise next" is the hard technique you get stuck in most often,** and it is the top one of the hard steps in the
+  list, by the same number. Neither how common a technique is nor the time it loses you counts, or the easy ones would
+  always win. On your record: pairs, 26 % of the steps that need one (single-number chains 18 %, triples 10 %). It
+  works in Sudoku too.
+- **Curiosities: connections instead of single facts.** Each chart now starts with what it found, and how to read it is
+  below. New, each of several things at once:
+  - *Two moves decide the game:* on your record half the time goes on 2 of 30 moves.
+  - *The trail of your eye:* a single next door to your last number takes 1.3 s, one five or more cells away 5.4 s.
+  - *When numbers go wrong,* in three lines, by what the board needed: with a single ready 0.5 % are wrong; when it
+    needed more and you searched for over a minute, 9 %. *And then:* the first easy number after a wrong one takes 5.3 s (your
+    usual is 2.0 s), and while a wrong number stands, 1 in 5 of the numbers you place is wrong too (otherwise 1 in 100).
+- **Gone from Curiosities:** the charts that showed nothing, or what another screen shows: Two speeds, Getting faster (2.1 →
+  2.0 s), The climb, Quick and slow cells, Your longest searches, Your clock, Your week, Your next number, Your
+  favourite numbers and the totals. Of the fastest solves over time only the latest is left: you beat your own 43
+  times, and chance alone gives 41.
+- **No Skill before there is one.** With no struggle yet, the app showed Skill 3.0, a start value, as if it were measured.
+  Now it shows "–" and says what it waits for, and there is no Performance either. On your record the first 14 games
+  that had them lose theirs.
+- **Skill, Relax and Challenge start calmly.** Until you had both a struggle and a game without one there was no curve,
+  and then those few games decided it all: on your record Skill moved up to 0.95 after one game, and Relax went *up* at
+  your first struggle, 3.3 → 4.8. Now the curve starts from a typical player (comfortable up to grade 3.5) who counts as
+  three games, as Speed already does with ten finds. Skill moves 0.45 at most in the first 60 games, and Relax goes down at
+  the first struggle, 4.3 → 3.8. Your Skill went from 6.5 to 6.4 by it. Your first 60 seals read 0.7 lower, those after game
+  200 0.1. The price: a newcomer's Skill reads too low for longer, above all a strong one's, and its range holds where they
+  settle less often than the 9 in 10 it says (simulated players after 10 games: 59 to 93 %, before 80 to 98 %).
+- **Your level no longer jumps when nothing happened.** A game was a struggle or not at exactly 3 × your usual hard step.
+  When your usual moved by three seconds, old games on that line changed sides: on your record one easy game took the
+  level up 0.41 and the next took it down 0.37. Now a game near the line counts as part of a struggle (a quarter at
+  2.5 ×, half at 3 ×, 0.85 at 4 ×), and your usual is the average of the middle half of your times instead of the middle
+  one. The largest move is 0.15, and 5 of your last 200 games move it more than 0.1 (21 before). The price: your usual
+  hard step on 6×6 reads 107 s (115 before), so 9 more old games are called a struggle, and Skill is 6.0 (6.4 before).
+  Relax and Challenge come 0.3 easier.
+- **Character sheet, first in Curiosities:** how you play, as a small board. Each of its seven rows runs between two names,
+  neither better than the other: *Oracle* (prove first) or *Wild mage* (try your way forward), *Cleric* or *Berserker* (slow
+  down after an error, charge on), *Ranger* or *Druid* (number by number, region by region), *Dwarf* or *Elf* (stay close, jump
+  around), *Monk* or *Artificer* (without aids, with), *Bard* or *Dragon slayer* (choose what you master, choose what is hard),
+  *Wanderer* or *Paladin* (when it suits you, every day). A dot shows your last 50 games, and a ring all of them when they lie
+  elsewhere; the name on your side is bold. It is a place, never a score, and needs no other players: each row has its own
+  zero (chance, your own pace, the grade you are comfortable up to, the calendar). Nothing changes while you do not play. On
+  your record, looked at every tenth game over the last 200, four of the rows never leave their cell and two change it once or
+  twice. The grades you choose move: 67 % of the games you chose lay over your level, 75 % of the last 50.
+- **An improvised game is recognised,** and nothing has to be declared. Some solve by trying numbers until they fit instead of
+  proving each one first. A lucky guess at a hard step looks like a very quick find: a simulated player who only guesses had
+  Skill 9 to 10. It is told by the mending: an error is mended with the right number, however long its trail, but a guess is
+  mended with a new guess. So a game is improvised when at least five cells had a wrong number and most of them got a wrong one
+  again. A game with errors that were fixed is never one; none of your 479 games is, and your Skill is unchanged. The solved page
+  and the game's mark say so, and the game does not count in Skill, Focus or the techniques; its time and Performance stand. With
+  every third of your games played by the guesser (two draws), your speed reads 0.4 and 0.7 of a grade too high and your level
+  0.4 too low without the rule; with it both are within 0.1. It is not airtight: of the guesser's games that could count in Skill, 6
+  of 26 and 8 of 18 still do.
+- **The struggle curve shows each game at how much of a struggle it was,** not only at the top or the bottom.
+- **The solved page is quieter.** It speaks of a technique only when a number was waiting while you did something else, or at
+  your first find of it: after 20 of your latest 96 games (58 before).
+- **"Your normal" shows after three games.** Before that it was a typical player's, told as yours.
+- **Overview is shorter:** without the Skill chart (it is on the Skill tab) and without an average time across all sizes. The
+  Skill tab is without the row for Speed; it still counts in Skill. The words for finding a technique "steadily" are gone.
+- **"Range" for how sure a number is.** It was called a band, which is the word for the grade's (Very hard, Expert).
+- **Calmer for a new player.** New game opens on Relax, which picks the grade, and its first grade is a typical newcomer's (2.5)
+  instead of following the last level tapped in Manual (7.5 after level 8). Your own choice of mode is kept. In your first games
+  the line under the numbers says which rule a red number breaks, and the empty Statistics lead to New game, not to a Hard daily.
+- **Hint names the broken rule:** "Fix b1 first. The region already has 4 in b2." It said only that the number does not match the
+  solution.
+- **"Why 3.1?" says it first:** the hardest step, and how many steps need more than a direct number. The sum is now shown with the
+  debug tools only.
+- **"Debug tools" is one switch in the settings:** the debug links, the sum behind a grade and the Debug tab. It is switched on for you,
+  since you have debug notes.
+- **Suppose has its buttons under the tools.** They came between the board and the numbers, 100 px high, and pushed the numbers down
+  while your finger was still on one: on the simulated phone, a tap low on some of the numbers ended the Suppose at once. Now
+  nothing moves when it starts, what you suppose stands in one line over the numbers, and Hint can be asked: it says to end the
+  Suppose first. In training the task is two lines at most.
+- **What is said during a game fits in one line,** in both languages, so no button moves for it. What is said when a puzzle opens is
+  a short note at the bottom of the screen instead.
+- **A broken rule names both cells:** "b1 and c1 both have 4 in the same region." It named one of them as if it were the wrong
+  one, which the rule cannot know. A full board that is wrong says it too, without a check. Where no rule is visibly broken it
+  points to Check for errors.
+- **A new player's first games:** the rules stand under the board until the first puzzle is solved, and they are about the cell in
+  hand: "This region has 5 cells: 1 to 5, once each." The guide begins with them beside a solved 4×4 board. A number
+  tapped before a cell says "Tap a cell first". New game comes before the daily puzzle, and Learn starts with a Relax game, as
+  Practice does.
+- **The daily puzzle and your own game are under way side by side.** Each has its place, from its start until it is finished, so
+  one never replaces the other, and midnight changes nothing. Both are on the home screen, each with its time. The Daily card says when
+  one from another day is unfinished ("From Tuesday: in progress"), and asks before today's replaces it. "Continue the old one" is
+  the first choice, and the old game is only left once the new puzzle is there: a search you give up costs nothing.
+- **Undo takes back every step, and only that.** It had rules of its own around Suppose. Now a step is the board and the Suppose
+  as they were: an end undone opens the Suppose again. The last 20 steps are there after the app was closed too.
+- **"Tap again to change it" is gone,** with its setting. A number is changed with one tap, and Undo takes it back.
+- **A finished board has "Result" and "New puzzle"** where the numbers and the tools were. Closed by a tap beside it, the result could only
+  be found again in the statistics.
+- **Learn and Practice give the same answer** to what to practise. "The next one" on the solved page is the game its button starts;
+  after a daily puzzle or a change of mode they could be two.
+- **Suppose says what to do in one place,** over the numbers, from the first tap. Short notes lie across the bottom of the screen.
+- **Times are written one way:** 1:25, not 01:25 in some places. The home screen says "Played 5 days in a row", since any game
+  counts and not only the daily.
+- **The campaign judges no time before you have a normal.** The first boards were read against a typical player's, so a new player
+  could be told "Much slower than your normal" with no normal there. Until three games are played, a board solved without help
+  counts, and three of them pass a step.
+- **"Why 3.1?" shows only the techniques the puzzle needs.** The others are folded away under "Not needed here".
+- **Import takes the file** that "Save as file" makes. Pasting the text still works.
+- **Practice's button says what it does:** "Practise pairs", not "Pairs".
+
+### Fixed
+- **A new build could open as a blank page.** The app took each file from the network when it answered in time and else from the
+  phone, so an old page could meet new scripts; tested from build 2026-12-18b to this one, it happened, and lasted until the
+  browser's own ten minutes were over. Now a build is served whole from the phone, and a new one is stored beside it, every
+  file or none. It takes over on the home screen, so you normally see it at the same visit. A mix of two
+  builds that came through anyway loads itself again. The step from
+  2026-12-18b to this build takes one visit more. No games were lost by it, before or now.
+- **Relax and Challenge no longer go by the board you had open.** With a 4×4 loaded, the app forgot your Skill when it chose for the
+  other sizes: on your record Relax on 6×6 aimed at 6.0 instead of 5.4. What to practise, the seal's line on a struggle and
+  your usual times had the same fault.
+- **A number kept from a Suppose no longer counts as help.** It made the game a struggle "with help" and pulled Skill down (2 of
+  your games have one). The search now counts as an interrupted one, as the one after a failed Suppose already does: it is left
+  out of Skill, Focus and the techniques, and stays in the time. The statistics are worked out again once.
+- **Only one copy of the app is live.** With the app open in two windows, the one that saved last wrote over what the other had
+  finished. Now the one you use is live. The other is covered, "Suguru is open in another window", saves nothing, and starts again from what is
+  saved when you tap it. A window of the published version left open during the update spoils nothing (tried in Chrome with one game
+  and a board).
+- **A board solved by hints no longer looks quick.** A hint on a hard step already added your usual time for it to Performance; one on
+  an easy number added nothing. Now it adds your usual pace. On your record 19 of 205 games with a Performance had hints, and the most
+  any of them loses is 0.03.
+- **An analysis that fails no longer keeps the solved page waiting** at "Analysing", nor the statistics. The game counts without its route.
+- **A message goes when the board changes.** "Fix a1 first" stayed in red after a1 was fixed.
+- **Check for errors no longer throws a Suppose away.** It asks you to end it first, as Hint does.
+- **The pencil and the colours move no button.** Their bar is now under the tools; it pushed the numbers and the tools 50 px down, so
+  a second tap on Pencil could hit something else. The numbers keep their height too.
+- **"Route analysis" has its place from the start** on the solved page. It came when the analysis was done and pushed "New puzzle" up,
+  where you were about to tap.
+- **The solved page no longer opens again** when you close it just as the analysis finishes.
+- **A game closed right after its last number lost its analysis** for good. Its moves are now stored with it at once, and the
+  analysis is made at the next start, also for the campaign and the trials. One that fails is tried again by the next build.
+- **Damaged data no longer stops the app.** One empty entry among a game's moves kept the app from starting, or the statistics from
+  showing; now it is left out and the rest goes on. Stored data that cannot be read was written over at the next save; now it is put
+  aside, and the app says once what it is and what it means for you. Storage in the settings can copy it or, after asking, delete it.
+  Neither has been seen in your data.
+- **A full storage is said** when the campaign, the trials, the training or the game in progress cannot be saved. Only the
+  statistics said it. What did not fit is saved as soon as there is room.
+- **Erase with Autopencil on says nothing of the cell.** It counted as ruling out every number, so Hint's next words were that the
+  right one was missing. One mark taken away still counts.
+- **Undo is grey when there is nothing to undo.**
+- **A pause stops the game, not only the clock.** Only the board was covered: the numbers, the tools, Hint and the keyboard
+  still worked, so a whole board could be solved in no time at all, and it counted in the statistics. Now nothing under the
+  board can be used until you tap to go on. Check for errors, Give up and Start over in the menu end the pause.
+- **Undo after more than 300 steps with Suppose.** Only the last 300 steps were kept, and Suppose lost its place among them: one
+  Undo threw the whole Suppose away. Every step is kept now while the game is open.
+- **Start over on a solved board** emptied it for good: no number could be placed, and Undo was off. The menu no longer offers
+  Start over, Check for errors or Give up once the board is solved. To play the puzzle again, open the game in the statistics.
+- **The keyboard does only what the buttons can.** Ctrl+0 (the browser's zoom) erased a number, Ctrl+1 placed a 1, Backspace
+  erased with Colours on, N switched the pencil on a solved board, and the keys still wrote on the old board while a new
+  puzzle was being made. Shortcuts with Ctrl, Cmd or Alt are now left to the browser, except Undo (Ctrl+Z).
+- **A debug note written from the menu after the game was solved was lost** when the game had none before. It is now kept with the
+  game, counted and exported.
+- **A debug note closed at once** gave an error behind the scenes. Nothing was seen of it.
+- **The same puzzle again is no record.** It could give "New record", though your usual grade already left such games out.
+  They now count neither as a record nor as the time to beat, on the solved page, in Curiosities' fastest solves and for which
+  games keep their moves. One rule on the solved page and for the moves; there were two.
+- **A pause no longer covers the next puzzle.** A new puzzle started during a pause had its clock running under the cover.
+- **Undo takes Autopencil's switch back.** Undone past the switch, the cells you had marked yourself were filled with every
+  number, and your own marks were lost; the same when it was switched on inside a Suppose you dropped. Switching it on or off is
+  now a step of its own for Undo, and a Suppose dropped has the board as it was, the switch too.
+- **A wrong number brought back by Undo counts as an error again.** Erased and undone, it stood on the board but was mended in the
+  route analysis, so the numbers after it were judged as if nothing was wrong. Games from now on; one already analysed stays as it is.
+- **The number after "Check for errors" is yours on the final board.** It was drawn faintly, as "revealed solution" (in 6 of your
+  432 games with moves).
+- **A number kept from a Suppose is yours too.** On the final board it was grey, "from hints", and a lesson in the route analysis
+  could say "placed with a hint" about it (2 of your games have one). One rule now says which numbers a hint placed.
+- **Leaving Go through your game while it looked for the hint** gave an error behind the scenes. Nothing was seen of it.
+- **A game that cannot be rated again no longer holds up the statistics.** If that happened to one after new weights,
+  the statistics waited for it for ever, at every start. Now it is left as it is. (Not seen in any of your games.)
+- **An export from a newer version is not taken in,** and the app says to update first. Before, it was mixed in unread. Data on the
+  device from a newer version keeps its mark too, so it is not upgraded twice.
+- **As an artifact, a reload keeps the whole game in progress** where nothing can be stored: the Suppose, the colours and what you
+  crossed out with Autopencil were lost, and a Suppose's numbers became real.
+- **Start over with Autopencil on** left the board without marks until your next tap, and the marks you had crossed out
+  stayed away. Now they are all back at once.
+- **A single after 6 seconds counted as "held you up".** The technique list had its own rule, 3 × your usual with no least
+  time. Now there is one rule for a long search, the route analysis's *stuck*: 2.5 × your usual and at least 30
+  seconds, or help. Singles go from 17 to 3 % of their steps. "Your usual" is one number too: your middle time where the
+  board needed the technique. A game is judged when you look at it, so nothing has to be worked out again at the first
+  start after an update.
+- **A guest could cost you your own games' moves.** With the storage full in Guest mode, the app lowered your setting for how
+  many games keep their moves, and your own were cut at the next start: in a test 1 of 120 was left, now all 120. The app
+  never changes that setting; Settings → Storage says when the storage is full.
+- **The seal praised steps that did not need the technique.** It now counts a quick step only when the board asked for it.
+- **Wrong numbers are counted in one way** for the rates shown: per 100 numbers placed, without slips and without those that only
+  follow from an earlier one. Before, four screens could show four rates.
+- **Hints start from the pencil marks you have taken away.** They read only the
+  numbers, so a pair you had crossed out was shown again. With marks on the board (yours or Autopencil's) a hint now goes one step
+  at a time: first where to look (blue cells, how many
+  marks can go, no technique named), then the technique and the marks that go, and a button that removes them. When a
+  mark can be used, it ends with the number, as before. A step in cells where you have no marks is only shown on the way.
+  Each one counts as a hint. Without marks nothing has changed.
+- **A mark that should not have gone** is said first, as a wrong number is, by Hint and by Check for errors: "the mark for
+  its right number is missing". Only a mark you took away counts, for this and for what a hint builds on. One you never wrote says
+  nothing: whoever writes a number in its only two places has not ruled out the others there. So a hint shows a step again
+  when you have only written what is left of a cell (in 18 % of the hints in Suguru, 11 % in Sudoku, with every cell written that way).
+- **Quick tries count as wrong numbers.** A wrong number gone within 6 seconds is a slip and does not count, but so were 1, 2, 3
+  tried one after another in a cell: the game showed no wrong numbers, and it counted in Skill. A slip is now a single one, with neither the
+  number before it nor the one after it wrong. It applies to games from now on; 2 of the 84 slips on your record would not be slips by it.
+- **A game analysed again lost part of what happened in it:** when you erased a wrong number, and your checks for errors. It
+  happened at every change of the weights. Between two of your exports 226 games were analysed again and 34 of them
+  changed: all 8 marks from a check were gone, 11 slips had become errors, and the right numbers that are not judged,
+  because an error stood on the board, went from 404 to 713. Now only the techniques are rated again, and the rest of a
+  game stays as it was. What is already lost in the app does not come back by itself.
+- **A hint could count without being used.** If you did something else in its first 3 seconds, the app guessed from the board
+  whether you had followed it, and could take a number of your own for the hint's. Now anything you do in those seconds
+  closes the hint, and it does not count.
+- **A hint's number follows the pencil's help too:** with the help off it leaves the marks around it alone, as your own
+  numbers do.
+- **A guest starts as a new player:** Guest mode opened on the mode and size you had chosen last.
+- **A game with only pencil marks was thrown away without a question** when a new one was started. It had no number yet, so it
+  counted as not begun. Now marks, colours, Autopencil and a board you can still get back with Undo count too.
+- **A game in progress that is stored damaged** is put aside, and the app opens. Some kinds of damage stopped every start.
+- **The menu's "New puzzle in the same mode" asked twice** in the timed trial, and then made nothing.
+- **An import that cannot be joined changes nothing.** It could stop halfway, with the games in and the rest not.
+- **A mark for a number the board already rules out** counted as one you had taken away, when you crossed it out.
+- **The campaign's "at least 2 more"** counted with boards inside your normal, also before you have one, when a board counts less.
+- **Start over closes an open hint.**
+- **Only 4×4 games:** Overview said 0 puzzles solved. It counts all your games now, and the Games tab opens on them.
+- **Sudoku showed a Skill read with Suguru's times.** It has none until its own times are fitted; its tab is called
+  Techniques.
+- **When the storage is full,** what can be made again goes first, and then the moves of older games a few at a time. Before,
+  60 KB too much left 30 of 230 games their moves; now 212.
+- **Focus waits until three earlier games are there to compare with,** also when they are spread over sessions.
+- **Small things:** times are always rounded down; the numbers in Curiosities count your 4×4 games too; the Danish name
+  for singles is "singler" everywhere; the time of day is gone from "What moves your Focus" (it showed nothing in your games); empty tabs say
+  how many games they take; "last 1 games"; Danish lines that read badly.
+
+### Changed (behind the scenes)
+- **The marks you take away are on the record,** each with its time (`autopen.js` `markEvent`, `{x, t}` in the moves; `xs` on
+  the number after them), also those taken by a hint, by a Suppose that failed or in one you keep, and those put back,
+  by Undo too. Nothing shows them yet. Marks the board had already ruled out are not kept, nor the ones you write. It costs about 0.5 KB in a game with a pencil
+  (simulated on 300 games) and nothing without. The number of cells with marks, stored with each number and never read,
+  is gone (0.25 KB).
+- **What the two games shared by copy has one owner,** `shared/js/kit.js`: the geometry, the random numbers, the rater, and a code's
+  characters, check and errors. Each game's `engine.js` and `code.js` keep only what is their own. So have the median (three copies
+  gone), the date as text, the lines across a chart, the buttons under a campaign board and a trial, and what a chain's two ways rest on.
+- **The largest functions are split:** Curiosities into one function per curiosity over the games read once, the drawing of a board
+  into its layers and what a cell shows (a table, first that applies), the buttons under the board into digits, pencil
+  stake, hint line and tools, and a game's seal from what the statistics learn of it. The largest function goes from
+  148 branches to 44. Nothing on screen changes: 6,300 drawings, 8,100 states of the buttons, the steps and
+  pictures of every technique in 63 positions, the codes, generated puzzles, seals and Curiosities of a real record are the same to the last character.
+- **`web/` is not published under a build the site already has** with other files: phones would never fetch them. `tools/live.py`
+  compares with the live site itself, so it holds also when a deploy is started by hand or the one before it failed.
+- **The scope of the statistics no longer swaps the list of games** while a screen is drawn. `games` is always all of them, and
+  what goes by board size asks `ownGames()`; the guards that kept half a list from being saved are gone.
+- **`check.py` taps with a finger:** a Suppose begun low on a number, and every message measured, in both languages.
+- **`check.py` opens the app twice, and updates it from the published version,** in Chrome: two windows on one storage, and the build on
+  `origin/main` with a window left open and played on in.
+- **Every new puzzle starts in one function,** `beginGame` (`newgame.js`): it asks, and `loadPuzzle` then makes the room. The two games are
+  stored together, or not at all when the storage is full. Tried with 4,400 random steps in both games (new, daily, campaign, trial,
+  code, midnight, restart, a full storage): no game with anything done on it went missing.
+- **`check.py` finds a name used twice.** All scripts of an app share one namespace, so a second function of a name replaces the
+  first without a word. It happened while splitting Curiosities.
+- **Five new test files:** your data through every version, an import and a full storage (`data.js`), codes and generators (`kit.js`),
+  the drawing (`draw.js`), Curiosities (`curios.js`), and training, trials, campaign and modes (`modes.js`).
+- **The screens nothing tested have tests,** before any of them is split. `after.js` plays one made-up game with everything in it: a
+  wrong number and one that followed from it, a slip, a hint, a Suppose that failed and one kept, a pause, long searches, a number
+  thought ahead. It then taps through the game's page, the route analysis with its boards, and Go through your game move by
+  move, in English and in Danish: every board must be the one from the game, every number pointed out right, and what is said must fit
+  what was played (1,845 checks in Suguru, 2,341 in Sudoku). `screens.js` does New puzzle, the keyboard, why the difficulty (its
+  rows must add up) and training's tries, done by nothing but what their hints say (731 and 504 checks). They found three faults,
+  named under Fixed (the final board twice, Go through your game once). How much they see was measured with 320 small faults planted
+  in those screens, one at a time: they notice 198. Most of the rest are rare sentences, games from older versions, and changes that
+  cannot be seen.
+- **The rest of the screens have tests too.** `campaign.js` plays the campaign: what a board that ends writes to its record, what it means
+  for the step, and what the page after it says. `stats.js` reads the statistics, Debug and Curiosities off the tables and charts as they
+  are drawn, from made-up games where every number is known. `tools.js` checks every claim in the guide to the pencil and the colours
+  against the board's one solution, the taps with Colours on, and what becomes of a debug note. `home.js` goes through the
+  daily puzzle's day, the game to go on with, and guest and test mode there and back; `settings.js` turns every switch, and exports,
+  imports, cleans up and resets; `practice.js` plays a set of five; `trial.js` ends a trial in each of its four ways and reads its
+  record. The tests now run 90 % of the shared code and Suguru's (70 % before). Of 56 faults planted, 51 were noticed at once, checks
+  were added for three, and two change nothing a player can meet.
+- **Speed has a test** (`speed.js`): 18 things the player waits for, with a record of 500 games, each against a limit of about four times
+  what it takes, by the computer's own speed. Measured in Chrome slowed 4 times, with your 490 games: a tap on the board under 0.03 s,
+  every screen under 0.06 s except Curiosities (0.5 s), the app open in 0.3 s.
+- **Curiosities opens faster** (by about 30 %, 0.35 s to 0.24 s on a laptop with your 490 games): a Suguru board's neighbours come from the list the geometry already has, not from comparing
+  every cell with every other. The same results, in fewer lines.
+- **Fifteen functions had over 30 branches, now five.** Split by what they do: whether a step still holds (one function per kind
+  of technique), what happened in a game, a cell's look, a number typed, the end of a Suppose, the home screen's cards, a campaign
+  board's result and the search for a board. The keyboard and the Pencil button share one switch, and the buttons after a campaign
+  board and a trial one rule. Nothing changes: hints, drawings, statistics, 13,500 random actions on nine boards and
+  540 random game logs are the same to the last character. The five left are long rather than tangled, or one search.
+- **The tests have a page they can tap** (`dom.js`): the HTML the app writes becomes elements that can be found, read and tapped, so a
+  button that is off or hidden does nothing, and HTML that does not close is an error. The older tests hold on it unchanged.
+- **The tests are in the project** (`tools/test`, Node only, run by `tools/check.py` and so before every publishing): both apps on
+  a page of their own. Whole games are solved with the Hint button, with and without marks, and random taps must leave the
+  marks, the numbers and the record in step (`games.js`); single behaviours are in `cases.js`. They say what the player
+  sees and do not ask the app's own rules. On the code from before these fixes 25 (Sudoku) and 26 (Suguru) of the
+  checks in `cases.js` failed; now all hold (136 and 137, with those for improvised games and for marks written by hand). `character.js` has made-up players who
+  play one way on purpose, and checks that they stand there on the character sheet (22 checks in each game).
+- **A change to the board has one owner:** `placeNumber` for a number, however it comes there, `boardSnap` and `boardSet` for Undo and
+  Suppose, and `afterChange` as the one end, also for Start over and Autopencil's switch. A placed number clears its
+  cell's marks (before, a mark under a number counted as one on the board, and the next hint left out the technique).
+- **The route analysis is two steps** (`route.js`): `readMoves`, what happened, once, from the log; `rateMoves`, which techniques it
+  took, again when the weights change. `routeRaw`, which made a log from an analysis, is gone. Rated again, none of
+  your 13,571 moves loses anything of what happened. A kind of event the analysis does not know is skipped (before, it
+  was read as a number).
+- **Checked, the hints on marks:** 130 whole games solved with the hint button in both games and languages, 1,451
+  positions with random marks taken away, in both languages (no right number removed, no empty text), and 2,517
+  positions without marks against the tutor before the change: the same hints, but for "take" where it said "took". Seen as drawings of the
+  board, not in a browser.
+- **One owner each:** a long search (`route.js` `longSearch`), your usual time for a technique (`statmodel.js` `smUsual`), what a
+  technique costs you (`skill.js` `smCosts`, from the games themselves, so the record keeps no copy). Focus is the same in
+  every game.
+- **The marks for stuck and quick are not stored** (`analysis.js` `judgedMoves` works them out, about 0.1 s for all your
+  moves). A changed rule no longer has every game analysed again, and its version number is gone. The stored data goes to
+  version 8, which removes the old marks.
+- **`reqs.js` draws five times as many games** and takes its games at your level as your curve says. Which games were at
+  the level hung on a hundredth of a grade, and one check could fail by that alone.
+- **A game's struggle is one number, 0 to 1** (`skill.js` `sgHow`, sharpness `SK.EDGE` = 6), and it is called a struggle from half.
+  The sharpness matters little: from 4 to 12 the level is 5.93 to 6.11. Judging each game once, when it was played, was
+  tried too: calm, but the level then hangs on where the record begins (5.60 to 6.65), so it was dropped.
+- **Improvised has one owner** (`statmodel.js` `smImprovised`). The step log a game keeps when its moves are cleared now also has
+  how many wrong numbers each cell had; a game cleared before this is never called improvised. The record is rebuilt once. (First
+  tried: the share of right numbers that came after a wrong one. It called five of your games improvised, all of them one
+  or two errors with a long trail.)
+- **The character sheet is worked out in the pure core** (`character.js`, seven places from 0 to 1) and drawn and named in
+  `curiosui.js`. It is worked out from the games each time, and nothing is stored.
+- **A peer review before publishing** (two architects, two UX designers) found what is now fixed: the hints had read a mark you never wrote as
+  one you ruled out ("Your marks rule out 1 and 3", though you had not), quick tries passed as slips, and the
+  character sheet had a title that said Oracle for nearly everyone and changed on days without play. The hints and the title
+  were new since the last build, the slips were not. The tests now cover the first two.
+- **Checked:** `sim.js` 35 of 35 (new: old games on the line do not move the level; 0.06, with the old rule 0.46; 40
+  improvised games change nothing, and of 150 games with mended errors, in trails of 12 too, none is called improvised), the app's
+  test runs in both games and languages. `reqs.js` 12 of 13: 30 games at your level, as much of a struggle as your
+  curve says, should leave Skill within 0.15 and lower it 0.16. The old rule does nearly the same (0.15) on the same games:
+  they push the easiest games out of your 100 hardest, and those had fewer struggles than the curve says. `realpath.js` 15 of 16:
+  a new player's range after 10 games (2.74 to 5.75) does not hold where they settle (5.99), the price above. The
+  headless run of both apps passes, now with a pause tried with real taps and keys; not yet seen on a phone.
+- **Removed:** the parts nothing used: 143 lines of styles, ten functions, and in the techniques model the share of
+  training boards not given up, which was never fed.
+- **[TERMS.md](TERMS.md):** every term in the game with its Danish word, one line what it is and one line how it is worked
+  out, the complex ones in full below, and a list of what is complex, for the next round of simplifying. CLAUDE.md
+  keeps only the rules for using the words.
+
 ## 2026-12-18b
 
 ### Changed

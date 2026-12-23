@@ -65,6 +65,11 @@ function findTrain(SE, d) {
 // or "choose" (one is yours to find: a cell with few numbers to choose from); "find" is the board alone, without its task,
 // for the steps after them (findTrain). Of the tasks found, one that gives a number
 // and that nothing easier would do; otherwise the best there is. The task is in the board: task.
+// How well a task (t) suits: it gives a number, nothing easier would do, few enough numbers stand; to choose from, few
+// starts, and else a short way; a way with a step in it; and the technique is the board's next one anyway
+function tryScore(t, { choose, find, fail, starts, len, room, next }) {
+  return (t.gives ? 4 : 0) + (t.plain ? 0 : 3) + (room ? 2 : 0) + (choose ? (starts <= (fail ? 3 : 1) ? 3 : 0) : find || len <= 4 ? 1 : 0) + (len >= 2 || !fail ? 2 : 0) + (next ? 1 : 0);
+}
 function findTry(SE, d) {
   const t0 = Date.now(),
     [rows, cols] = d.spec.size,
@@ -94,9 +99,8 @@ function findTry(SE, d) {
         for (const t of tryTasks(tu, known, d.L)) {
           const len = Math.max(...t.ways.map((w) => w.path.length)),
             // what there is to choose from: the cell's numbers, or the others the first start has
-            n = fail ? tu.options(known, t.ways[0].c).length : tryOthers(tu, known, t.ways[0].c, t.ways[0].v).length;
-          const score =
-            (t.gives ? 4 : 0) + (t.plain ? 0 : 3) + (empty >= lo ? 2 : 0) + (choose ? (n <= (fail ? 3 : 1) ? 3 : 0) : d.part === "find" || len <= 4 ? 1 : 0) + (len >= 2 || !fail ? 2 : 0) + (h.hardestLevel === d.L ? 1 : 0) + rand();
+            starts = fail ? tu.options(known, t.ways[0].c).length : tryOthers(tu, known, t.ways[0].c, t.ways[0].v).length;
+          const score = tryScore(t, { choose, find: d.part === "find", fail, starts, len, room: empty >= lo, next: h.hardestLevel === d.L }) + rand();
           if (!best || score > best.score) best = { p, known: known.slice(), task: t, score };
         }
       known[h.cell] = h.v;

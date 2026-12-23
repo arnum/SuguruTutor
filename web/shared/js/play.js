@@ -1,33 +1,59 @@
 // The game: input, hints, menu, explanation of the difficulty and the solved sheet.
 
+// The board as it stands, for Undo and for Suppose's base: the numbers, the marks, whether Autopencil is on and what you crossed
+// out with it, the colours, and the marks that are on the record as taken away (autopen.js)
+const boardSnap = () => ({ entries: entries.slice(), notes: notes.slice(), autoOn: autoOn(), autoX: autoX.slice(), chain: chainSnapshot(), taken: marksTaken() });
+function boardSet(b) {
+  entries = b.entries.slice();
+  notes = b.notes.slice();
+  autoSet(b.autoOn);
+  autoX = b.autoX.slice();
+  chainRestore(b.chain);
+}
+// Undo has one rule: every change to the board or to Suppose (suppose.js) is one step, with the board and the Suppose as they were
+// before it. The last UNDO_KEPT are saved with the game (store.js currentGame)
+const UNDO_KEPT = 20;
+const supCopy = (s) => (s ? Object.assign({}, s, { xs: s.xs.slice() }) : null);
 function pushUndo() {
-  undoStack.push({ entries: entries.slice(), notes: notes.slice(), chain: chainSnapshot(), autoX: autoX.slice() });
-  if (undoStack.length > 300) undoStack.shift();
+  undoStack.push(Object.assign(boardSnap(), { sup: supCopy(sup) }));
+  return undoStack[undoStack.length - 1];
+}
+// A number on the board, however it comes there (you, a hint, Suppose): the cell's own marks go, and with the pencil's help on
+// (a setting since 7 Dec. 2026) it goes from the marks of the cells around it, and so do their colours (chains.js)
+function placeNumber(cell, v) {
+  entries[cell] = v;
+  notes[cell] = 0;
+  if (penHelp()) for (const j of peerSets[cell]) notes[j] &= ~(1 << v);
+  chainPlaced(cell, v);
 }
 // a pencil mark written: counted, and the grade with or without pencil is settled when the game ends (gradeFor; the
 // colours are counted on their own, chains.js)
 function penAdded() {
   meta.pen = (meta.pen || 0) + 1;
 }
+// a new step: what the last one left on the board (a check's marks, a hinted cell) goes
+function newStep() {
+  pushUndo();
+  checked = false;
+  hintCell = -1;
+}
+// with the pencil: the mark is written, or taken away when it is there
+function inputMark(d) {
+  if (entries[selected]) return setMsg(tr("The cell has {v}. Erase it to write notes.", { v: entries[selected] }), "warn");
+  newStep();
+  if (notes[selected] & (1 << d)) crossOut(selected, 1 << d);
+  else {
+    markOn(selected, d);
+    penAdded();
+  }
+  afterChange();
+}
 function input(d) {
   if (chainOn() && !solved) return chainPad(d); // Colours: the numbers choose the number to colour (chains.js)
+  if (selected < 0 && !solved) return setMsg(tr("Tap a cell first."), "warn");
   if (selected < 0 || P.givens[selected] || solved || d > digitMax(selected)) return;
+  if (noteMode) return inputMark(d);
   const cur = entries[selected];
-  if (noteMode) {
-    if (cur) {
-      setMsg(tr("The cell already has {v}. Erase it if you want to write notes.", { v: cur }), "warn");
-      return;
-    }
-    pushUndo();
-    checked = false;
-    hintCell = -1;
-    pendingOverwrite = null;
-    notes[selected] ^= 1 << d;
-    if (notes[selected] & (1 << d)) penAdded();
-    autoNoted(selected, d); // with Autopencil on, a mark taken away stays away (autopen.js)
-    afterChange();
-    return;
-  }
   // a training task (a what-if, a chain or both ways): outside the try, the number starts the one that is yours (train.js)
   if (trainTask() && (!sup || sup.wait)) return trainTry(selected, d);
   // Suppose armed: this number is the assumption (suppose.js)
@@ -35,37 +61,16 @@ function input(d) {
     if (cur) return setMsg(tr("Suppose goes in an empty cell."), "warn");
     return supStart(selected, d);
   }
-  if (cur === d) {
-    if (pendingOverwrite) {
-      pendingOverwrite = null;
-      setMsg("", "");
-      renderGrid();
-    }
-    return;
-  }
-  if (cur && settings.confirm && !(pendingOverwrite && pendingOverwrite.cell === selected && pendingOverwrite.d === d)) {
-    pendingOverwrite = { cell: selected, d };
-    setMsg(tr("The cell already has {v}. Tap {d} again to change it.", { v: cur, d }), "warn");
-    renderGrid();
-    return;
-  }
-  pushUndo();
-  checked = false;
-  hintCell = -1;
-  pendingOverwrite = null;
+  if (cur === d) return; // (it is there already)
+  newStep();
   // a training board: did this number need the technique? (train.js) The numbers known before the move are needed.
   const tKnown = !sup && meta.train && meta.train.part && !meta.train.used && d === P.solution[selected] ? trainKnown() : null;
   if (!sup && meta.train && d !== P.solution[selected]) trainWrong();
   if (sup && trainSup()) trainFollow(selected, d);
-  entries[selected] = d;
-  // pn: how many cells had pencil notes when the number was placed. Inside a Suppose a number is not a move (the use is
-  // logged when it ends, suppose.js).
-  const pn = notes.reduce((a, x) => a + (x ? 1 : 0), 0);
+  placeNumber(selected, d);
+  // inside a Suppose a number is not a move (the use is logged when it ends, suppose.js)
   if (sup) sup.n++;
-  else meta.moves.push(pn ? { c: selected, v: d, t: elapsed(), pn } : { c: selected, v: d, t: elapsed() });
-  // the pencil's help (a setting since 7 Dec. 2026): the number goes from the pencil marks of the cells around it
-  if (penHelp()) for (const j of peerSets[selected]) notes[j] &= ~(1 << d);
-  chainPlaced(selected, d);
+  else meta.moves.push({ c: selected, v: d, t: elapsed() });
   if (!sup && trialWrong(selected, d)) return;
   const tNote = tKnown ? trainCheck(selected, d, tKnown) : "";
   afterChange();
@@ -76,45 +81,48 @@ function erase() {
   if (!entries[selected] && !notes[selected]) return;
   if (entries[selected] && !sup) meta.moves.push({ c: selected, v: 0, t: elapsed() });
   pushUndo();
-  if (!entries[selected]) autoCross(selected, notes[selected]); // Erase on a cell's marks: with Autopencil they stay away
+  if (!entries[selected] && autoOn()) crossOut(selected, notes[selected]); // Erase on a cell's marks: with Autopencil they stay away
   entries[selected] = 0;
   notes[selected] = 0;
   chainClearCell(selected);
   checked = false;
-  pendingOverwrite = null;
   afterChange();
 }
 function undo() {
-  if (sup && !solved && undoStack.length <= sup.u) return trainTask() ? trainDrop() : supEnd("drop"); // past the assumption: the layer goes
-  const h = undoStack.pop();
-  if (!h || solved) return;
-  const t = elapsed();
-  if (!sup)
-    h.entries.forEach((v, i) => {
-      if (v !== entries[i]) meta.moves.push({ c: i, v, t, u: 1 });
-    });
-  entries = h.entries;
-  notes = h.notes;
-  if (h.autoX) autoX = h.autoX;
-  chainRestore(h.chain);
+  const h = !solved && undoStack.pop();
+  if (!h) return;
+  const t = elapsed(),
+    real = (sup ? sup.base : { entries }).entries; // the numbers that are yours: a Suppose's are not moves
+  if (h.sup && !sup) {
+    // Back into a Suppose that had ended. When nothing has happened since, its end is taken off the record; else it stays there,
+    // and the Suppose counts as opened again
+    if (h.end && meta.moves.length === h.end.at + h.end.n) {
+      meta.moves.length = h.end.at;
+      meta.sups = h.end.sups;
+    } else {
+      h.sup.t0 = t;
+      h.sup.base.entries.forEach((v, i) => v !== real[i] && meta.moves.push({ c: i, v, t, u: 1 }));
+      marksRecord(h.sup.base.taken);
+    }
+  } else if (!h.sup) h.entries.forEach((v, i) => v !== real[i] && meta.moves.push({ c: i, v, t, u: 1 }));
+  // what was placed in the Suppose has been tried, though it is taken back
+  else h.sup.n = Math.max(sup.n, sup.first ? 1 : 0);
+  if (sup && !h.sup) supLog(sup, "drop", []); // back past its start
+  boardSet(h);
+  sup = h.sup;
+  supArmed = !!(sup && sup.wait);
+  marksRecord(h.taken);
   checked = false;
   hintCell = -1;
-  pendingOverwrite = null;
   afterChange();
 }
 let saveT = 0;
+// Everything that changes the board ends here
 function afterChange() {
+  setMsg("", ""); // a message is about the board as it was; what a change says of itself is set after it
   autoSync(); // Autopencil: the marks as the board has them now (autopen.js)
-  if (hint) {
-    // A hint that does not count yet counts after all if the hint's number was just placed in a cell that was first chosen
-    // after the hint. If the cell was chosen already before, you hit the hint button instead of the number you had found yourself.
-    if (hint.data && !hint.counted) {
-      if (entries[hint.data.cell] === hint.data.v && hint.sel !== hint.data.cell) commitHint();
-      else dropHint(hint.sel === hint.data.cell && entries[hint.data.cell] === hint.data.v);
-    }
-    hint = null;
-    renderHint();
-  }
+  marksBack();
+  if (hint) closeHint();
   let done = true;
   for (let i = 0; i < G.n; i++)
     if (value(i) !== P.solution[i]) {
@@ -159,8 +167,11 @@ function afterChange() {
     setTimeout(() => showSolved(rec), 650);
     return;
   }
-  if (!done && $("msg").classList.contains("good")) setMsg("", "");
-  if (!done && boardFull()) setMsg(tr("The board is full, but something is wrong. “Check for errors” shows what (counts as a hint)."), "bad");
+  if (!done && boardFull()) {
+    // a broken rule is on the board to see, so it is said; what only the solution knows is behind the check
+    const at = [selected, ...entries.keys()].find((i) => i >= 0 && ruleSaid(i));
+    setMsg(at != null ? ruleSaid(at) : meta.camp || meta.trial ? tr("The board is full, but something is wrong.") : tr("Something is wrong. See Check for errors in the menu."), "bad");
+  }
   renderGrid();
   renderPad();
   renderStatus();
@@ -183,53 +194,52 @@ fastTap(svg, (e) => {
   const i = cellAt(e);
   if (i < 0) return;
   if (chainOn() && !solved) return chainTap(+i, e); // Colours: a tap cycles a mark's or the cell's colour (chains.js)
-  selected = +i === selected ? -1 : +i;
-  if (pendingOverwrite) {
-    pendingOverwrite = null;
-    if ($("msg").classList.contains("warn")) setMsg("", "");
-  }
+  select(+i === selected ? -1 : +i);
+});
+function select(cell) {
+  selected = cell;
+  if ($("msg").classList.contains("warn")) setMsg("", ""); // it was about the last tap
   renderGrid();
   renderPad();
-});
-document.addEventListener("keydown", (e) => {
-  if (view !== "game" || !P || !$("sheet").hidden || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
-  if (e.key >= "1" && e.key <= "9" && +e.key <= (P.maxRegion || 5)) {
-    input(+e.key);
-    e.preventDefault();
-  } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
-    erase();
-    e.preventDefault();
-  } else if (e.key.startsWith("Arrow")) {
-    if (selected < 0) selected = 0;
-    else {
-      const r = Math.floor(selected / G.cols),
-        c = selected % G.cols;
-      const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
-      selected = Math.min(G.rows - 1, Math.max(0, r + d[0])) * G.cols + Math.min(G.cols - 1, Math.max(0, c + d[1]));
-      if (pendingOverwrite) {
-        pendingOverwrite = null;
-        if ($("msg").classList.contains("warn")) setMsg("", "");
-      }
-    }
-    renderGrid();
-    renderPad();
-    e.preventDefault();
-  } else if ((e.key === "n" || e.key === "N") && !(meta && meta.trial)) {
-    noteMode = !noteMode;
-    if (noteMode && chainOn()) chainToggle();
-    if (noteMode && supArmed) supArmed = false;
-    renderPad();
-  } else if ((e.ctrlKey || e.metaKey) && e.key === "z") {
-    undo();
-    e.preventDefault();
-  }
-});
-fastTap($("noteBtn"), () => {
-  if (solved || (meta && meta.trial)) return;
+}
+const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+// the cell an arrow leads to: the first one when none is chosen, and never over the edge
+function cellTowards(key) {
+  if (selected < 0) return 0;
+  const [dr, dc] = ARROWS[key],
+    within = (v, n) => Math.min(n - 1, Math.max(0, v));
+  return within(Math.floor(selected / G.cols) + dr, G.rows) * G.cols + within((selected % G.cols) + dc, G.cols);
+}
+function togglePencil() {
+  setMsg("", ""); // it was about the tool you had
   noteMode = !noteMode;
   if (noteMode && chainOn()) chainToggle(); // the pencil and the colours are one or the other
   if (noteMode && supArmed) supArmed = false;
   renderPad();
+}
+// The keyboard does what the buttons do, and only where they can be used (board.js renderTools)
+const usable = (id) => !$(id).disabled && !$(id).hidden;
+document.addEventListener("keydown", (e) => {
+  if (view !== "game" || !P || paused || !$("sheet").hidden || !$("busy").hidden || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    // the browser's own shortcuts are left to it
+    if (e.key !== "z" || e.altKey) return;
+    if (usable("undoBtn")) undo();
+    e.preventDefault();
+  } else if (e.key >= "1" && e.key <= "9" && +e.key <= (P.maxRegion || 5)) {
+    input(+e.key);
+    e.preventDefault();
+  } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+    if (usable("eraseBtn")) erase();
+    e.preventDefault();
+  } else if (ARROWS[e.key]) {
+    select(cellTowards(e.key));
+    e.preventDefault();
+  } else if ((e.key === "n" || e.key === "N") && usable("noteBtn")) togglePencil();
+});
+fastTap($("noteBtn"), () => {
+  if (solved || (meta && meta.trial)) return;
+  togglePencil();
 });
 fastTap($("eraseBtn"), erase);
 fastTap($("undoBtn"), undo);
@@ -241,7 +251,7 @@ $("menuBtn").onclick = showMenu;
 $("hintBtn").onclick = () => {
   if (solved) return;
   if (trainTask()) return trainHint();
-  if (sup) return setMsg(tr("End the Suppose first: It fails, Keep or Drop."), "warn");
+  if (sup) return supFirst();
   if (meta && (meta.camp || meta.trial)) return;
   const wrongIdx = entries.findIndex((v, i) => v && v !== P.solution[i]);
   if (wrongIdx >= 0) {
@@ -249,26 +259,35 @@ $("hintBtn").onclick = () => {
     checked = true;
     logCheck(entries.filter((v, i) => v && v !== P.solution[i]).length);
     saveCurrent();
-    setMsg(tr("Fix {cell} first: the number does not match the solution.", { cell: cellName(wrongIdx) }), "bad");
+    const rule = ruleSaid(wrongIdx),
+      cell = cellName(wrongIdx);
+    setMsg(rule ? tr("Fix {cell} first. {why}", { cell, why: rule }) : tr("Fix {cell} first: its number is wrong.", { cell }), "bad");
     renderGrid();
     renderPad();
     return;
   }
-  const sel = selected; // the cell that was chosen when hint was pressed
+  const off = marksWrong();
+  if (off.length) {
+    logCheck(0);
+    sayMarkWrong(off[0]);
+    return;
+  }
   hint = { data: null, k: 0 };
   renderHint();
   setTimeout(() => {
-    const known = P.givens.map((g, i) => g || entries[i]);
-    const data = tutor.easiest(known);
+    const known = P.givens.map((g, i) => g || entries[i]),
+      cut = marksCut(); // your pencil marks: the hint starts from them, and stops at the first marks that can go
+    let data = tutor.easiest(known, cut);
     if (!data) {
       hint = null;
       renderHint();
       setMsg(tr("Found no logical way forward from here."), "bad");
       return;
     }
+    if (cut) data = tutor.hintStep(data, notes);
     // The hint counts only when it is used (Next, Insert, the guide) or has been open for HINT_GRACE ms.
-    // If it is closed before that, it was a mis-tap (e.g. next to a number), and it does not count.
-    const h = { data, k: 0, counted: false, sel };
+    // If it is closed before that, by its button or by anything you do on the board, it does not count (closeHint).
+    const h = { data, k: 0, counted: false };
     hint = h;
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => hint === h && commitHint(), HINT_GRACE);
@@ -280,27 +299,32 @@ $("hintBtn").onclick = () => {
 };
 const HINT_GRACE = 3000;
 let hintTimer = 0;
+// The right number is crossed out in a cell: said before a hint, and by "Check for errors"
+function sayMarkWrong(cell) {
+  selected = cell;
+  setMsg(tr("Fix {cell} first: its right number has no mark.", { cell: cellName(cell) }), "bad");
+  renderGrid();
+  renderPad();
+  saveCurrent();
+}
 function commitHint() {
   if (!hint || !hint.data || hint.counted) return;
   hint.counted = true;
   clearTimeout(hintTimer);
   meta.hints++;
   meta.hintTechs.push(hint.data.hardest);
-  // the hint as an event in the moves, always before the number it was for: the route analysis marks that number as got
-  // past with help (statmodel.js). Placing the hinted number commits the hint, so then it goes in just before that move.
-  const ev = { hint: hint.data.hardestLevel, hc: hint.data.cell, t: elapsed() },
-    last = meta.moves[meta.moves.length - 1];
-  if (last && last.v && !last.u && last.c === hint.data.cell && last.v === hint.data.v) {
-    ev.t = last.t;
-    meta.moves.splice(meta.moves.length - 1, 0, ev);
-  } else meta.moves.push(ev);
+  // the hint as an event in the moves, before the number it was for: the route analysis marks that number as got past with
+  // help (statmodel.js)
+  meta.moves.push({ hint: hint.data.hardestLevel, hc: hint.data.cell, t: elapsed() });
   saveCurrent();
   renderStatus();
 }
-// closed within HINT_GRACE without being used: does not count
-function dropHint(own) {
+// Unused and within HINT_GRACE it does not count, whatever you did instead: its first picture only says where to look.
+function closeHint() {
   clearTimeout(hintTimer);
-  toast(own ? tr("The hint does not count: you had already chosen the cell before the hint appeared.") : tr("The hint does not count: it was closed right away."));
+  if (hint && hint.data && !hint.counted) setMsg(tr("The hint does not count: it was closed right away."), "warn");
+  hint = null;
+  renderHint();
 }
 function renderHint() {
   const panel = $("hintPanel");
@@ -323,7 +347,9 @@ function renderHint() {
     last = hint.k === d.views.length - 1;
   $("hintNav").hidden = false;
   // the technique's name is a tag, out of the sentence
-  $("hintTag").textContent = tr("Hint") + " · " + (v.nudge ? TT.label(d.hardest) : v.title);
+  // the technique's name is not in the first picture of a hint on your marks: it only says where to look
+  const light = v.nudge && d.light;
+  $("hintTag").textContent = tr("Hint") + (light ? "" : " · " + (v.nudge ? TT.label(d.hardest) : v.title));
   // without cell names the text points at the board; a screen reader gets the version with cell names instead
   $("hintText").innerHTML =
     viewText(v) === (v.text || "") ? esc(viewText(v)) : `<span aria-hidden="true">${esc(viewText(v))}</span><span class="vh">${esc(v.text || "")}</span>`;
@@ -344,16 +370,21 @@ function renderHint() {
   $("hintTry").hidden = !v.tryIt;
   $("hintTry").textContent = tr("Try it with Suppose");
   $("hintPrev").disabled = hint.k === 0;
-  $("hintNext").textContent = last ? (d.v ? tr("Place {v}", { v: d.v }) : tr("Close")) : v.nudge ? tr("Show explanation") : tr("Next");
+  $("hintNext").textContent = last ? hintEnd(d) : v.nudge ? tr("Show explanation") : tr("Next");
   // a long explanation (several hard steps) counts its steps instead of a row of dashes
   $("hintDots").innerHTML =
     d.views.length > 8
       ? `<span class="hcount">${hint.k + 1} / ${d.views.length}</span>`
       : d.views.map((_, i) => '<i class="' + (i <= hint.k ? "on" : "") + '"></i>').join("");
   const tech = v.tech !== undefined ? v.tech : d.hardest;
-  $("hintGuide").hidden = !guideHas(tech); // a technique without a page (Suguru's hidden triple) has no link
+  $("hintGuide").hidden = light || !guideHas(tech); // a technique without a page (Suguru's hidden triple) has no link
   $("hintGuide").dataset.tech = tech;
   $("hintGuide").textContent = tr("Read about {tech} in the guide", { tech: inText(TT.label(tech)) });
+}
+// what the last picture's button does: the number, the marks, or nothing (a try's solution, train.js trainShow)
+function hintEnd(d) {
+  if (d.marks) return d.n === 1 ? tr("Remove the mark") : tr("Remove the marks");
+  return d.v ? tr("Place {v}", { v: d.v }) : tr("Close");
 }
 $("hintTry").onclick = () => {
   const t = hint && hint.data && hint.data.views[hint.k].tryIt;
@@ -381,23 +412,24 @@ $("hintNext").onclick = () => {
     renderGrid();
     return;
   }
+  if (d.marks) {
+    pushUndo();
+    d.marks.forEach((t) => crossOut(t.cell, t.mask, true));
+    checked = false;
+    return afterChange();
+  }
   if (!d.v) return $("hintClose").onclick(); // a try's solution ends without a number (train.js trainShow)
   pushUndo();
-  entries[d.cell] = d.v;
-  notes[d.cell] = 0;
+  placeNumber(d.cell, d.v);
   hintCell = d.cell;
   selected = d.cell;
-  pendingOverwrite = null;
   meta.moves.push({ c: d.cell, v: d.v, t: elapsed(), h: 1 });
-  for (const j of peerSets[d.cell]) notes[j] &= ~(1 << d.v);
   const name = cellName(d.cell);
   afterChange();
   if (!solved && beginner()) setMsg(tr("Placed: {cell} = {v}.", { cell: name, v: d.v }), "good");
 };
 $("hintClose").onclick = () => {
-  if (hint && hint.data && !hint.counted) dropHint();
-  hint = null;
-  renderHint();
+  closeHint();
   renderGrid();
 };
 $("hintChain").addEventListener("toggle", () => $("hintChain").open && commitHint());
@@ -412,12 +444,17 @@ function menuItem(id, icon, label, small, cls) {
 }
 // The icons (IC) are in icons.js, from tools/look/look.json.
 // A pause you take yourself (tap the clock, or Pause in the menu): the time stops and the board is covered until you
-// tap it. Not in a timed trial, where the clock is the point. A break you did not announce is judged after the game
-// (route.js judgeMoves: away).
+// tap it, and nothing under the board can be used (nor the keys). Not in a timed trial, where the clock is the point. A
+// break you did not announce is judged after the game (route.js awayAt).
 function setPause(on) {
   if (on && (!P || solved || (meta && meta.trial))) return;
   paused = !!on;
   syncClock();
+  renderStatus();
+}
+// The game screen as the pause has it (board.js renderStatus), so a puzzle loaded during one is not left covered
+function renderPause() {
+  for (const el of $("v-game").children) if (!el.matches(".bar, .status, .board")) el.inert = paused;
   const board = document.querySelector("#v-game .board");
   let cov = $("pauseCover");
   if (paused && board && !cov) {
@@ -429,20 +466,21 @@ function setPause(on) {
     cov.onclick = () => setPause(false);
     board.appendChild(cov);
   } else if (!paused && cov) cov.remove();
-  renderStatus();
 }
 function showMenu() {
   openSheet(
-    `<div class="menu">` +
-      (meta.camp || meta.trial
-        ? solved
-          ? ""
-          : menuItem("mReveal", IC.eye, tr("Give up"), meta.trial ? tr("counts as a time out") : tr("ends the board"))
-        : menuItem("mCheck", IC.check, tr("Check for errors"), (meta.checks ? tr("used {n}×", { n: meta.checks }) + " · " : "") + tr("counts as a hint")) +
-          menuItem("mReveal", IC.eye, reveal ? tr("Hide the solution") : trainOpen() ? tr("Show the solution") : tr("Give up"), reveal ? "" : trainOpen() ? tr("ends the board") : tr("shows the solution"))) +
-      menuItem("mRestart", IC.restart, tr("Start over")) +
-      (meta.trial || solved ? "" : menuItem("mPause", IC.pause, tr("Pause"), tr("the time stops"))) +
-      `</div><div class="menu">` +
+    // a solved board has nothing left to check, give up or clear (the same puzzle again: from the game's own page)
+    (solved
+      ? ""
+      : `<div class="menu">` +
+        (meta.camp || meta.trial
+          ? menuItem("mReveal", IC.eye, tr("Give up"), meta.trial ? tr("counts as a time out") : tr("ends the board"))
+          : menuItem("mCheck", IC.check, tr("Check for errors"), (meta.checks ? tr("used {n}×", { n: meta.checks }) + " · " : "") + tr("counts as a hint")) +
+            menuItem("mReveal", IC.eye, reveal ? tr("Hide the solution") : trainOpen() ? tr("Show the solution") : tr("Give up"), reveal ? "" : trainOpen() ? tr("ends the board") : tr("shows the solution"))) +
+        menuItem("mRestart", IC.restart, tr("Start over")) +
+        (meta.trial ? "" : menuItem("mPause", IC.pause, tr("Pause"), tr("the time stops"))) +
+        `</div>`) +
+      `<div class="menu">` +
       menuItem("mInfo", IC.info, tr("About the puzzle and its difficulty")) +
       (meta.trial ? "" : menuItem("mTools", IC.pen, tr("Pencil, colours and Suppose"), tr("how they work"))) +
       menuItem("mShare", IC.share, tr("Share puzzle"), FRAMED ? tr("copy code") : "") +
@@ -454,19 +492,18 @@ function showMenu() {
       noteLink("play"),
     (b) => {
       bindNoteLinks(b, null, showMenu);
-      const on = (id, f) => {
-        const x = b.querySelector("#" + id);
-        if (x) x.onclick = f;
-      };
+      const on = tapsIn(b);
       on("mTools", () => {
         closeSheet();
         openToolGuide();
       });
       on("mCheck", () => {
         closeSheet();
+        setPause(false); // what the menu does to the board is seen on it: it ends a pause
         checkErrors();
       });
       on("mReveal", () => {
+        setPause(false);
         if (meta.camp || meta.trial) {
           closeSheet();
           setTimeout(meta.trial ? trialGiveUp : campGiveUp, 280);
@@ -493,10 +530,11 @@ function showMenu() {
         closeSheet();
         setPause(true);
       });
-      b.querySelector("#mRestart").onclick = () => {
+      on("mRestart", () => {
         closeSheet();
+        setPause(false);
         restart();
-      };
+      });
       b.querySelector("#mInfo").onclick = () => {
         closeSheet();
         setTimeout(showRating, 280);
@@ -507,7 +545,7 @@ function showMenu() {
       };
       b.querySelector("#mAgain").onclick = () => {
         closeSheet();
-        setTimeout(() => replaceGame(newSame), 280);
+        setTimeout(newSame, 280);
       };
       b.querySelector("#mNew").onclick = () => {
         closeSheet();
@@ -533,10 +571,12 @@ function checkErrors() {
   if (solved) return;
   if (meta && (meta.camp || meta.trial)) return;
   if (trainTask()) return trainHint(); // on a training task the try is all there is to check
-  if (sup) supEnd("drop"); // the check is for the board, not the assumption
+  if (sup) return supFirst(); // the check is for the board, not the assumption
   checked = true;
   const wrong = entries.filter((v, i) => v && v !== P.solution[i]).length;
   logCheck(wrong);
+  const off = wrong ? [] : marksWrong();
+  if (off.length) return sayMarkWrong(off[0]);
   setMsg(
     wrong ? (wrong === 1 ? tr("1 error is marked.") : tr("{n} errors are marked.", { n: wrong })) : tr("No errors so far."),
     wrong ? "bad" : "good",
@@ -556,26 +596,28 @@ function toggleReveal() {
   saveCurrent();
 }
 function restart() {
+  if (solved) return;
   if (trainTask()) return trainDrop();
   if (!entries.some(Boolean) && !notes.some(Boolean)) {
     toast(tr("There is nothing to clear."));
     return;
   }
-  if (sup) supEnd("drop");
   pushUndo();
+  if (sup) supEnd("drop", true);
   const t = elapsed();
   entries.forEach((v, i) => {
     if (v) meta.moves.push({ c: i, v: 0, t, u: 1 });
   });
   entries = entries.map(() => 0);
   notes = notes.map(() => 0);
+  autoX = autoX.map(() => 0); // with Autopencil on, every mark is back
+  marksRecord([]);
   chainClearAll();
   checked = false;
   hintCell = -1;
   reveal = false;
+  afterChange();
   setMsg(tr("Started over. Undo brings your numbers back."), "");
-  renderAll();
-  saveCurrent();
 }
 async function shareCode() {
   const url = appUrl() ? appUrl() + "#" + P.code : null;
@@ -604,24 +646,26 @@ function showRating() {
     top = TT.methods(techOf(P)).filter((i) => uses[i] > 0),
     hardestIdx = top.length ? top.reduce((a, b) => (uses[b] >= uses[a] ? b : a)) : -1;
   // this game's methods, in the table's order (from easy to hard)
-  const items = TT.list()
+  const all = TT.list()
     .flatMap((c) => TT.methods(c))
-    .filter((i) => TT.label(i))
-    .map((i) => {
+    .filter((i) => TT.label(i));
+  const items = (list) =>
+    `<ul class="tech">${list.map((i) => {
       const used = uses[i] > 0;
       return (
         `<li class="${used ? "" : "unused"} ${i === hardestIdx ? "hardest" : ""}"><span class="name"${i === hardestIdx ? ` data-hardest="${tr("hardest")}"` : ""}>${TT.label(i)}</span>` +
         `<span class="n">${used ? "×" + uses[i] : "–"}</span><span class="d">${TT.desc(i)}</span></li>`
       );
-    })
-    .join("");
+    }).join("")}</ul>`;
+  const not = all.filter((i) => !(uses[i] > 0));
   openSheet(
     `<div class="rating"><h2>${tr("Why {v}?", { v: levelValue(P) })}</h2>` +
       penLineHtml(P.grade) +
       profileHtml(P.grade) +
+      `<h3>${tr("Techniques")}</h3><p>${tr("What this puzzle needs, and how many times.")}</p>${items(all.filter((i) => uses[i] > 0))}` +
+      (not.length ? `<details class="fold notneeded"><summary>${tr("Not needed here ({n})", { n: not.length })}</summary>${items(not)}</details>` : "") +
       `<h3>${tr("Puzzle code")}</h3><p>${GAME.codeNote}</p><div class="codebox">${P.code}</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="rCopy">${tr("Copy code")}</button><button class="secondary" type="button" id="rShare">${tr("Share")}</button></div>` +
-      `<h3>${tr("Techniques")}</h3><p>${tr("The techniques a solver needs, and how many times. They no longer decide the number on their own.")}</p><ul class="tech">${items}</ul>` +
       `<div class="actions"><button class="primary big" type="button" id="rClose">${tr("Close")}</button></div>` +
       noteLink("grade") +
       `</div>`,
@@ -760,9 +804,10 @@ function profileHtml(g0) {
     band = g.band;
   const bar = Array.from({ length: 9 }, (_, i) => `<i class="${i < band ? "on" : ""}"></i>`).join("");
   const row = (num, lead, text) => `<dt>${num}</dt><dd>${lead ? "<b>" + lead + "</b> " : ""}${text}</dd>`;
-  let rows;
+  let rows, lead;
   if (g.tech === TT.SINGLES) {
     const way = g.avgOpts < 2 ? tr("Narrow path.") : g.avgOpts < 3.5 ? tr("Some options.") : tr("Many options.");
+    lead = tr("Only simple moves.") + " " + way;
     rows =
       row(dec(1), tr("Only simple moves."), tr("Every number can be found directly from the numbers in the grid.")) +
       row(
@@ -772,6 +817,10 @@ function profileHtml(g0) {
       );
   } else {
     const techName = TT.label(h.T);
+    lead =
+      tr("The hardest step: {tech}.", { tech: esc(inText(techName)) }) +
+      " " +
+      (g.nHard === 1 ? tr("It is the only step that needs more than a direct number.") : tr("{n} steps need more than a direct number.", { n: g.nHard }));
     const mem =
       h.mem === 0
         ? tr("Nothing needs to be remembered.")
@@ -814,41 +863,42 @@ function profileHtml(g0) {
       );
   }
   return (
-    `<div class="decbar" aria-hidden="true">${bar}</div>` +
+    `<div class="decbar" aria-hidden="true">${bar}</div><p class="estline">${lead}</p>` +
     tldr(
       esc(tr("The hardest step, plus a little for each other heavy step.")),
       esc(tr("The number is the heaviest step (peak) plus an addition for how many heavy steps there are (load). It measures effort, not which technique is used.")),
     ) +
     effortStrip(g) +
-    `<dl class="profile">${rows}<dt><b>${f(total)}</b></dt><dd><b>${BAND[band]}</b>${total >= GW.cap ? " " + tr("(the scale stops at {max})", { max: dec(GW.cap) }) : ""}</dd></dl>`
+    // how the number is added up: only with the debug tools
+    (!settings.debug ? "" : `<dl class="profile">${rows}<dt><b>${f(total)}</b></dt><dd><b>${BAND[band]}</b>${total >= GW.cap ? " " + tr("(the scale stops at {max})", { max: dec(GW.cap) }) : ""}</dd></dl>`)
   );
 }
 
-// The solved page (7 Dec. 2026: quiet unless there is something to say; before, one full report after every game, which
-// after a couple of games was noise between you and the next one). Always: the seal, the time against your normal, in a
-// mode the next game's target, and the next puzzle. Beyond that only what is worth saying (takeaway.js quietHtml: a
+// The solved page (7 Dec. 2026: quiet unless there is something to say). Always: the seal, the time against your normal, in
+// a mode the next game's target, and the next puzzle. Beyond that only what is worth saying (takeaway.js quietHtml: a
 // pattern you missed that cost real time, a first find of a technique) and a break after two low-Focus games. Everything
-// else is one tap away: the route analysis (the map; Go through your game, the GPS, opens from it), the board, the
-// seal's details.
-// While the route analysis runs it shows what is known; when the analysis and the statistics are done (analysis.js), it
-// is drawn again in one go.
+// else is one tap away: the route analysis (the map; Go through your game, the GPS, opens from it), the board, the seal's
+// details. While the route analysis runs it shows what is known; when the analysis and the statistics are done
+// (analysis.js), it is drawn again in one go.
+// Closed, the sheet leaves its way back in place of the numbers and tools (board.js renderDone)
+let doneSheet = null;
+function doneWith(open) {
+  doneSheet = open;
+  renderPad();
+}
+$("doneResult").onclick = () => doneSheet && doneSheet();
+$("doneNew").onclick = () => newSame();
 function showSolved(rec) {
   if (view !== "game") return;
+  doneWith(() => showSolved(rec));
   const gNow = games.find((g) => g.id === rec.id),
     done = !!(gNow && gNow.moves && !gNow.routePending),
     // Learn's lead is its aim (did you find the technique?); Relax and Challenge say their next target only
     out = done && gNow.mode === "learn" ? modeOutcome(gNow) : null,
-    next = gNow && !gNow.routePending ? modeNextText(gNow) : null;
-  let record = "";
-  if (rec.solved && !rec.hints) {
-    const prev = games.filter(
-      (g) => g.id !== rec.id && g.solved && !g.hints && g.rows === rec.rows && g.cols === rec.cols && gBand(g) === gBand(rec),
-    );
-    if (prev.length && rec.ms < Math.min(...prev.map((g) => g.ms)))
-      record = `<span class="record">${tr("New record on {size}, grade {g}", { size: rec.cols + "×" + rec.rows, g: gBand(rec) })}</span>`;
-    else if (!prev.length)
-      record = `<span class="record">${tr("First solve on {size}, grade {g} without hints", { size: rec.cols + "×" + rec.rows, g: gBand(rec) })}</span>`;
-  }
+    next = gNow && !gNow.routePending ? modeNextText() : null;
+  const best = recordOf(rec),
+    where = { size: rec.cols + "×" + rec.rows, g: gBand(rec) },
+    record = best ? `<span class="record">${best === "best" ? tr("New record on {size}, grade {g}", where) : tr("First solve on {size}, grade {g} without hints", where)}</span>` : "";
   // the grade once, as it was played, with the aid it was played with (core.js aidText)
   const facts = [
     esc(BAND[gBand(rec)]) + " " + dec(gradeFor(rec)),
@@ -865,12 +915,13 @@ function showSolved(rec) {
       (rec.solved ? `<div id="sMeter">${sealMeterHtml(gNow && !gNow.routePending ? gNow : rec)}</div>` : "") +
       (rec.solved ? "" : `<p class="sub">${tr("The solution was shown along the way, so it doesn't count as solved.")}</p>`) +
       (out || next ? `<p class="modelead">${esc([out && out.lead, next].filter(Boolean).join(" "))}</p>` : "") +
-      `<div id="takeaway">${done ? quietHtml(gNow) + focusNoteHtml(gNow) : gNow && gNow.routePending ? `<p class="sub mwait">${tr("Analysing your solving route …")}</p>` : ""}</div>` +
+      `<div id="takeaway">${done ? quietHtml(gNow) + focusNoteHtml(gNow) : gNow && gNow.routePending ? `<p class="sub mwait">${tr("Analysing your solving route …")}</p>` : gNow && gNow.raw ? `<p class="sub mwait">${routeFailed()}</p>` : ""}</div>` +
       `<div class="actions sbtns"><button class="primary big" type="button" id="sNew">${tr("New puzzle")} · ${esc(newSameLabel())}</button></div>` +
       // one tap away: the route analysis (Go through your game opens from it, by a tap on a move: 9 Dec. 2026, no
       // button of its own here)
       `<div class="actions row2 smore">` +
-      (done ? `<button class="secondary" type="button" id="routeLine">${tr("Route analysis")}</button>` : "") +
+      // (there from the start, so nothing moves under your finger when the analysis is done)
+      (done || (gNow && gNow.routePending) ? `<button class="secondary" type="button" id="routeLine"${done ? "" : " disabled"}>${tr("Route analysis")}</button>` : "") +
       `</div>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="sStats">${tr("Statistics")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
@@ -913,19 +964,4 @@ function showSolved(rec) {
       };
     },
   );
-}
-// "Practise {technique}" after the game: what to practise next (statui.js whatToPractise, the same answer as home,
-// Statistics and Learn)
-function fillPractice(root, g) {
-  const slot = root.querySelector("#sPractice");
-  if (!slot) return;
-  const w = whatToPractise(),
-    L = w ? w.L : null;
-  slot.innerHTML = L ? `<button class="secondary" type="button" id="sPractise">${tr("Practise {tech}", { tech: TT.lower(L) })}</button>` : "";
-  const b = slot.querySelector("#sPractise");
-  if (b)
-    b.onclick = () => {
-      closeSheet();
-      setTimeout(() => practise(L), 280);
-    };
 }

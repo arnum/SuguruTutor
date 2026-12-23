@@ -41,7 +41,7 @@ const GAME = {
   ruleText: tr(
     "A rule break is two equal numbers in the same row, column or box. Numbers that are only wrong compared with the solution are never shown by themselves. “Check errors” always shows all errors.",
   ),
-  aboutNote: tr("Puzzle codes (SD1) and ordinary 81-character puzzles can be loaded on the home screen."),
+  aboutNote: tr("Puzzle codes (SD1) and ordinary 81-character puzzles can be loaded under New game."),
   curioRegions: false, // Curiosities, what makes a number quick: not by the box (all boxes are alike, and a row or column counts as much)
   codePrefix: "SD1", // puzzle codes and shared links (#SD1-…)
   // Starting value for the time estimate before you have played Sudoku: the typical time for an easy move (a in calib.js). Suguru's starting value
@@ -50,7 +50,7 @@ const GAME = {
   // given for practised players (not experts); the world record for an easy puzzle was 2:08 (Thomas Snyder, 2006).
   // Already after the first game the estimate builds mostly on your own times (the starting value weighs as 3 moves).
   calPrior: { c: Math.log(8), cells: 81 },
-  codeNote: tr("The code contains the puzzle itself. It can be loaded on the app's home screen, also on another phone."),
+  codeNote: tr("The code contains the puzzle itself. It can be loaded under New game, also on another phone."),
   directAll: tr("All the numbers that could be seen directly: the only number in a cell, or the only place for a number in a row, column or box."),
   // Advice for an overlooked easy number, chosen from the situation on the board (see spotTip in analysis.js)
   followTip: tr("After each number, look at its row, column and box: a new easy number often appears there."),
@@ -71,9 +71,29 @@ const GAME = {
   ],
 
   rareNote: tr("The technique is rare, so finding a puzzle can take a while."),
+  // the rules: in full, and on a new player's first board (board.js padHintText). n: the largest number of the board
+  rules: (n) => tr("Every row, column and box holds the numbers 1 to {n}, once each.", { n }),
+  rulesFirst: (n) => tr("Tap a cell. Every row, column and box holds 1 to {n}, once each.", { n }),
+  rulesCell: (n) => tr("1 to {n}, but none that is already in the row, column or box.", { n }),
+  rulesNote: tr("This one is 4×4, so it holds 1 to 4."),
+  rulesBoard: "SD1-4X4-9H424-9320", // a small one, solved in the guide
   cellRange: (n) => tr("The cell can be 1–{n}.", { n }),
   // Did the number v in cell c break a rule on the board vis? The text, otherwise null.
   // short: only what was wrong (the route analysis's list of errors), without the advice afterwards
+  // The rule as the board stands now, for a number in red (ruleBreak: afterwards, what it broke when it was placed)
+  ruleNow(P2, vis, c, v, nm) {
+    const M = boardModel(P2.G, P2.region);
+    for (const u of M.unitsOf[c]) {
+      const dup = M.RC[u].find((x) => x !== c && vis[x] === v),
+        k = M.kindOf(u);
+      if (dup === undefined) continue;
+      const nb = nm(dup);
+      // (both cells, and not which one is wrong: that is not known from the rule)
+      const p = { v, a: nm(c), b: nb };
+      return k === "box" ? tr("{a} and {b} both have {v} in the same box.", p) : k === "row" ? tr("{a} and {b} both have {v} in the same row.", p) : tr("{a} and {b} both have {v} in the same column.", p);
+    }
+    return null;
+  },
   ruleBreak(P2, vis, c, v, nm, short) {
     const M = boardModel(P2.G, P2.d.region);
     for (const u of M.unitsOf[c]) {

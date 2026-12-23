@@ -156,8 +156,7 @@ def main():
         same = {c for c, nm in names['sudoku'].items() if nm and nm == names['suguru'].get(c)}
         cp = json.loads(json.dumps(ref))
         cp['lv'] = {L: v for L, v in cp['lv'].items() if int(L) in same}
-        del cp['fitted']
-        cp['unfitted'] = "no Sudoku exports yet: the Suguru reference is used until they exist, and Skill and Performance are not shown"
+        del cp['fitted']  # what says a reference is the game's own (statmodel.js smFitted)
         open(sudoku, 'w').write(
             "// The frozen reference time per move for Sudoku. NOT FITTED YET: a copy of Suguru's (tools/stats/fit_reference.py)\n"
             "// until Sudoku exports exist; Focus only (Skill and Performance need a fitted reference). See tools/stats/README.md.\n"

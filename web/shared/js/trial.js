@@ -3,14 +3,13 @@
 //  - soft: erase and correct as you like;
 //  - hardcore: the first wrong number ends the board, and counts as a loss (3 Dec. 2026; before, it left the level as it
 //    was).
-// The board's size follows the level (3 Dec. 2026; before, always 6×6): GAME.trialSizes, in Suguru 6×6 below level 5,
-// 7×7 from 5, 8×8 from 7; Sudoku stays on 9×9. The difficulty follows your results: solved in time, the next is harder;
-// time out, give up or (hardcore) a wrong number, it is easier. The time limit is measured against a fixed
-// point, the same for everybody (the old time curve's starting values), not your own normal: a limit from your own
-// normal would be equally reachable on any board, and the level would mean nothing. Your level is on the grade scale
-// (since 2 Dec. 2026; before, an index where 100 = grade 3): the grade you solve in time about half the time, under the
-// trial's rules. It stays out of Skill and Performance: no pencil, and in hardcore no fixing, is another mindset (as
-// blitz and classical chess have ratings of their own).
+// The board's size follows the level: GAME.trialSizes, in Suguru 6×6 below level 5, 7×7 from 5, 8×8 from 7; Sudoku stays on
+// 9×9. The difficulty follows your results: solved in time, the next is harder; time out, give up or (hardcore) a wrong
+// number, it is easier. The time limit is measured against a fixed point, the same for everybody (the old time curve's
+// starting values), not your own normal: a limit from your own normal would be equally reachable on any board, and the level
+// would mean nothing. Your level is on the grade scale: the grade you solve in time about half the time, under the trial's
+// rules. It stays out of Skill and Performance: no pencil, and in hardcore no fixing, is another mindset (as blitz and
+// classical chess have ratings of their own).
 //
 // Your level per flavour is a rating (Glicko-1, Glickman 1999; since 27 Nov. 2026, before a fixed ±0.25 staircase): T, in
 // grades, with an uncertainty rd (in rating points, TRIAL_PTS per grade). Each board is a game against the board: you win
@@ -75,8 +74,9 @@ function trialState() {
 function trialSave(t) {
   // the latest boards keep their route analysis (the latest 5 with their moves), as the campaign
   const boards = t.boards.slice(-20).map((b, i, a) => {
-    if (i >= a.length - 5 || !b.moves) return b;
+    if (i >= a.length - 5 || !(b.moves || b.raw)) return b;
     const o = Object.assign({}, b);
+    delete o.raw;
     delete o.moves;
     return o;
   });
@@ -103,7 +103,7 @@ function trialStart(fl) {
     band = Math.max(1, Math.min(9, Math.floor(T))),
     d = Math.round((T - band) * 10),
     s = trialSize(T);
-  replaceGame(() =>
+  beginGame(() =>
     generate(
       {
         rows: s.r,
@@ -127,7 +127,7 @@ function trialStart(fl) {
         go("game");
         setMsg(
           fl === "hard"
-            ? tr("{flavour}: {time} for the board. The first wrong number ends it.", { flavour: trialName(fl), time: fmt(lim * 1000) })
+            ? tr("{flavour}: {time}. The first wrong number ends it.", { flavour: trialName(fl), time: fmt(lim * 1000) })
             : tr("{flavour}: {time} for the board.", { flavour: trialName(fl), time: fmt(lim * 1000) }),
           "",
         );
@@ -180,8 +180,7 @@ function trialRecord(rec) {
   const g = gradeFor(rec),
     aged = trialAged(f, +new Date(rec.end)),
     T0 = aged.T;
-  // only in time is a win: a time out, a give-up and (hardcore) a wrong number are losses (3 Dec. 2026; before, a wrong
-  // number left the level as it was)
+  // only in time is a win: a time out, a give-up and (hardcore) a wrong number are losses
   Object.assign(f, trialGlicko(aged, g, out === "solved" ? 1 : 0), { t: rec.end });
   f.n++;
   f.hist.push({ d: rec.end, g, T0, T1: f.T, rd: Math.round(f.rd), out, ms: rec.ms, lim: tr0.lim });
@@ -212,6 +211,7 @@ function trialHead(rec) {
         : tr("Wrong number: level {a} → {b}", { a, b });
 }
 function trialResult(rec) {
+  doneWith(() => trialResult(rec));
   const fl = rec.trial.fl,
     analysed = rec.moves && !rec.routePending;
   const facts = [
@@ -221,38 +221,16 @@ function trialResult(rec) {
   ];
   const why = rec.trialOut === "solved" ? tr("The next board is harder.") : tr("The next board is easier.");
   openSheet(
-    `<div class="solved v2 trialres"><div class="shead"><div class="smallstamp" aria-hidden="true">${rec.trialOut === "solved" ? "解" : "時"}</div>` +
+    `<div class="solved v2 trialres" data-id="${esc(rec.id)}"><div class="shead"><div class="smallstamp" aria-hidden="true">${rec.trialOut === "solved" ? "解" : "時"}</div>` +
       `<div><h2>${esc(trialHead(rec))}</h2><p class="sub">${facts.join(" · ")}</p></div></div>` +
       timeMeterHtml(Math.min(rec.ms, rec.trial.lim * 1000), { median: rec.trial.lim }, { label: tr("limit") }) +
       `<p class="sub campwhy">${esc(why)}</p>` +
       `<div id="takeaway">${analysed ? afterGameHtml(rec) : rec.routePending ? `<p class="sub mwait">${tr("Finding the moments worth a second look …")}</p>` : ""}</div>` +
       `<div class="actions sbtns"><button class="primary big" type="button" id="tNext">${tr("Next board")}</button></div>` +
-      `<button class="routeline" type="button" id="routeLine">${routeLineHtml(rec)}</button>` +
+      `<button class="routeline" type="button" id="routeLine"${rec.moves ? "" : " disabled"}>${routeLineHtml(rec)}</button>` +
       `<div class="actions row2"><button class="secondary" type="button" id="sFinal">${tr("See board")}</button><button class="secondary" type="button" id="tView">${tr("Timed trial")}</button><button class="secondary" type="button" id="sHome">${tr("Home")}</button></div></div>`,
     (b) => {
-      if (analysed) bindAfterGame(b, rec);
-      const on = (id, f) => {
-        const x = b.querySelector("#" + id);
-        if (x) x.onclick = f;
-      };
-      on("tNext", () => {
-        closeSheet();
-        trialStart(fl);
-      });
-      on("routeLine", () => {
-        if (!rec.moves) return;
-        closeSheet();
-        setTimeout(() => showRoute(rec, () => trialResult(rec)), 280);
-      });
-      on("sFinal", () => showFinal(rec, () => trialResult(rec)));
-      on("tView", () => {
-        closeSheet();
-        go("trial");
-      });
-      on("sHome", () => {
-        closeSheet();
-        go("home", { back: true });
-      });
+      resultTaps(b, rec, () => trialResult(rec), { tNext: () => trialStart(fl), tView: () => go("trial") });
     },
   );
 }

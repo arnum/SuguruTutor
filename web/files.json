@@ -27,6 +27,7 @@
       "id": "core",
       "about": "the pure core: no page, no storage, no app state; it runs in the page, the worker and the tools",
       "files": [
+        "shared/js/kit.js",
         "{game}/js/engine.js",
         "shared/js/tutor.js",
         "shared/js/grade.js",
@@ -38,6 +39,7 @@
         "shared/js/skill.js",
         "shared/js/perf.js",
         "shared/js/curios.js",
+        "shared/js/character.js",
         "shared/js/trytask.js",
         "shared/js/traingen.js"
       ]

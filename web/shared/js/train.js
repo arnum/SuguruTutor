@@ -58,10 +58,9 @@ function trainStep(L, log = trainLog()) {
   if (run.length >= TRAIN_DOWN && run.every((e) => e.r !== "found")) return steps[Math.max(0, n - 1)];
   return s;
 }
-// How far you have come with a technique (15 Dec. 2026; before, only how many of your last five you found): of its n
-// steps, the ones passed (done), and at the one you are on, the share of your last TRAIN_SET boards there you found on
-// your own (part; TRAIN_UP of them passes it). A step you just moved to, up or back, starts empty. The last step passed
-// is the whole path.
+// How far you have come with a technique: of its n steps, the ones passed (done), and at the one you are on, the share of
+// your last TRAIN_SET boards there you found on your own (part; TRAIN_UP of them passes it). A step you just moved to, up or
+// back, starts empty. The last step passed is the whole path.
 function trainProgress(L, log = trainLog()) {
   const steps = trainSteps(L),
     st = trainStep(L, log),
@@ -113,7 +112,7 @@ function trainOwnList(L) {
   if (meta && meta.train && meta.train.own) used.add(meta.train.own); // the board in hand, not judged yet
   for (const g of games) {
     if (!g.moves || !g.code || g.camp || g.trial || g.train) continue;
-    g.moves.forEach((m, i) => {
+    judgedMoves(g).forEach((m, i) => {
       if (m.avail === U && (m.stuck || m.hint) && m.b && !used.has(g.id + ":" + i)) out.push({ g, i, m });
     });
   }
@@ -193,7 +192,7 @@ $("busyCancel").addEventListener("click", () => trainTok++);
 function trainStart(L, from = "practice", k = 0) {
   if (!trainable(L)) return practiseByPlaying();
   const run = () => (from === "new" ? generateFromUi(L) : trainBoard(L, k));
-  replaceGame(run);
+  beginGame(run);
 }
 function trainBoard(L, k) {
   const st = trainStep(L),
@@ -214,8 +213,6 @@ function trainBoard(L, k) {
   });
 }
 function trainLoad(p, L, from, set = {}) {
-  // a board left before it was judged is kept as left, not as an abandoned game
-  if (P && meta && meta.train && !meta.trainDone && !solved && trainTouched()) recordGame(false);
   const task = p.task;
   delete p.task;
   loadPuzzle(p, null, { train: { L, from, part: !!p.startAt, st: set.st || null, task, k: set.k || 0, own: p.own || undefined } });
@@ -226,12 +223,10 @@ function trainLoad(p, L, from, set = {}) {
     task
       ? ""
       : !p.startAt
-      ? tr("No board where {tech} is next turned up in time. This one starts from the beginning.", { tech: TT.targetLower(L) })
-      : from === "practice"
-        ? trainTries(L)
-          ? tr("Next step: {tech}. Find where one gives a number.", { tech: TT.targetLower(L) })
-          : tr("Next step: {tech}.", { tech: TT.targetLower(L) })
-        : tr("Training: the board starts where {tech} is the next step.", { tech: TT.targetLower(L) }),
+      ? tr("This board starts from the beginning.")
+      : from === "practice" && trainTries(L)
+      ? tr("Next step: {tech}. Find where one gives a number.", { tech: TT.targetLower(L) })
+      : tr("Next step: {tech}.", { tech: TT.targetLower(L) }),
     p.startAt ? "" : "bad",
   );
 }
@@ -253,9 +248,7 @@ function trainCheck(cell, v, known) {
     M = TT.targetMethod(t.L),
     lv = tutor.moveLevel(known, cell, v, U);
   if (lv === U && (M < 0 || tutor.moveNeeds(known, cell, v, M))) {
-    // with a hint: one taken earlier on this board, or the open hint for exactly this number (see afterChange)
-    const viaHint = meta.hints > 0 || !!(hint && hint.data && hint.data.cell === cell && hint.data.v === v && hint.sel !== cell);
-    t.used = { t: elapsed(), hint: viaHint ? 1 : 0 };
+    t.used = { t: elapsed(), hint: meta.hints > 0 ? 1 : 0 }; // with a hint: one that counted on this board
     recordGame(false); // judged and logged now; the rest of the board is yours to finish or leave
     setMsg("", ""); // the bar says it now
     return "";
@@ -323,8 +316,8 @@ $("trainNext").onclick = () => {
   else trainStart(t.L, t.from, t.from === "practice" ? k : 0);
 };
 
-// "Show the solution" (14 Dec. 2026; before, only a whole board of numbers in the menu): the board is over, with help, and
-// the step it was about is explained on the board as a hint explains it; then the next board.
+// "Show the solution": the board is over, with help, and the step it was about is explained on the board as a hint explains
+// it; then the next board.
 $("trainShow").onclick = trainShow;
 function trainShow() {
   const t = meta && meta.train;
@@ -341,7 +334,7 @@ function trainShow() {
   selected = -1;
   checked = false;
   // (counted: a judged board has no hints to count; a hint's first picture only says where to look, so it is left out)
-  if (h) hint = { data: Object.assign({}, h, { views: h.views.filter((v) => !v.nudge) }), k: 0, counted: true, sel: -1 };
+  if (h) hint = { data: Object.assign({}, h, { views: h.views.filter((v) => !v.nudge) }), k: 0, counted: true };
   setMsg("", "");
   renderAll();
   saveCurrent();
@@ -372,9 +365,9 @@ function trainBegin() {
     w = t.ways[0];
   selected = w.c;
   if (t.part === "choose" && t.ways.length === 1) return renderAll();
-  supStart(w.c, w.v);
+  supStart(w.c, w.v, true); // (nothing of yours to undo)
 }
-// Back to the start of the task (Drop, Undo past the start, Start over)
+// Back to the start of the task (Drop, Start over)
 function trainDrop() {
   if (sup) supEnd("drop");
   trainBegin();
@@ -445,7 +438,7 @@ function trainProved(how, lost) {
   const on = !t.task && !tryGives(tutor, base, t.gone);
   if (!on) t.used = { t: elapsed(), hint: meta.hints > 0 ? 1 : 0 };
   supEnd(how);
-  if (how !== "fail") for (const k of lost) notes[k >> 4] &= ~(1 << (k & 15));
+  if (how !== "fail") for (const k of lost) crossOut(k >> 4, 1 << (k & 15));
   if (!on) recordGame(false); // judged and logged; the rest of the board is yours to finish or leave
   else saveCurrent();
   renderAll();
@@ -519,10 +512,10 @@ function trainAsk() {
     v = sup && (sup.way === 2 && !sup.wait ? sup.v2 : sup.v);
   if (!sup) return tr("One number in the yellow cell fails. Try the one you think it is.");
   if (trainSup() === 1) return tr("Suppose the ringed {v}. Place what follows until there is a contradiction.", { v });
-  if (sup.wait && !t) return tr("The other way: choose a cell and the number to suppose. The first way's numbers are the small ones.");
+  if (sup.wait && !t) return tr("The other way: choose a cell and a number. The small numbers are the first way's.");
   if (sup.wait) return tr("The other way: what has to be right if the blue cell is not {v}? Place it.", { v });
   if (sup.way === 1) return tr("One of two ways: the ringed {v}. Place what follows, then tap Other way.", { v });
-  return tr("The other way: the ringed {v}. Place what follows. Then choose the cell where a number is ruled out both ways, and tap Rule out.", { v });
+  return tr("The other way: {v}. Play on, then choose the cell that loses a number and tap Rule out.", { v });
 }
 // What the board marks for it (board.js), as in a hint: the cell that will lose a number, or the one the two ways start from
 function trainMarks() {
@@ -631,13 +624,11 @@ function trainFound(L, since) {
 }
 
 // ---------- Where training starts: the practice screen, home, the solved page, the statistics
-// What to practise next (statui.js whatToPractise, the same answer everywhere); pairs to begin with
-const practiceSuggest = () => whatToPractise() || { L: TT.code("pairs"), why: "start" };
 const practiceName = (L) => (trainable(L) ? TT.targetName(L) : tr("A Relax game"));
 // Practise a technique: its training, or for the easy numbers and neighbour elimination a Relax game
 const practise = (L) => (trainable(L) ? trainStart(L, "practice") : practiseByPlaying());
 function practiseByPlaying() {
-  replaceGame(() => startMode("relax"));
+  beginGame(() => startMode("relax"));
 }
 // A technique's path: one piece per step, filled as far as you have come (trainProgress)
 const trainPathHtml = (p) =>
@@ -662,16 +653,16 @@ function bindTrainList(root) {
 }
 // The practice screen: the suggestion first, then every technique
 function renderPractice() {
-  const sg = practiceSuggest();
+  const sg = whatToPractise();
   const waits = trainWaits();
   $("practiceBody").innerHTML =
     (waits ? `<button class="primary big" type="button" id="dcGoOn">${esc(tr("Go on: {what}", { what: waits }))}</button>` : "") +
-    `<button class="${waits ? "secondary" : "primary"} big" type="button" id="dcSuggest">${esc(practiceName(sg.L))}</button>` +
+    `<button class="${waits ? "secondary" : "primary"} big" type="button" id="dcSuggest">${esc(trainable(sg.L) ? tr("Practise {tech}", { tech: TT.targetLower(sg.L) }) : practiceName(sg.L))}</button>` +
     `<p class="sub">${
-      !trainable(sg.L)
+      sg.why === "basics"
         ? tr("The easy numbers are where you have most to gain: play a game a little below your level")
-        : sg.why === "skill"
-          ? tr("Where you were held up most")
+        : sg.why === "stuck"
+          ? tr("Where you get stuck most")
           : sg.why === "campaign"
             ? tr("The campaign's next step")
             : tr("Five boards, a few minutes")

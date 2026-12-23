@@ -35,6 +35,5 @@ const STAT_REF = {
   "focus": 1.1467,
   "time": 1.3173,
   "sd": 0.4391
- },
- "unfitted": "no Sudoku exports yet: the Suguru reference is used until they exist, and Skill and Performance are not shown"
+ }
 };

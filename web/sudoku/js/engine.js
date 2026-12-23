@@ -1,20 +1,8 @@
-// Sudoku engine: geometry, a fast solver (uniqueness and random full boards), a logical rating and
-// generation towards a target level. The same interface as Suguru's js/engine.js, so the shared code can use both.
-// The logical rating uses the shared tutor (shared/js/tutor.js), so the generator, hints and grade agree on
-// which techniques a puzzle needs.
+// Sudoku engine: the boxes, a fast solver (uniqueness and random full boards) and generation towards a target level (the
+// geometry, the random numbers and the rater: shared/js/kit.js). The same interface as Suguru's js/engine.js, so the shared
+// code can use both.
 
 function engineFactory() {
-  // the methods (technique numbers), each with its unit and weight, from the technique table (texts: TT.label, TT.desc)
-
-  function mulberry32(a) {
-    return function () {
-      a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
   const pc = (x) => {
     let c = 0;
     while (x) {
@@ -24,29 +12,6 @@ function engineFactory() {
     return c;
   };
 
-  // The same geometry as Suguru (neighbours are not used in Sudoku, but do no harm)
-  function makeGeometry(rows, cols) {
-    const n = rows * cols,
-      ortho = [],
-      king = [];
-    for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++) {
-        const o = [],
-          k = [];
-        for (let dr = -1; dr <= 1; dr++)
-          for (let dc = -1; dc <= 1; dc++) {
-            if (!dr && !dc) continue;
-            const rr = r + dr,
-              cc = c + dc;
-            if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue;
-            k.push(rr * cols + cc);
-            if (!dr || !dc) o.push(rr * cols + cc);
-          }
-        ortho.push(o);
-        king.push(k);
-      }
-    return { rows, cols, n, ortho, king };
-  }
   // The boxes: 9×9 has 3×3 boxes, 6×6 has 2×3 (two rows, three columns) and 4×4 has 2×2
   function boxes(rows, cols) {
     const bh = rows === 6 ? 2 : Math.round(Math.sqrt(rows)), // box height
@@ -137,18 +102,6 @@ function engineFactory() {
       uniqueSolution(givens) {
         const k = count(givens, 2, 2000000, null);
         return { count: k, solution: k === 1 ? first : null };
-      },
-    };
-  }
-
-  // ---------- Logical rating with the same techniques as hints (the shared tutor)
-  function createRater(G, region) {
-    const tu = createTutor(G, region);
-    return {
-      rate(givens, maxL = TT.last()) {
-        const r = tu.rate(givens, maxL);
-        // uses: moves per technique (as with the Suguru rater), so "About this puzzle" can show which techniques the puzzle uses
-        return { level: r.solved ? r.level : TT.GUESS, score: 0, solved: r.solved, uses: r.tech, perLevel: r.uses };
       },
     };
   }

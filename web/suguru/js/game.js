@@ -27,7 +27,7 @@ const GAME = {
   aboutNote: tr("puzzle codes (SU1) also work in the Java version."),
   codePrefix: "SU1", // puzzle codes and shared links (#SU1-…)
   curioRegions: true, // Curiosities, what makes a number quick: also its region's size and the cells still empty in it
-  codeNote: tr("The code contains the puzzle itself. It can be loaded here in the app and in the Java program."),
+  codeNote: tr("The code contains the puzzle itself. It can be loaded under New game, also on another phone, and in the Java program."),
   directAll: tr("All the numbers that could be seen directly: the only number in a cell, or the only place for a number in a region."),
   // Advice for an overlooked easy number, chosen from the situation on the board (see spotTip in analysis.js)
   followTip: tr("After each number, look at its region and neighbours: a new easy number often appears there."),
@@ -49,10 +49,27 @@ const GAME = {
   ],
 
   rareNote: tr("This technique is rare and almost only appears on 8×8."),
+  // the rules: in full, and on a new player's first board, where the cell in hand makes them concrete (board.js padHintText).
+  // n: the largest number of the board, or of the cell
+  rules: () => tr("Fill each outlined region: 3 cells hold 1–3, 5 cells hold 1–5. Equal numbers may never touch, not even at a corner."),
+  rulesFirst: () => tr("Tap a cell. A region of 3 holds 1, 2 and 3, and so on. Equal numbers never touch, not even at a corner."),
+  rulesCell: (n) => (n === 1 ? tr("This region has 1 cell, so it is 1.") : tr("This region has {n} cells: 1 to {n}, once each. Equal numbers may not touch.", { n })),
+  rulesBoard: "SU1-4X4-B22AZ-8M101-WP", // a small one, solved in the guide
   cellRange: (n) => tr("The region has {n} cells, so the cell can be 1–{n}.", { n }),
   // Did the number v in cell c break a rule on the board vis? The text, otherwise null.
   // short: only what was wrong (the route analysis's list of errors), without the advice afterwards. nm null: no cell names
   // (the board is shown next to the text)
+  // The rule as the board stands now, for a number in red (ruleBreak: afterwards, what it broke when it was placed)
+  ruleNow(P2, vis, c, v, nm) {
+    const reg = P2.region,
+      touch = P2.G.king[c].find((x) => vis[x] === v),
+      dup = reg.findIndex((g, x) => g === reg[c] && x !== c && vis[x] === v),
+      size = reg.filter((g) => g === reg[c]).length;
+    // (both cells, and not which one is wrong: that is not known from the rule)
+    if (dup >= 0) return tr("{a} and {b} both have {v} in the same region.", { v, a: nm(c), b: nm(dup) });
+    if (touch !== undefined) return tr("{a} and {b} touch, and both have {v}.", { v, a: nm(c), b: nm(touch) });
+    return v > size ? tr("The region has only {n} cells.", { n: size }) : null;
+  },
   ruleBreak(P2, vis, c, v, nm, short) {
     const reg = P2.d.region,
       cells = reg.map((r, i) => i).filter((i) => reg[i] === reg[c]);
@@ -69,22 +86,13 @@ const GAME = {
 // ---------- Houses (RC): the regions; a house of k cells holds the numbers 1..k. Cells that may not have the same number (peers): the same
 // region, or they touch (also diagonally).
 function boardModel(G, region) {
-  const { n, cols } = G;
+  const { n } = G;
   const nr = Math.max(...region) + 1;
   const RC = Array.from({ length: nr }, () => []);
   region.forEach((r, c) => RC[r].push(c));
-  const touchM = new Uint8Array(n * n),
-    peers = [];
-  for (let a = 0; a < n; a++) {
-    const p = [];
-    for (let b = 0; b < n; b++) {
-      if (a === b) continue;
-      const t = Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) <= 1 && Math.abs((a % cols) - (b % cols)) <= 1;
-      if (t) touchM[a * n + b] = 1;
-      if (t || region[a] === region[b]) p.push(b);
-    }
-    peers.push(p);
-  }
+  const touchM = new Uint8Array(n * n);
+  G.king.forEach((near, a) => near.forEach((b) => (touchM[a * n + b] = 1)));
+  const peers = region.map((r, a) => [...new Set(G.king[a].concat(RC[r]))].filter((b) => b !== a).sort((x, y) => x - y));
   return {
     king: true, // the neighbour rule: equal numbers may not touch (also steers the wording of the texts)
     RC, // the houses' cells

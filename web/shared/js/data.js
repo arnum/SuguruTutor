@@ -5,35 +5,44 @@
 //   exp:   its name in an export. Without it the key stays on this device (a cache, or this device's own).
 //   merge: how an import joins it with what is here: games (by id), list (every entry once, by time), fill (what is
 //          missing here), newer (the side used last, by the key's stamp), or the key's own (DATA_HOOKS).
+//   cache: made again when it is gone, so when the storage is full these go first (writeKey).
+//   bad:   what is said when it cannot be read (main.js): what it is, and what happens now.
 //   reset: deleted by "Reset statistics": your games and what is computed from them.
 // Modules with their own merge or upgrade for a key register it in DATA_HOOKS (campaign.js, trial.js).
 const DATA_KEYS = {
-  settings: { about: "the settings on this device" },
-  ui: { about: "the choices on screen: size, mode, level" },
+  settings: { bad: [tr("Your settings could not be read"), tr("They are back to how the app comes.")], about: "the settings on this device" },
+  ui: { mine: true, bad: [tr("Your choices for a new game could not be read"), tr("They are back to how the app comes.")], about: "the choices on screen: size, mode, level" },
   guest: { about: "guest mode on, and when the app was last used in it" },
+  live: { about: "which open copy of the app is the live one (see below)" },
   test: { about: "test mode on (its own data is a copy of every other key, <game>.test.<key>)" },
-  daily: { about: "today's puzzle, made once (a cache)" },
-  campex: { about: "the campaign's example boards (a cache)" },
+  daily: { cache: true, about: "today's puzzle, made once (a cache)" },
+  campex: { cache: true, about: "the campaign's example boards (a cache)" },
   dataV: { mine: true, about: "the version of the stored data (DATA_V)" },
   levelsV: { mine: true, about: "before 28 Nov. 2026: the levels' version (now dataV; removed at start)" },
   keepV: { about: "before 28 Nov. 2026: the kept moves' version (now dataV; removed at start)" },
-  history: { mine: true, exp: "history", merge: "games", reset: true, about: "your newest games" },
-  archive: { mine: true, reset: true, about: "your older games, compressed (exported with history)" },
-  current: { mine: true, about: "the game in progress" },
-  statrec: { mine: true, reset: true, about: "the statistics' record, read from the games (a cache)" },
+  history: { mine: true, exp: "history", merge: "games", reset: true, bad: [tr("Your newest games could not be read"), tr("The statistics go on without them.")], about: "your newest games" },
+  archive: { mine: true, reset: true, bad: [tr("Your older games could not be read"), tr("The statistics go on without them.")], about: "your older games, compressed (exported with history)" },
+  current: { mine: true, bad: [tr("Your game in progress could not be read"), tr("You can start a new one.")], about: "the game in progress" },
+  waits: { mine: true, bad: [tr("The game that waited could not be read"), tr("You can start a new one.")], about: "the game under way beside the one in progress: a daily puzzle or one of your own (newgame.js)" },
+  statrec: { mine: true, cache: true, reset: true, about: "the statistics' record, read from the games (a cache)" },
   play: { mine: true, exp: "play", merge: "fill", reset: true, about: "before 3 Dec. 2026: the modes' distances from your Skill (now fixed; emptied by step 6)" },
   drills: { mine: true, about: "before 11 Dec. 2026: the drills' ratings (training replaced the drills; removed at start)" },
   drillstash: { mine: true, about: "before 11 Dec. 2026: drill boards made ahead (removed at start)" },
   practicelog: { mine: true, about: "before 11 Dec. 2026: every drill board (removed at start)" },
-  campaign: { mine: true, exp: "campaign", merge: "newer", about: "the campaign's steps, ratings and boards" },
-  trials: { mine: true, exp: "trials", merge: "newer", about: "the timed trials' ratings and boards" },
-  training: { mine: true, exp: "training", merge: "list", about: "the training boards and their results (train.js)" },
+  campaign: { mine: true, exp: "campaign", merge: "newer", bad: [tr("Your campaign could not be read"), tr("It starts again from the beginning.")], about: "the campaign's steps, ratings and boards" },
+  trials: { mine: true, exp: "trials", merge: "newer", bad: [tr("Your timed trials could not be read"), tr("They start again from the beginning.")], about: "the timed trials' ratings and boards" },
+  training: { mine: true, exp: "training", merge: "list", bad: [tr("Your practice could not be read"), tr("It starts again from the beginning.")], about: "the training boards and their results (train.js)" },
 };
+// A text of yours that cannot be read is put aside, as it was, under a key of its own (store.putAside). Its name is as long as the
+// key's own, so there is always room for it
+const asideKey = (k) => "~" + k.slice(1);
+for (const k of Object.keys(DATA_KEYS)) if (!DATA_KEYS[k].cache) DATA_KEYS[asideKey(k)] = { mine: DATA_KEYS[k].mine, about: "what could not be read of " + k };
+const damagedKeys = () => Object.keys(DATA_KEYS).filter((k) => k[0] === "~" && store.getText(k) != null);
 const DATA_HOOKS = {}; // key → { merge(here, there), stamp(value), upgrade(value) }, registered by the key's module
 
 let DATA_NS = "";
 // whose: "guest." has keys of its own for what is yours; "test." for everything, the settings too
-const DATA_MODE = ["guest", "test"]; // which of them is on: the device's own, always
+const DATA_MODE = ["guest", "test", "live"]; // which of them is on, and the live copy: the device's own, always
 const keyOf = (k) => {
   const def = DATA_KEYS[k];
   if (!def) console.warn("not in DATA_KEYS:", k);
@@ -43,29 +52,132 @@ const keyOf = (k) => {
 // Frozen: a wipe is done and the page reloads; until then nothing more is written (leaving the page saves the game in
 // progress, which would put a guest's game back after ending guest mode).
 const MEM = {};
+const UNSAVED = new Set(); // keys that did not fit: saved again as soon as something does (store.retry)
 let DATA_FROZEN = false;
 const dataFreeze = () => (DATA_FROZEN = true);
+// The app says it on the screen: something of yours did not fit in the storage (core.js; not when the storage is turned off, nor
+// for the games, which make room for themselves, core.js saveGames), and something of yours could not be read (main.js)
+let STORE_SAYS = () => {};
+const UNREAD = []; // { k, kept } for each since the start, until it has been said
+let UNREAD_SAYS = () => {};
+const storeFull = (e) => /quota/i.test((e && e.name) || "");
+const isCache = (k) => !!(DATA_KEYS[k] || {}).cache;
+
+// ---------- One live copy. The app can be open twice on a device (a second tab, or the one on the home screen), each with your
+// data in memory. Only one is live: the one last opened or come back to, whose mark is in the storage. Every write looks at
+// it first, so an older copy can never write over the live one's; it is left for good (its data is old), and starts again
+// from what is saved when you come back to it (main.js awake).
+const LIVE_ID = (Math.random().toString(36) + "00000000").slice(2, 10); // (always as long, so it fits in a full storage)
+let LIVE_LOST = () => {}; // main.js: the screen is covered
+function liveTake() {
+  try {
+    localStorage.setItem(keyOf("live"), LIVE_ID);
+  } catch (e) {}
+}
+function isLive() {
+  let id = null;
+  try {
+    id = localStorage.getItem(keyOf("live"));
+  } catch (e) {}
+  if (id === null || id === LIVE_ID) return true; // (none: no copy has said so, or the storage is turned off)
+  if (!DATA_FROZEN) {
+    dataFreeze();
+    LIVE_LOST();
+  }
+  return false;
+}
+if (document.visibilityState !== "hidden") liveTake(); // (opened out of sight: when you come to it)
+// Into the storage; when it is full, the caches are deleted and it is tried once more. Throws when there is still no room.
+function writeKey(k, s) {
+  try {
+    localStorage.setItem(keyOf(k), s);
+  } catch (e) {
+    const caches = (DATA_KEYS[k] || {}).cache ? [] : Object.keys(DATA_KEYS).filter((c) => DATA_KEYS[c].cache && localStorage.getItem(keyOf(c)) != null);
+    if (!caches.length) throw e;
+    caches.forEach((c) => localStorage.removeItem(keyOf(c)));
+    localStorage.setItem(keyOf(k), s);
+  }
+}
 const store = {
   get(k, d) {
     if (k in MEM) return MEM[k];
+    const v = store.getText(k);
+    if (v == null) return d;
     try {
-      const v = localStorage.getItem(keyOf(k));
-      if (v != null) return (MEM[k] = JSON.parse(v));
-    } catch (e) {}
-    return d;
+      return (MEM[k] = JSON.parse(v));
+    } catch (e) {
+      store.putAside(k);
+      return d;
+    }
+  },
+  // A text that cannot be read: the next save would write over it, so it moves to a key of its own, after what was put there
+  // before if there is room for both (a cache is just made again)
+  putAside(k) {
+    const text = store.getText(k),
+      was = store.getText(asideKey(k));
+    if (text == null || !isLive()) return;
+    store.del(k);
+    if (isCache(k)) return;
+    let kept = false;
+    for (const s of was ? [was + "\n\n" + text, text] : [text])
+      if (!kept)
+        try {
+          writeKey(asideKey(k), s);
+          kept = true;
+        } catch (e) {}
+    UNREAD.push({ k, kept });
+    UNREAD_SAYS();
   },
   set(k, v) {
     MEM[k] = v;
-    if (DATA_FROZEN) return true;
+    if (DATA_FROZEN || !isLive()) return true;
     try {
-      localStorage.setItem(keyOf(k), JSON.stringify(v));
-      return true;
+      writeKey(k, JSON.stringify(v));
     } catch (e) {
+      if (storeFull(e) && k !== "history" && !isCache(k)) {
+        UNSAVED.add(k);
+        STORE_SAYS();
+      }
       return false; // typically: the storage is full
+    }
+    UNSAVED.delete(k);
+    store.retry();
+    return true;
+  },
+  // Several keys, all of them or none (null: deleted): what does not fit leaves the storage as it was. false: not stored
+  setAll(vals) {
+    const was = {};
+    for (const k in vals) MEM[k] = vals[k];
+    if (DATA_FROZEN || !isLive()) return true;
+    const put = (texts) => {
+      for (const k in texts) if (texts[k] == null) localStorage.removeItem(keyOf(k));
+      for (const k in texts) if (texts[k] != null) writeKey(k, texts[k]);
+    };
+    for (const k in vals) was[k] = store.getText(k);
+    try {
+      put(Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, v == null ? null : JSON.stringify(v)])));
+    } catch (e) {
+      try {
+        for (const k in was) localStorage.removeItem(keyOf(k));
+        put(was);
+      } catch (e2) {}
+      if (storeFull(e)) STORE_SAYS();
+      return false;
+    }
+    for (const k in vals) UNSAVED.delete(k);
+    store.retry();
+    return true;
+  },
+  // what did not fit, once more: there may be room now
+  retry() {
+    for (const k of [...UNSAVED]) {
+      UNSAVED.delete(k);
+      if (k in MEM) store.set(k, MEM[k]);
     }
   },
   del(k) {
     delete MEM[k];
+    if (!isLive()) return;
     try {
       localStorage.removeItem(keyOf(k));
     } catch (e) {}
@@ -79,7 +191,7 @@ const store = {
     }
   },
   setText(k, s) {
-    if (!DATA_FROZEN) localStorage.setItem(keyOf(k), s);
+    if (!DATA_FROZEN && isLive()) writeKey(k, s);
   },
 };
 // How much each key takes up in storage (characters, its name and its value): the keys of whoever plays now
@@ -95,6 +207,7 @@ function dataSizes() {
 }
 // A guest's ("guest.") or test mode's ("test.") keys, all of them, whatever their names (so a new key needs nothing here)
 function wipeKeys(ns) {
+  if (!isLive()) return;
   try {
     const pre = APP.id + "." + ns,
       ks = [];
@@ -113,7 +226,7 @@ function copyForTest() {
     wipeKeys("test.");
     try {
       for (const k of Object.keys(DATA_KEYS)) {
-        if (DATA_MODE.includes(k) || (slim && (k === "daily" || k === "campex"))) continue;
+        if (DATA_MODE.includes(k) || (slim && DATA_KEYS[k].cache)) continue;
         let v = localStorage.getItem(APP.id + "." + k);
         if (v == null) continue;
         if (slim && k === "history") {
@@ -135,7 +248,7 @@ function copyForTest() {
 // ---------- The data's version, and the steps from older versions (used at start, and on an import's data)
 // d has the export's shape: { history, campaign, trials, training } (an export from before 11 Dec. 2026 also has drills and
 // practiceLog, which nothing reads); at start also { current, ui, settings } (start: true), for the steps that touch this device's own keys. Each step moves d from v - 1 to v.
-const DATA_V = 7;
+const DATA_V = 9;
 const upL = (L) => (typeof L === "number" && L >= 4 ? L + 1 : L); // numeric: the codes before 26 Nov. 2026, renumbered
 const upLv = (x) => (typeof x === "number" && Math.floor(x / 100) >= 4 ? x + 100 : x);
 const upKeys = (o) => {
@@ -143,6 +256,24 @@ const upKeys = (o) => {
   for (const k in o || {}) n[/^\d+$/.test(k) ? upL(+k) : k] = o[k];
   return n;
 };
+// A game as it comes in (from the storage or an export): an entry that is not a game is left out, and among its moves what is
+// not a move. An analysis that was under way when it was stored is not under way now
+function soundGame(g) {
+  if (!g || typeof g !== "object") return false;
+  if (Array.isArray(g.moves)) {
+    if (!g.moves.every((m) => m && typeof m === "object")) g.moves = g.moves.filter((m) => m && typeof m === "object");
+  } else delete g.moves;
+  if (!Array.isArray(g.raw)) delete g.raw;
+  delete g.routePending;
+  return true;
+}
+// A stored game in progress has all it needs to be shown and played
+function wholeGame(c) {
+  const p = c.puzzle,
+    n = p && p.rows * p.cols;
+  return n > 0 && !!c.meta && [p.region, p.givens, p.solution, c.entries, c.notes].every((l) => Array.isArray(l) && l.length === n);
+}
+const soundGames = (l) => (Array.isArray(l) ? l.filter(soundGame) : []);
 function levelsGame(g) {
   if (!g || typeof g !== "object") return g;
   if (typeof g.tech === "number") g.tech = upL(g.tech);
@@ -222,7 +353,39 @@ const DATA_STEPS = {
     if (d.training)
       d.training = d.training.map((e) => (e.r ? e : Object.assign({}, e, { r: e.used != null ? (e.uh ? "help" : "found") : e.solved ? "lost" : "left" })));
   },
+  // 22 Dec. 2026: what a move's time says (stuck, quick, away) is worked out when a game is shown (analysis.js
+  // judgedMoves), so the stored marks go, and an analysis is dated by the weights alone, not by the judgement too. pn (how
+  // many cells had pencil marks at a number) was never read; the marks you take away are kept instead (autopen.js markEvent).
+  // The game in hand: a placed number clears its cell's marks (play.js placeNumber), and a Suppose has the marks taken away in it
+  8: (d) => {
+    const strip = (g) => {
+      if (!g || typeof g !== "object") return;
+      if (typeof g.rfit === "string") g.rfit = parseInt(g.rfit, 10);
+      if (soundGame(g) && g.moves) for (const m of g.moves) for (const f of ["stuck", "quick", "away", "nrm", "pn"]) delete m[f];
+    };
+    (d.history || []).forEach(strip);
+    if (d.campaign) (d.campaign.boards || []).forEach(strip);
+    if (d.trials) (d.trials.boards || []).forEach(strip);
+    if (d.start && d.current && d.current.meta) {
+      const c = d.current;
+      strip(c.meta);
+      if (c.notes) c.notes = c.notes.map((m, i) => (c.entries[i] ? 0 : m));
+      if (c.sup && c.sup.base) {
+        const { auto, ...b } = c.sup.base;
+        c.sup.xs = [];
+        c.sup.base = Object.assign(b, { autoOn: !!c.meta.autoOn, autoX: auto || b.entries.map(() => 0), taken: [], notes: b.notes.map((m, i) => (b.entries[i] ? 0 : m)) });
+      }
+    }
+  },
+  // 23 Dec. 2026: the debug links are there only with the debug tools on (the setting was for the Debug tab alone), so it is
+  // switched on for whoever has debug notes
+  9: (d) => {
+    if (d.start && (d.history || []).some((g) => g && g.dbg && g.dbg.length)) d.settings.debug = true;
+  },
 };
+// Data from a newer version of the app (an export, or this device's own after an older copy of the app opened): there are no
+// steps back, so an export is not taken in (settings.js), and the mark on your own stays, so no step runs on it twice
+const dataNewer = (v) => v > DATA_V;
 function dataUpgrade(d, from) {
   for (let v = from + 1; v <= DATA_V; v++) DATA_STEPS[v](d);
   return d;
@@ -239,19 +402,35 @@ function dataVersion() {
 }
 // At start (main.js): the stored data moved to this version, once
 function dataStart() {
+  if (!isLive()) return;
   const v = dataVersion();
   if (v < DATA_V) {
-    const d = { start: true, history: games, current: store.get("current", null), ui, settings };
+    const d = { start: true, history: games, current: null, ui, settings };
     for (const [k, def] of Object.entries(DATA_KEYS)) if (def.exp && k !== "history") d[def.exp] = store.get(k, null);
     dataUpgrade(d, v);
     for (const [k, def] of Object.entries(DATA_KEYS)) if (def.exp && k !== "history" && d[def.exp] != null) store.set(k, d[def.exp]);
     saveGames(true);
-    if (d.current) store.set("current", d.current);
     saveUi();
     saveSettings();
     if (d.caches) store.del("daily");
   }
-  store.set("dataV", DATA_V);
+  // The game in progress says itself which version it is of (since 9): the version before left open in another window (it knows
+  // no live copy) may have saved its game under this version's mark
+  for (const k of ["current", "waits"]) {
+    const cur = store.get(k, null);
+    if (!cur) continue;
+    try {
+      if (!wholeGame(cur)) throw 0;
+      if (cur.v >= DATA_V) continue;
+      dataUpgrade({ start: true, history: [], current: cur, ui: {}, settings: {} }, cur.v || Math.min(v, 7));
+    } catch (e) {
+      store.putAside(k);
+      continue;
+    }
+    cur.v = DATA_V;
+    store.set(k, cur);
+  }
+  if (!dataNewer(v) && !UNSAVED.size) store.set("dataV", DATA_V);
   if (DATA_NS === "test.") return; // your own keys are not touched in test mode
   try {
     for (const k of ["levelsV", "keepV", "drills", "drillstash", "practicelog"]) {
@@ -300,42 +479,45 @@ const DATA_MERGE = {
 };
 // Joins an export into what is here. Returns the games added and the games here that got their step log from it; the
 // caller regrades them before the statistics read them (main.js regradeOld) and redraws.
-// typFor(g): your normal seconds per technique for a game's scope (analysis.js typicalTimes), for judging an export's
-// older moves again
-function dataImport(d, typFor) {
+function dataImport(d) {
+  if (d.history) d.history = soundGames(d.history);
   dataUpgrade(d, d.dataV || (d.levelsV >= 2 ? 2 : 1)); // the export's shape moved to this version's
   let added = 0,
     filled = 0;
+  const sets = []; // stored last, all of it: a file that cannot be joined changes nothing
   for (const [k, def] of Object.entries(DATA_KEYS)) {
     if (!def.exp || d[def.exp] == null) continue;
     if (def.merge === "games") {
       const byId = new Map(games.map((g) => [g.id, g]));
       const add = d.history.filter((g) => g && g.id && !byId.has(g.id) && typeof g.ms === "number");
       // a game here whose moves were cleared before its step log was kept (16 Dec. 2026) has neither: the export's moves
-      // or step log give it one, so it feeds Skill again. Only where both are missing here. Moves analysed by an older
-      // version are judged again first (route.js judgeMoves; 17 Dec. 2026: a long search is no longer taken for time
-      // away), so the log holds today's judgement; their techniques stay the export's.
+      // or step log give it one, so it feeds Skill again. Only where both are missing here. Its
+      // techniques stay the export's.
+      const logs = [];
       for (const g of d.history) {
         const h = g && byId.get(g.id);
         if (!h || h.moves || h.stepLog) continue;
-        const fresh = g.moves && g.moves.length && g.rfit !== routeVer() ? Object.assign({}, g, { moves: judgeMoves(g.moves.map((m) => Object.assign({}, m)), typFor && typFor(g)) }) : g;
-        const log = g.stepLog || smStepLog(fresh);
-        if (log) {
-          h.stepLog = log;
-          filled++;
-        }
+        const log = g.stepLog || smStepLog(g);
+        if (log) logs.push([h, log]);
       }
-      games = games.concat(add).sort((a, b) => (a.end < b.end ? -1 : 1));
-      ARCH_N = 0; // the order may have changed: rewrite all of it
-      saveGames(true);
+      const all = games.concat(add).sort((a, b) => (a.end < b.end ? -1 : 1));
+      sets.push(() => {
+        for (const [h, log] of logs) h.stepLog = log;
+        games = all;
+        ARCH_N = 0; // the order may have changed: rewrite all of it
+        saveGames(true);
+      });
+      filled = logs.length;
       added = add.length;
       continue;
     }
     const hook = DATA_HOOKS[k] || {},
       here = store.get(k, null);
     const there = hook.upgrade ? hook.upgrade(d[def.exp]) : d[def.exp];
-    store.set(k, hook.merge ? hook.merge(hook.upgrade ? hook.upgrade(here) : here, there) : DATA_MERGE[def.merge](here, there, k));
+    const joined = hook.merge ? hook.merge(hook.upgrade ? hook.upgrade(here) : here, there) : DATA_MERGE[def.merge](here, there, k);
+    sets.push(() => store.set(k, joined));
   }
+  sets.forEach((f) => f());
   return { added, filled };
 }
 // "Reset statistics": your games and what is computed from them

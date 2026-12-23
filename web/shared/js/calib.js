@@ -102,19 +102,17 @@ function calTime(cal, L, n = 1, own = true, cells) {
   const r = own && cal.lvl[L] ? cal.lvl[L].r : 0;
   return Math.exp(cal.c + cal.k * Math.log(calL(L)) + cal.b * Math.log(Math.max(1, n)) + (cal.s || 0) * calCells(cells) + r);
 }
-// How much more each rung on the ladder costs (from technique L to the next), as a number to show
-const calStep = (cal, L) => Math.pow(calL(TT.next(L)) / calL(L), cal.k);
 
 // Your curve from your latest moves of each technique: the latest 1,000 easy numbers and the latest 60 moves of every other
 // technique, recomputed when new games come in. Not the latest games: after a spell of easy games those would hold
 // almost no pairs or chains, and the curve would forget your speed with them.
 const CAL_KEEP = (L) => (L === TT.SINGLES ? 1000 : 60);
 let CAL = null;
-function myCal() {
-  const own = ownGames(),
-    key = (microNow() ? "4x4:" : "") + own.length + ":" + (own.length ? own[own.length - 1].id : "");
+function myCal(micro) {
+  const own = ownGames(micro),
+    key = (micro ? "4x4:" : "") + own.length + ":" + (own.length ? own[own.length - 1].id : "");
   if (!CAL || CAL.key !== key) {
-    const rows = calibRows(ownGames()),
+    const rows = calibRows(own),
       seen = {},
       keep = [];
     for (let i = rows.length - 1; i >= 0; i--) {
@@ -126,10 +124,6 @@ function myCal() {
     CAL.key = key;
   }
   return CAL;
-}
-// The puzzle's steps in short form: L*100 + number of options, one number per number to be placed
-function stepCodes(steps) {
-  return steps.map((s) => s.L * 100 + Math.min(99, s.opts || 1));
 }
 // The sum of the average move for each step of a puzzle on a board of that many cells (seconds)
 function sumOfMeans(cal, lv, cells) {
@@ -145,7 +139,7 @@ function sumOfMeans(cal, lv, cells) {
 const CURVE_TYPICAL = 0.82,
   CURVE_SPREAD = 0.35;
 function curveExpected(lv, cells) {
-  const sum = lv && lv.length ? sumOfMeans(myCal(), lv, cells) : 0;
+  const sum = lv && lv.length ? sumOfMeans(myCal(cells <= 16), lv, cells) : 0;
   if (!(sum > 0)) return null;
   const median = sum * CURVE_TYPICAL,
     z = 1.2816 * CURVE_SPREAD;

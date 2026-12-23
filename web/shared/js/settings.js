@@ -57,7 +57,6 @@ function renderSettings() {
     `${sw("regionTint", GAME.tintLabel, tr("A faint colour for each, so they are easier to tell apart."))}</div>` +
     `<h3 class="sec">${tr("Help while playing")}</h3><div class="group">${sw("same", tr("Highlight matching numbers"), tr("All cells with the selected number are coloured."))}` +
     `${sw("peers", GAME.peersLabel, tr("Cells that cannot hold the same number."))}` +
-    `${sw("confirm", tr("Ask before overwriting a number"), tr("Tap a different number twice to change it."))}` +
     `${sw("coords", tr("Cell names in explanations"), tr("Explanations name the cells (b3, the region with c3 and d3) instead of pointing at the colours on the board."))}` +
     (GAME.anyDigit ? `${sw("anyDigit", tr("Allow all numbers in all cells"), GAME.anyDigit)}` : "") +
     `<div class="set stack"><span>${tr("Pencil")}</span>` +
@@ -74,7 +73,7 @@ function renderSettings() {
       .map(([k, name]) => `<button type="button" data-p="${k}" aria-pressed="${(settings.pencil === "med" ? "med" : "uden") === k}">${name}</button>`)
       .join("") +
     `</div></div>` +
-    // the pencil's help (7 Dec. 2026; before, always on)
+    // the pencil's help
     `${sw("penHelp", tr("The pencil's help"), tr("Placing a number takes it from the pencil marks of the cells around it. Off, the pencil is just a pencil."))}` +
     `<div class="set stack"><span>${tr("Errors during play")}</span><small>${GAME.ruleText}</small><div class="seg" id="errSeg">` +
     [
@@ -106,7 +105,7 @@ function renderSettings() {
     menuItem("dReset", IC.delete, tr("Reset statistics"), "", "danger") +
     `</div>` +
     (GUEST ? "" : `<div class="menu">` + menuItem("dTest", IC.test, TEST ? tr("End test mode") : tr("Test mode"), TEST ? "" : tr("play as normal, keep nothing")) + `</div>`) +
-    `<div class="group">${sw("debug", tr("Debug tab in the statistics"), tr("The statistics model's reference, how it fits, and the grades against your times. For checking the app."))}</div>` +
+    `<div class="group">${sw("debug", tr("Debug tools"), tr("Debug notes on a game, how a grade is added up, and a Debug tab in the statistics. For checking the app."))}</div>` +
     shareSection() +
     `<p class="about">${tr("Data is only stored on this device and in this browser. Use export and import to move it.")}</p>` +
     `<p class="about">${APP.name} · ${tr("version {v}", { v: APP_BUILD })} · ${STANDALONE ? tr("running as an app") : FRAMED ? tr("running in Claude") : tr("running in the browser")}${GAME.aboutNote ? " · " + GAME.aboutNote : ""}</p>`;
@@ -209,7 +208,8 @@ function roomForGames(si) {
   return Math.max(0, Math.floor((STORAGE_LIMIT - (si.total - si.history) - ARCH_LEN - recentMax) / perArch));
 }
 function storageSheet() {
-  const si = storageInfo();
+  const si = storageInfo(),
+    bad = damagedKeys().reduce((a, k) => a + (si.keys[k] || 0), 0); // (data.js putAside)
   const cur = settings.keepMoves ?? KEEP_MOVES;
   const opts = [200, 40, 20, 10, 1]; // the latest game is always kept, so the analysis after solving works
   const pct = Math.min(100, Math.round((100 * si.total) / STORAGE_LIMIT));
@@ -218,13 +218,19 @@ function storageSheet() {
     `<h2>${tr("Storage")}</h2>` +
       `<p class="sub">${tr("The app uses {size}. Browsers allow at least about 2.5 MB (some 5 MB), so that is at most {pct}% of the space.", { size: kb(si.total), pct })}</p>` +
       `<div class="stbar"><i style="width:${Math.max(1, pct)}%"></i></div>` +
-      `<p class="sub"><b>${tr("Room for about {n} more games.", { n: roomForGames(si).toLocaleString(LOCALE) })}</b> ${tr("A cautious estimate.")}</p>` +
+      `<p class="sub">${
+        STORAGE_FULL
+          ? `<b>${tr("The storage is full.")}</b> ${tr("The moves are kept for {n} games. The statistics are complete.", { n: si.nMoves })}`
+          : `<b>${tr("Room for about {n} more games.", { n: roomForGames(si).toLocaleString(LOCALE) })}</b> ${tr("A cautious estimate.")}`
+      }</p>` +
       `<table class="data">` +
       row(tr("Newest games"), si.history, tr("{n} games", { n: games.length - ARCH_N })) +
       row(tr("of which full route analysis"), si.moves, tr("all moves for {n} games", { n: si.nMoves })) +
       row(tr("Compressed archive"), ARCH_LEN, ARCH_N ? tr("{n} older games, about {s} per game", { n: ARCH_N, s: Math.round(ARCH_LEN / Math.max(1, ARCH_N)) + " B" }) : tr("empty until you have over {n} games", { n: ARCH_MAX })) +
-      row(tr("Current game and settings"), si.total - si.history - (si.keys.archive || 0)) +
+      row(tr("Current game and settings"), si.total - si.history - (si.keys.archive || 0) - bad) +
+      (bad ? row(tr("Data that could not be read"), bad) : "") +
       `</table>` +
+      (bad ? `<div class="actions row2"><button class="secondary" type="button" id="stDamagedCopy">${tr("Copy what could not be read")}</button><button class="secondary" type="button" id="stDamagedDel">${tr("Delete it")}</button></div>` : "") +
       tldr(esc(tr("Old games are packed; nothing is lost.")), esc(tr("Older games move to the archive automatically once you have over {a} games. They are compressed without losing anything the statistics use.", { a: ARCH_MAX }))) +
       `<h3>${tr("Keep full route analysis for")}</h3>` +
       `<div class="seg" id="keepSeg">${opts.map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${k === 1 ? tr("latest only") : tr("{n} games", { n: k })}</button>`).join("")}</div>` +
@@ -257,6 +263,28 @@ function storageSheet() {
           }),
       );
       b.querySelector("#stClose").onclick = closeSheet;
+      const on = tapsIn(b);
+      on("stDamagedCopy", async () => {
+        try {
+          await navigator.clipboard.writeText(damagedKeys().map((k) => k + "\n" + store.getText(k)).join("\n\n"));
+          toast(tr("Copied"));
+        } catch (e) {
+          toast(tr("Could not copy"));
+        }
+      });
+      on("stDamagedDel", () => {
+        confirmSheet({
+          title: tr("Delete what could not be read?"),
+          text: tr("It cannot be brought back. Copy it first if someone may be able to repair it."),
+          ok: tr("Delete it"),
+          onOk: () => {
+            damagedKeys().forEach((k) => store.del(k));
+            store.retry(); // there is room again
+            setTimeout(storageSheet, 280);
+          },
+          onCancel: () => setTimeout(storageSheet, 280),
+        });
+      });
       b.querySelector("#stTrim").onclick = () => {
         settings.keepMoves = k;
         saveSettings();
@@ -272,7 +300,7 @@ function storageSheet() {
 function exportData() {
   const data = JSON.stringify(dataExport()); // everything DATA_KEYS exports (data.js)
   openSheet(
-    `<h2>${tr("Export statistics")}</h2><p>${tr("Copy the text and paste it under “Import” on the other device or version.")}</p>` +
+    `<h2>${tr("Export statistics")}</h2><p>${tr("Save the file, or copy the text, and take it in under “Import” on the other device.")}</p>` +
       (noteCount().fresh ? `<p class="sub">${tr("The new debug notes come along and count as copied.")}</p>` : "") +
       `<textarea class="io" id="ioText" readonly></textarea><div class="actions row2"><button class="primary" type="button" id="ioCopy">${tr("Copy")}</button>` +
       (FRAMED ? "" : `<button class="secondary" type="button" id="ioFile">${tr("Save as file")}</button>`) +
@@ -305,14 +333,15 @@ function exportData() {
 }
 function importData() {
   openSheet(
-    `<h2>${tr("Import statistics")}</h2><p>${tr("Paste the text from an export. Games you already have are not counted twice.")}</p>` +
+    `<h2>${tr("Import statistics")}</h2><p>${tr("Choose the file from an export, or paste its text. Games you already have are not counted twice.")}</p>` +
+      `<div class="actions"><button class="primary big" type="button" id="ioChoose">${tr("Choose file")}</button><input type="file" id="ioPick" accept=".json,application/json,text/plain" hidden></div>` +
       `<textarea class="io" id="ioText" placeholder='{"app":"suguru", …}'></textarea>` +
-      `<div class="actions"><button class="primary big" type="button" id="ioGo">${tr("Import")}</button><button class="secondary" type="button" id="ioClose">${tr("Cancel")}</button></div>`,
+      `<div class="actions row2"><button class="secondary" type="button" id="ioGo">${tr("Import the text")}</button><button class="secondary" type="button" id="ioClose">${tr("Cancel")}</button></div>`,
     (b) => {
-      b.querySelector("#ioGo").onclick = () => {
+      const take = (text) => {
         let d;
         try {
-          d = JSON.parse(b.querySelector("#ioText").value);
+          d = JSON.parse(text);
         } catch (e) {
           toast(tr("The text could not be read"));
           return;
@@ -322,11 +351,17 @@ function importData() {
           return;
         }
         if (d.test && !TEST) return toast(tr("That export is from test mode, so it is not added to your statistics."));
+        if (dataNewer(d.dataV)) return toast(tr("That export is from a newer version of the app. Update the app here first."));
         // every exported key joined with what is here (data.js); the new games are regraded before the statistics read
         // them again (main.js, statui.js)
-        const typ = { micro: typicalTimes(true), board: typicalTimes(false) },
-          { added, filled } = dataImport(d, (g) => typ[isMicro(g) ? "micro" : "board"]);
+        let added, filled;
+        try {
+          ({ added, filled } = dataImport(d));
+        } catch (e) {
+          return toast(tr("The file could not be read"));
+        }
         if (!regradeOld()) statReset();
+        routesLeft();
         closeSheet();
         renderSettings();
         toast(
@@ -336,6 +371,16 @@ function importData() {
               ? tr("The details of {n} older games were filled in", { n: filled })
               : tr("No new games to import"),
         );
+      };
+      const pick = b.querySelector("#ioPick");
+      b.querySelector("#ioGo").onclick = () => take(b.querySelector("#ioText").value);
+      b.querySelector("#ioChoose").onclick = () => pick.click();
+      pick.onchange = async () => {
+        const f = pick.files[0];
+        if (!f) return;
+        const text = await f.text().catch(() => "");
+        pick.value = ""; // so the same file can be chosen again
+        take(text);
       };
       b.querySelector("#ioClose").onclick = closeSheet;
     },

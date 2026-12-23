@@ -1,58 +1,46 @@
 "use strict";
 // The Curiosities tab's numbers (16 Dec. 2026): fun facts and charts from all your games, drawn by curiosui.js. Pure: it
-// gets the games (sorted by end) and two of the app's rules, o.fam (a technique's family on the strips, analysis.js
-// famOf) and o.band (a game's grade band, core.js gBand), and returns plain numbers. The games' steps come from the
-// statistics (statmodel.js smSteps: the moves, the step log, else the per-move summary); the cells and numbers placed,
-// the clock of each placement, where your next number lies, what made it quick and what became of your wrong numbers,
-// only from games that keep their moves.
+// gets the games (sorted by end) and the engine, and returns plain numbers. The games' steps come from the statistics
+// (statmodel.js smSteps: the moves, the step log, else the per-move summary); the cells and numbers placed, the clock of
+// each placement, how far your next number is, what made it quick and what became of your wrong numbers, only from games
+// that keep their moves. Words: a single is a single; an easy number is any easy step (a single or neighbour elimination);
+// a wrong number is one the route analysis counts (route.js judged: no slip, nor one that followed from another).
 
 const CU = {
   QUICK: 3, // seconds: an easy number this quick counts toward the run of quick easy numbers
-  MIN_CELL: 12, // easy numbers on a cell before the board's heat shows it
-  MIN_DIGIT: 20, // easy numbers of a digit before it gets a bar
-  MIN_WEEK: 30, // easy numbers on a size in a week before the week gets a point
-  MIN_FOCUS: 5, // games in a part of the week before its Focus is shown
-  MIN_LEVEL: 30, // easy numbers at a level of a factor (what makes a number quick) before it is shown
+  MIN_LEVEL: 100, // easy numbers at a level of a factor (what makes a number quick) before it is shown
   MIN_QUICK: 500, // easy numbers before what makes a number quick is shown
   AFTER: 8, // after a stumble: this many numbers after it
   MIN_AFTER: 20, // easy numbers at a place after a stumble before it gets a point
-  KNOCK: 5, // a wrong number's knock-on: the moves just after it
-  PARTS: [5, 11, 17, 22], // the parts of the day start at these hours (as the Focus tab's): morning, afternoon, evening, night
-  EDGES: [0, 0.5, 1, 2, 4, 8, 15, 30, 60, 120, 240, 480], // seconds: where the bins of the two speeds start (about doubling)
-};
-const cuMedian = (a) => {
-  if (!a.length) return null;
-  const s = a.slice().sort((x, y) => x - y),
-    k = s.length >> 1;
-  return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2;
+  MIN_NUMS: 15, // numbers placed in a game before its two slowest say anything
+  MIN_BAND: 10, // games in a grade band before the two slowest are shown for it
+  SEARCH: [0, 5, 15, 60], // seconds: where the bins of the search before a number start (wrong numbers)
+  MIN_SEARCH: 40, // numbers in a bin before its share of wrong ones is shown
 };
 const cuOrdinary = (g) => !g.camp && !g.trial && !g.train; // a whole puzzle of your own choice (not a board of a mode's)
 const cuClean = (g) => g.solved !== false && !g.hints && !g.revealed;
 const cuSize = (g) => g.cols + "×" + g.rows;
-const cuPart = (h) => (h >= CU.PARTS[0] && h < CU.PARTS[1] ? 0 : h >= CU.PARTS[1] && h < CU.PARTS[2] ? 1 : h >= CU.PARTS[2] && h < CU.PARTS[3] ? 2 : 3);
-const cuDay = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 // A game's placements with the cell, the number and the clock where the game keeps its moves (in step order: the same
-// marking and the same moves as smStepLog), else the steps alone. With the moves also its wrong numbers (slips): how
-// long each stayed on the board (seconds), and how many of the moves just after one, in other cells, were wrong too
-// (knock: wrong, moves) against the rest (base).
+// marking and the same moves as smStepLog), else the steps alone. With the moves also its wrong numbers (slips): the
+// numbers placed while a wrong one stood on the board, and how many of them were wrong too (stood: wrong, numbers); and
+// every number you tried (tries): the search before it (seconds), 1 wrong, and what the board needed (0 a
+// single, 1 neighbour elimination, 2 a hard step; a wrong one stands before the step it was tried for, so it takes that
+// step's need).
 function cuPlaced(g) {
   const steps = smSteps(g);
   if (g.moves && g.moves.some((m) => m.cls)) {
     const all = markErrors(g.moves.map((m) => Object.assign({}, m))),
       mv = all.filter((m) => m.cls !== "wrong");
     if (mv.length === steps.length) steps.forEach((s, i) => Object.assign(s, { c: mv[i].c, v: mv[i].v, at: mv[i].t, head: mv[i].cls === "ahead" ? mv[i].placed || 1 : 0 }));
-    const sl = { lives: [], knock: [0, 0], base: [0, 0] };
-    let since = Infinity,
-      cell = -1;
-    all.forEach((m) => {
-      const w = m.cls === "wrong" ? 1 : 0;
-      if (w && m.fixT != null && m.t != null) sl.lives.push((m.fixT - m.t) / 1000);
-      if (since <= CU.KNOCK) {
-        if (m.c !== cell) (sl.knock[0] += w), sl.knock[1]++;
-      } else (sl.base[0] += w), sl.base[1]++;
-      if (w) (since = 1), (cell = m.c);
-      else since++;
-    });
+    const after = all.filter((m) => m.follow || m.amid),
+      sl = { stood: [after.filter((m) => m.follow).length, after.length], tries: [] };
+    for (let i = all.length - 1, N = 0; i > 0; i--) {
+      const m = all[i],
+        w = m.cls === "wrong";
+      if (!w) N = m.avail || 0;
+      if (!N || N === TT.GUESS || !judged(m) || !(m.dt > 0)) continue;
+      sl.tries.push([m.dt / 1000, w ? 1 : 0, N === TT.SINGLES ? 0 : smIsBasic(N) ? 1 : 2]);
+    }
     steps.slips = sl;
   }
   return steps;
@@ -77,8 +65,9 @@ function cuFit(rows, facs, controls) {
   const p = cols.length + 1,
     X = (r) => [1].concat(cols.map(([f, l]) => (String(r[f]) === l ? 1 : 0))),
     A = Array.from({ length: p }, () => new Float64Array(p + 1));
-  use.forEach((r) => {
-    const x = X(r),
+  const xs = use.map(X);
+  use.forEach((r, k) => {
+    const x = xs[k],
       y = Math.log(r.own);
     for (let i = 0; i < p; i++) {
       if (!x[i]) continue;
@@ -102,8 +91,8 @@ function cuFit(rows, facs, controls) {
       const k = cols.findIndex(([g, m]) => g === f && m === String(l));
       return k < 0 ? 0 : b[k + 1];
     },
-    mp = use.reduce((a, r) => a + X(r).reduce((s, x, i) => s + x * b[i], 0), 0) / use.length,
-    scale = cuMedian(use.map((r) => r.own)) / Math.exp(mp);
+    mp = xs.reduce((a, x) => a + x.reduce((s, v, i) => s + v * b[i], 0), 0) / use.length,
+    scale = smMedian(use.map((r) => r.own)) / Math.exp(mp);
   return facs
     .filter((f) => lv[f].length >= 2)
     .map((f) => {
@@ -114,278 +103,260 @@ function cuFit(rows, facs, controls) {
     })
     .sort((a, b) => b.range - a.range);
 }
-function curios(list, o) {
-  const fam = o.fam,
-    band = o.band;
-  const T = { games: 0, placed: 0, placedFull: 0, wrong: 0, hardFound: 0, chain: null };
-  const speeds = CU.EDGES.map(() => [0, 0, 0, 0, 0, 0]), // per bin (CU.EDGES), per family 1-5
-    easyT = [],
-    hardT = [];
-  const clock = new Array(24).fill(0),
-    week = Array.from({ length: 7 }, () => Array.from({ length: 4 }, () => ({ n: 0, focus: [] })));
-  const pace = {}, // size → week → easy seconds
-    middle = Array.from({ length: 10 }, () => ({ easy: [], hard: [0, 0, 0, 0, 0, 0], ahead: 0 })), // hard: per family 1-5; ahead: numbers thought ahead
-    heat = {}, // size → cell → easy seconds (games with moves)
-    digits = {};
-  // your next number, seen from the one before (games that keep their moves): where it lies (rows and columns within 3),
-  // and the seconds per easy number by how far it is (cells, the larger of the two; 5 = 5 or more)
-  const near = { n: 0, rel: {} };
-  // what makes a number quick: each easy number with its factors (games of your own choice that keep their moves);
-  // after a stumble: easy seconds in the numbers after a wrong number and after an interruption, and the wrong numbers
-  const quick = [],
-    after = { wrong: [], away: [] },
-    lives = [],
-    knock = [0, 0],
-    base = [0, 0];
-  const climb = [],
-    fastest = {}, // size → band → { ms, end }
-    beaten = [], // each time you beat your fastest solve on a size and band: { end, grade, ms, was, skill (just before) }
-    skill = [], // your Skill after each game: { end, v }
-    finds = [];
-  let lastSkill = null;
-  const R = { minute: null, quickRun: null, day: null, session: null, focus: null, perf: null };
-  const perDay = {},
-    perSess = {};
-  const better = (k, v, at, extra) => {
-    if (v != null && (!R[k] || v > R[k].v)) R[k] = Object.assign({ v, end: at }, extra);
-  };
-  for (const g of list) {
-    if (!g.end) continue;
-    T.games++;
-    const end = new Date(g.end),
-      start = new Date(Date.parse(g.end) - (g.ms || 0)),
-      wd = (start.getDay() + 6) % 7,
-      part = cuPart(start.getHours());
-    clock[start.getHours()]++;
-    week[wd][part].n++;
-    if (g.seal && g.seal.focus != null) {
-      week[wd][part].focus.push(g.seal.focus);
-      better("focus", g.seal.focus, g.end, { size: cuSize(g) });
+// ---------- The games as the curiosities read them, once
+// Per game: its placements (cuPlaced), the grade it was played at, and whether it keeps what the board needed (full)
+const cuRead = (g) => ({ g, steps: cuPlaced(g), full: !!(g.moves || g.stepLog), gv: gradeFor(g), size: cuSize(g) });
+// a whole puzzle you chose and solved yourself
+const cuSolved = (g) => cuOrdinary(g) && g.solved !== false && !g.revealed;
+// a step whose time is a search of yours: not the opening look, not cut by a stop, not a hint
+const cuOwn = (s) => s.i > 0 && !s.away && !s.marked && s.own > 0;
+const cuEasy = (s) => !smHard(s.U) && s.U !== TT.GUESS;
+// a hard step you found yourself: the board needed it, no help, not cut by an interruption
+const cuFind = (s) => smHard(s.N) && smHard(s.U) && !s.miss && !s.away && s.own > 0;
+// which tenth of the puzzle the i'th of n placements is in
+const cuTenth = (i, n) => Math.min(9, Math.floor((10 * i) / Math.max(1, n)));
+// how far two cells are apart: rows or columns, the larger
+const cuApart = (a, b, cols) => Math.max(Math.abs(Math.floor(a / cols) - Math.floor(b / cols)), Math.abs((a % cols) - (b % cols)));
+// lists of seconds by place → [{ k, sec: the median, n }], where there are enough
+const cuPoints = (l) => l.map((a, k) => (a && a.length >= CU.MIN_AFTER ? { k, sec: smMedian(a), n: a.length } : null)).filter(Boolean);
+
+// ---------- One curiosity each, from the games read (plays)
+// all: every game, 4×4 too. Wrong numbers as everywhere: the route analysis's (route.js routeSummary), of the moves it judged
+function cuTotalsOf(plays, all) {
+  const T = { games: all.length, placed: all.reduce((a, g) => a + smSteps(g).length, 0), moves: 0, wrong: 0, chain: null };
+  for (const { g, steps, full } of plays) {
+    if (g.route && g.route.n) (T.moves += g.route.n), (T.wrong += g.route.wrong || 0);
+    if (full) for (const s of steps) if (cuFind(s) && s.len && (!T.chain || s.len > T.chain.len)) T.chain = { len: s.len, L: s.U, end: g.end };
+  }
+  return Object.assign(T, { wrongPer100: T.moves ? (100 * T.wrong) / T.moves : null });
+}
+// Your fastest solve per size and band, a puzzle played again left out ({ size: { band: { ms, end } } }), and the last time you beat one ({ end, size, band, ms, was })
+function cuFastestOf(plays) {
+  const fastest = {};
+  let beaten = null;
+  for (const { g, gv, size } of plays) {
+    if (!cuSolved(g) || !cuClean(g) || g.replay || gv == null || !(g.ms > 0)) continue;
+    const band = gBand(g),
+      f = (fastest[size] = fastest[size] || {}),
+      was = f[band];
+    if (was && g.ms >= was.ms) continue;
+    if (was) beaten = { end: g.end, size, band, ms: g.ms, was: was.ms };
+    f[band] = { ms: g.ms, end: g.end };
+  }
+  return { fastest, beaten };
+}
+// A game's two slowest numbers: per grade band their share of its time, by the family of what the board needed (1-5), and
+// what it would be if every number took as long (even). A step an interruption cut is left out: its time is not the search's
+function cuSlowestOf(plays) {
+  const slow = {};
+  for (const { g, steps, full, gv } of plays) {
+    if (!full || !cuSolved(g) || steps.length < CU.MIN_NUMS || gv == null) continue;
+    const own = steps.filter((s) => !s.away && s.t > 0),
+      sum = own.reduce((a, s) => a + s.t, 0);
+    if (!sum) continue;
+    own.sort((a, b) => b.t - a.t);
+    const e = (slow[gBand(g)] = slow[gBand(g)] || { n: 0, fam: [0, 0, 0, 0, 0, 0], even: 0 });
+    e.n++;
+    e.even += 2 / own.length;
+    own.slice(0, 2).forEach((s) => (e.fam[famOf(s.N || s.U) || 1] += s.t / sum));
+  }
+  const bands = Object.entries(slow)
+    .filter(([, e]) => e.n >= CU.MIN_BAND)
+    .map(([b, e]) => ({ band: +b, n: e.n, fam: e.fam.map((x) => x / e.n), even: e.even / e.n }))
+    .sort((a, b) => a.band - b.band);
+  return { bands };
+}
+// Wrong numbers by the search before them: what the board needed (0 to 2, cuPlaced), then per bin (CU.SEARCH) their share
+function cuTriesOf(plays) {
+  const tries = [0, 1, 2].map(() => CU.SEARCH.map(() => [0, 0])); // [numbers, wrong]
+  for (const { steps } of plays)
+    for (const [t, w, need] of steps.slips ? steps.slips.tries : []) {
+      const b = tries[need][CU.SEARCH.filter((x) => t >= x).length - 1];
+      b[0]++;
+      b[1] += w;
     }
-    const gv = gradeFor(g); // the grade of how the game was played (grade.js)
-    if (g.seal && g.seal.perf != null && g.seal.skill != null) better("perf", g.seal.perf - g.seal.skill, g.end, { size: cuSize(g), grade: gv });
-    const dk = cuDay(start);
-    perDay[dk] = (perDay[dk] || 0) + 1;
-    if (g.seal && g.seal.sess != null) (perSess[g.seal.sess] = perSess[g.seal.sess] || []).push(g.end);
-    if (cuOrdinary(g) && g.solved !== false && !g.revealed && gv != null && g.ms > 0) {
-      climb.push({ x: gv, y: g.ms / 1000, size: cuSize(g), clean: cuClean(g), end: g.end });
-      if (cuClean(g)) {
-        const b = band(g),
-          f = (fastest[cuSize(g)] = fastest[cuSize(g)] || {});
-        if (f[b] && g.ms < f[b].ms) beaten.push({ end: g.end, grade: gv, size: cuSize(g), ms: g.ms, was: f[b].ms, skill: lastSkill });
-        if (!f[b] || g.ms < f[b].ms) f[b] = { ms: g.ms, end: g.end };
-      }
-    }
-    if (g.seal && g.seal.skill != null) {
-      lastSkill = g.seal.skill;
-      skill.push({ end: g.end, v: g.seal.skill });
-    }
-    const steps = cuPlaced(g),
-      full = !!(g.moves || g.stepLog),
-      n = steps.length,
-      wk = Math.floor((smDay(Date.parse(g.end)) + 3) / 7),
-      size = cuSize(g);
-    T.placed += n;
-    if (full) T.placedFull += n;
-    let run = 0,
-      times = [],
-      prevC = null,
-      sinceW = Infinity,
-      sinceA = Infinity;
-    if (steps.slips) {
-      lives.push(...steps.slips.lives);
-      knock[0] += steps.slips.knock[0];
-      knock[1] += steps.slips.knock[1];
-      base[0] += steps.slips.base[0];
-      base[1] += steps.slips.base[1];
-    }
-    // the board as you saw it: givens and the numbers placed so far, and the cells still empty in each region
-    let bd = null;
-    if (cuOrdinary(g) && steps.length && steps[0].c != null)
-      try {
-        const d = decodePuzzle(g.code),
-          size = {},
-          left = {};
-        d.region.forEach((r, i) => {
-          size[r] = (size[r] || 0) + 1;
-          if (!d.givens[i]) left[r] = (left[r] || 0) + 1;
-        });
-        bd = { region: d.region, size, left, filled: d.givens.map((v) => !!v) };
-      } catch (e) {
-        bd = null;
-      }
+  const sum = (l, j) => l.reduce((a, b) => a + b[j], 0);
+  return tries.map((l) => ({ n: sum(l, 0), wrong: sum(l, 1), bins: l.map(([n, w], k) => (n >= CU.MIN_SEARCH ? { k, share: w / n, n, wrong: w } : null)).filter(Boolean) }));
+}
+// By tenth of the puzzle: your median easy number, the hard steps by family (1-5) and the numbers thought ahead
+function cuMiddleOf(plays) {
+  const M = Array.from({ length: 10 }, () => ({ easy: [], hard: [0, 0, 0, 0, 0, 0], ahead: 0 }));
+  for (const { steps } of plays)
     steps.forEach((s, i) => {
-      if (full) T.wrong += s.wrong || 0;
-      sinceW++;
+      const m = M[cuTenth(i, steps.length)];
+      if (cuOwn(s) && cuEasy(s)) m.easy.push(s.own);
+      if (s.i > 0 && smHard(s.U)) m.hard[famOf(s.U) || 3]++;
+      if (s.i > 0 && s.ahead) m.ahead++;
+    });
+  return M.map((m) => ({ easy: m.easy.length >= 20 ? smMedian(m.easy) : null, hard: m.hard, ahead: m.ahead }));
+}
+// After a stumble: your easy numbers by how many numbers ago it was (up to CU.AFTER), a wrong number or an interruption, and
+// how many of the numbers placed while a wrong one stood were wrong too
+function cuStumbleOf(plays) {
+  const usual = [],
+    wrong = [],
+    away = [],
+    stood = [0, 0];
+  const put = (l, k, sec) => k <= CU.AFTER && (l[k] = l[k] || []).push(sec);
+  for (const { steps } of plays) {
+    if (steps.slips) steps.slips.stood.forEach((x, k) => (stood[k] += x));
+    let sinceW = Infinity,
+      sinceA = Infinity;
+    for (const s of steps) {
+      sinceW = s.wrong ? 1 : sinceW + 1;
       sinceA++;
-      if (s.wrong) sinceW = 1;
-      if (s.at != null) times.push(s.at);
-      const easy = !smHard(s.U) && s.U !== TT.GUESS,
-        ok = s.i > 0 && !s.away && !s.marked && s.own > 0;
-      if (ok) {
-        let k = CU.EDGES.length - 1;
-        while (k > 0 && s.own < CU.EDGES[k]) k--;
-        speeds[k][fam(s.U) || 1]++;
-        (easy ? easyT : hardT).push(s.own);
-      }
-      if (ok && easy) {
-        ((pace[size] = pace[size] || {})[wk] = pace[size][wk] || []).push(s.own);
-        middle[Math.min(9, Math.floor((10 * i) / Math.max(1, n)))].easy.push(s.own);
-        if (s.c != null) ((heat[size] = heat[size] || { rows: g.rows, cols: g.cols, cells: {} }).cells[s.c] = heat[size].cells[s.c] || []).push(s.own);
-        if (s.v) (digits[s.v] = digits[s.v] || []).push(s.own);
-        if (sinceW <= CU.AFTER) (after.wrong[sinceW] = after.wrong[sinceW] || []).push(s.own);
-        if (sinceA <= CU.AFTER) (after.away[sinceA] = after.away[sinceA] || []).push(s.own);
+      if (cuOwn(s) && cuEasy(s)) {
+        usual.push(s.own);
+        put(wrong, sinceW, s.own);
+        put(away, sinceA, s.own);
       }
       if (s.away) sinceA = 0;
-      if (s.c != null) {
-        if (prevC != null) {
-          const dr = Math.floor(s.c / g.cols) - Math.floor(prevC / g.cols),
-            dc = (s.c % g.cols) - (prevC % g.cols),
-            d = Math.max(Math.abs(dr), Math.abs(dc));
-          if (d) {
-            near.n++;
-            if (Math.abs(dr) <= 3 && Math.abs(dc) <= 3) near.rel[dr + "," + dc] = (near.rel[dr + "," + dc] || 0) + 1;
-          }
-          if (bd && d && ok && easy) {
-            const r = Math.floor(s.c / g.cols),
-              c = s.c % g.cols,
-              reg = bd.region[s.c];
-            let empty = 0;
-            for (let y = Math.max(0, r - 1); y <= Math.min(g.rows - 1, r + 1); y++)
-              for (let x = Math.max(0, c - 1); x <= Math.min(g.cols - 1, c + 1); x++) if ((y !== r || x !== c) && !bd.filled[y * g.cols + x]) empty++;
-            const row = {
-              own: s.own,
-              dist: Math.min(5, d),
-              crowd: Math.min(5, empty),
-              choice: s.places >= 5 ? 5 : s.places >= 3 ? 3 : s.places || 1,
-              head: Math.min(3, s.head || 0),
-              part: Math.min(9, Math.floor((10 * i) / Math.max(1, n))),
-              size,
-            };
-            if (GAME.curioRegions) Object.assign(row, { region: Math.min(6, bd.size[reg]), left: Math.min(5, bd.left[reg]) });
-            if (!bd.filled[s.c]) quick.push(row);
-          }
-        }
-        if (bd && !bd.filled[s.c]) {
-          bd.filled[s.c] = true;
-          bd.left[bd.region[s.c]]--;
-        }
-        prevC = s.c;
-      }
-      if (s.i > 0 && smHard(s.U)) middle[Math.min(9, Math.floor((10 * i) / Math.max(1, n)))].hard[fam(s.U) || 3]++;
-      if (s.i > 0 && s.ahead) middle[Math.min(9, Math.floor((10 * i) / Math.max(1, n)))].ahead++;
-      // a hard step you found yourself: the board needed it, no help, not cut by an interruption
-      if (full && smHard(s.N) && smHard(s.U) && !s.miss && !s.away && s.own > 0) {
-        T.hardFound++;
-        finds.push({ sec: s.own, L: s.U, end: g.end, size });
-        if (s.len && (!T.chain || s.len > T.chain.len)) T.chain = { len: s.len, L: s.U, end: g.end };
-      }
-      run = easy && !s.away && s.own > 0 && s.own < CU.QUICK ? run + 1 : 0;
-      better("quickRun", run || null, g.end, { size });
-    });
-    // most numbers in one minute: a sliding minute over the clock of each placement (games that keep their moves)
-    for (let a = 0, b = 0; b < times.length; b++) {
-      while (times[b] - times[a] > 60000) a++;
-      better("minute", b - a + 1, g.end, { size });
     }
   }
-  for (const [d, k] of Object.entries(perDay)) better("day", k, d);
-  for (const ends of Object.values(perSess)) better("session", ends.length, ends[ends.length - 1]);
-  // the climb: a factor per grade, from the slope of log time on the grade within each size (clean solves)
-  let sxy = 0,
-    sxx = 0;
-  const bySize = {};
-  climb.filter((p) => p.clean).forEach((p) => (bySize[p.size] = bySize[p.size] || []).push(p));
-  for (const ps of Object.values(bySize)) {
-    if (ps.length < 5) continue;
-    const mx = ps.reduce((a, p) => a + p.x, 0) / ps.length,
-      my = ps.reduce((a, p) => a + Math.log(p.y), 0) / ps.length;
-    ps.forEach((p) => {
-      sxy += (p.x - mx) * (Math.log(p.y) - my);
-      sxx += (p.x - mx) ** 2;
+  return { usual: smMedian(usual), wrong: cuPoints(wrong), away: cuPoints(away), stood: stood[1] >= 100 ? stood[0] / stood[1] : null };
+}
+// The board of a game as you saw it, number by number (games of your own choice that keep their moves; else null): filled and
+// known (the right numbers on it), before (known, before your last number), and the cells still empty in each region (left)
+function cuBoard({ g, steps }, E) {
+  if (!cuOrdinary(g) || !steps.length || steps[0].c == null) return null;
+  let d, tu;
+  try {
+    d = decodePuzzle(g.code);
+    tu = createTutor(E.makeGeometry(g.rows, g.cols), d.region);
+  } catch (e) {
+    return null;
+  }
+  const count = (is) => d.region.reduce((o, r, i) => (is(i) && (o[r] = (o[r] || 0) + 1), o), {}),
+    b = { region: d.region, size: count(() => true), left: count((i) => !d.givens[i]), filled: d.givens.map((v) => !!v), known: d.givens.map((v) => v || 0) };
+  b.before = b.known.slice();
+  b.put = (s) => {
+    if (b.filled[s.c]) return;
+    b.before = b.known.slice();
+    b.known[s.c] = s.v;
+    b.filled[s.c] = true;
+    b.left[b.region[s.c]]--;
+  };
+  b.single = (on, s) => tu.moveLevel(on, s.c, s.v, TT.SINGLES) === TT.SINGLES; // was s a single on that board?
+  return b;
+}
+// What may make an easy number quick (cuFit): s, placed on board b at a distance from the last one, the i'th in the game
+function cuFactors({ g, steps, size }, b, s, i, dist) {
+  const r = Math.floor(s.c / g.cols),
+    c = s.c % g.cols,
+    reg = b.region[s.c];
+  let empty = 0;
+  for (let y = Math.max(0, r - 1); y <= Math.min(g.rows - 1, r + 1); y++)
+    for (let x = Math.max(0, c - 1); x <= Math.min(g.cols - 1, c + 1); x++) if ((y !== r || x !== c) && !b.filled[y * g.cols + x]) empty++;
+  return Object.assign(
+    {
+      own: s.own,
+      dist: Math.min(5, dist),
+      crowd: Math.min(5, empty),
+      inner: r && c && r < g.rows - 1 && c < g.cols - 1 ? 1 : 0,
+      choice: s.places >= 5 ? 5 : s.places >= 3 ? 3 : s.places || 1,
+      head: Math.min(3, s.head || 0),
+      part: cuTenth(i, steps.length),
+      size,
+    },
+    GAME.curioRegions ? { region: Math.min(6, b.size[reg]), left: Math.min(5, b.left[reg]) } : null,
+  );
+}
+// Your next number, seen from the last one. trail: by how far it is (cells; 5 = 5 or more), how many there were, and the seconds
+// of the singles that were already there before your last number (wait) and of those it opened (fresh). quick: what makes an easy
+// number quick
+function cuNextOf(plays, E) {
+  const at = [0, 0, 0, 0, 0],
+    wait = [[], [], [], [], [], []], // by the distance itself, so 0 is empty
+    fresh = [[], [], [], [], [], []],
+    rows = [];
+  for (const p of plays) {
+    const b = cuBoard(p, E);
+    if (!b) continue;
+    let last = null;
+    p.steps.forEach((s, i) => {
+      if (s.c == null) return;
+      const d = last == null ? 0 : cuApart(s.c, last, p.g.cols),
+        k = Math.min(5, d);
+      if (d) at[k - 1]++;
+      if (d && cuOwn(s) && cuEasy(s) && !b.filled[s.c]) {
+        if (b.single(b.before, s)) wait[k].push(s.own);
+        else if (b.single(b.known, s)) fresh[k].push(s.own);
+        rows.push(cuFactors(p, b, s, i, d));
+      }
+      b.put(s);
+      last = s.c;
     });
   }
-  const climbMed = {};
-  for (const [size, ps] of Object.entries(bySize)) {
-    const m = {};
-    ps.forEach((p) => (m[Math.round(p.x)] = m[Math.round(p.x)] || []).push(p.y));
-    climbMed[size] = Object.entries(m)
-      .filter(([, a]) => a.length >= 3)
-      .map(([x, a]) => ({ x: +x, y: cuMedian(a), n: a.length }))
-      .sort((a, b) => a.x - b.x);
-  }
-  // the board's heat: the most played size among the games that keep their moves, each cell against your median there
-  const hs = Object.entries(heat).sort((a, b) => Object.values(b[1].cells).flat().length - Object.values(a[1].cells).flat().length)[0];
-  let board = null;
-  if (hs) {
-    const all = cuMedian(Object.values(hs[1].cells).flat());
-    board = {
-      size: hs[0],
-      rows: hs[1].rows,
-      cols: hs[1].cols,
-      median: all,
-      cells: Array.from({ length: hs[1].rows * hs[1].cols }, (_, c) => {
-        const a = hs[1].cells[c] || [];
-        return { n: a.length, r: a.length >= CU.MIN_CELL ? cuMedian(a) / all : null };
-      }),
-    };
-  }
-  finds.sort((a, b) => b.sec - a.sec);
-  const share = (k) => (near.rel[k] || 0) / Math.max(1, near.n),
-    points = (l) =>
-      l
-        .map((a, k) => (a && a.length >= CU.MIN_AFTER ? { k, sec: cuMedian(a), n: a.length } : null))
-        .filter(Boolean);
+  const n = at.reduce((a, x) => a + x, 0),
+    facs = ["crowd", "left", "region", "choice", "inner"].filter((f) => rows.length && rows.every((r) => r[f] != null));
   return {
-    totals: Object.assign(T, { wrongPer100: T.placedFull ? (100 * T.wrong) / T.placedFull : null }),
-    speeds: { bins: speeds, easy: cuMedian(easyT), hard: cuMedian(hardT), nEasy: easyT.length, nHard: hardT.length },
-    clock,
-    week: week.map((r) => r.map((c) => ({ n: c.n, focus: c.focus.length >= CU.MIN_FOCUS ? cuMedian(c.focus) : null }))),
-    pace: Object.fromEntries(
-      Object.entries(pace)
-        .map(([size, w]) => [
-          size,
-          Object.entries(w)
-            .filter(([, a]) => a.length >= CU.MIN_WEEK)
-            .map(([k, a]) => ({ t: (+k * 7 - 3) * 864e5, sec: cuMedian(a), n: a.length }))
-            .sort((a, b) => a.t - b.t),
-        ])
-        .filter(([, l]) => l.length >= 2),
-    ),
-    middle: middle.map((m) => ({ easy: m.easy.length >= 20 ? cuMedian(m.easy) : null, hard: m.hard, ahead: m.ahead })),
-    board,
-    digits: Object.entries(digits)
-      .filter(([, a]) => a.length >= CU.MIN_DIGIT)
-      .map(([v, a]) => ({ v: +v, sec: cuMedian(a), n: a.length }))
-      .sort((a, b) => a.v - b.v),
-    climb: { points: climb, medians: climbMed, perGrade: sxx > 0 ? Math.exp(sxy / sxx) : null },
+    trail: { n, share: at.map((k) => k / Math.max(1, n)), wait: cuPoints(wait), fresh: cuPoints(fresh) },
+    quick: cuFit(rows, facs, ["part", "size", "head", "dist"]),
+  };
+}
+// The most numbers in one minute: a sliding minute over the clock of each placement (games that keep their moves)
+function cuMinute(steps) {
+  const times = steps.filter((s) => s.at != null).map((s) => s.at);
+  let most = null;
+  for (let a = 0, b = 0; b < times.length; b++) {
+    while (times[b] - times[a] > 60000) a++;
+    most = Math.max(most, b - a + 1);
+  }
+  return most;
+}
+// The longest run of quick easy numbers in a game
+function cuRun(steps) {
+  let run = 0,
+    most = 0;
+  for (const s of steps) {
+    run = cuEasy(s) && !s.away && s.own > 0 && s.own < CU.QUICK ? run + 1 : 0;
+    most = Math.max(most, run);
+  }
+  return most || null;
+}
+// Your records, each { v, end, … }: the first time you reached it
+function cuRecordsOf(plays, all) {
+  const R = { minute: null, quickRun: null, day: null, session: null, focus: null, perf: null, longest: null };
+  const better = (k, v, end, extra) => {
+    if (v != null && (!R[k] || v > R[k].v)) R[k] = Object.assign({ v, end }, extra);
+  };
+  for (const { g, steps, full, gv, size } of plays) {
+    const seal = g.seal || {};
+    better("focus", seal.focus, g.end, { size });
+    if (seal.perf != null && seal.skill != null) better("perf", seal.perf - seal.skill, g.end, { size, grade: gv });
+    better("quickRun", cuRun(steps), g.end, { size });
+    better("minute", cuMinute(steps), g.end, { size });
+    if (full) for (const s of steps) if (cuFind(s) && (!R.longest || s.own > R.longest.sec)) R.longest = { sec: s.own, L: s.U, end: g.end, size };
+  }
+  const perDay = {},
+    perSess = {};
+  for (const g of all) {
+    const day = dayKey(new Date(Date.parse(g.end) - (g.ms || 0)));
+    perDay[day] = (perDay[day] || 0) + 1;
+    if (g.seal && g.seal.sess != null) (perSess[g.seal.sess] = perSess[g.seal.sess] || []).push(g.end);
+  }
+  for (const [d, k] of Object.entries(perDay)) better("day", k, null, { day: d + "T12:00:00" });
+  for (const ends of Object.values(perSess)) better("session", ends.length, ends[ends.length - 1]);
+  return R;
+}
+
+// all: every game, 4×4 too: what is counted (games, numbers, a day's and a session's games) is counted over them; what is
+// timed or judged only over the list's
+function curios(list, E, all = list) {
+  const ended = (l) => l.filter((g) => g.end),
+    plays = ended(list).map(cuRead),
+    { trail, quick } = cuNextOf(plays, E),
+    { fastest, beaten } = cuFastestOf(plays);
+  return {
+    totals: cuTotalsOf(plays, ended(all)),
+    slowest: cuSlowestOf(plays),
+    trail,
+    tries: cuTriesOf(plays),
+    middle: cuMiddleOf(plays),
     fastest,
-    beaten: {
-      list: beaten,
-      skill,
-      below: beaten.filter((x) => x.skill != null).length ? beaten.filter((x) => x.skill != null && x.grade < x.skill).length / beaten.filter((x) => x.skill != null).length : null,
-    },
-    records: Object.assign(R, {
-      quickest: finds.length ? finds.reduce((a, f) => (f.sec < a.sec ? f : a)) : null,
-      longest: finds[0] || null,
-    }),
-    patience: finds.slice(0, 5),
-    next: near.n
-      ? {
-          n: near.n,
-          share: Array.from({ length: 7 }, (_, r) => Array.from({ length: 7 }, (_, c) => share(r - 3 + "," + (c - 3)))),
-          straight: ["-1,0", "1,0", "0,-1", "0,1"].reduce((a, k) => a + share(k), 0),
-          diagonal: ["-1,-1", "-1,1", "1,-1", "1,1"].reduce((a, k) => a + share(k), 0),
-        }
-      : null,
-    quick: cuFit(quick, ["dist", "crowd", "left", "region", "choice", "head"].filter((f) => quick.length && quick.every((r) => r[f] != null)), ["part", "size"]),
-    stumble: {
-      usual: cuMedian(easyT),
-      wrong: points(after.wrong),
-      away: points(after.away),
-      life: cuMedian(lives),
-      knock: knock[1] >= 100 ? knock[0] / knock[1] : null,
-      base: base[1] ? base[0] / base[1] : null,
-    },
+    beaten,
+    records: cuRecordsOf(plays, ended(all)),
+    quick,
+    stumble: cuStumbleOf(plays),
   };
 }

@@ -42,7 +42,7 @@
 //     noteDigit  the number chosen with Colours on: the other pencil marks are drawn faintly
 //     supRing    {cell: colour}: a Suppose's assumed number, ringed in its colour (suppose.js)
 //     side       {cell: [v, colour]}: a small number in the cell's top-left corner (the first way of a Suppose both ways)
-//     ring       {c, warn}: the selected cell's frame (warn: about to be overwritten)
+//     ring       {c}: the selected cell's frame
 //     answer     a cell: the answer of a hint, a ring in your colour
 //     flash      the numbers flash in (solved)
 //     labels     the column letters and row numbers along the edges (default on)
@@ -76,240 +76,284 @@ function wayMark(x, y, r, way, full, txt, struck) {
 }
 const ringAt = (x, y, r, col, w, dash) => `<circle cx="${x + 50}" cy="${y + 50}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`;
 
-function boardParts(b, v = {}) {
+const DIGITS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const wayCol = (w) => `var(--sup${w === 2 ? "B" : "A"})`;
+const cellXY = (i, cols) => [(i % cols) * DRAW_S, Math.floor(i / cols) * DRAW_S];
+// a red stroke through a pencil mark that goes, z times as large
+const strikeAt = (x, y, z = 1) =>
+  `<line x1="${x - 13 * z}" y1="${y + 11 * z}" x2="${x + 13 * z}" y2="${y - 11 * z}" stroke="var(--bad)" stroke-width="${3.5 * z}" stroke-linecap="round"/>`;
+// a number ruled out on the way, at x, y: struck in the way's colour
+const outMark = (x, y, size, way, d) =>
+  num(x, y + 1, size, 500, "var(--ink)", d, ` opacity="0.75"`) +
+  `<line x1="${x - size * 0.5}" y1="${y + size * 0.42}" x2="${x + size * 0.5}" y2="${y - size * 0.42}" stroke="${wayCol(way)}" stroke-width="${size > 30 ? 6 : 4}" stroke-linecap="round"/>`;
+
+// The two ways of a chain, by cell*16+d: of (1 or 2: the way an option is on), out (the way that rules it out), ends (the
+// options the ways end in), and big: the numbers of each cell that shows them large
+function drawWays({ ways = [], out = [], cand = {}, strike = {} }) {
+  const byWay = (lists) => new Map(lists.flatMap((w, i) => w.map((k) => [k, i + 1]))),
+    W = { any: ways.length > 0, of: byWay(ways), out: byWay(out), ends: new Set(ways.map((w) => w[w.length - 1])), big: new Map() };
+  // a cell in a chain shows only the numbers that play a part there, large: one in the middle, or two side by side (the
+  // cell's two options). Small, at their own places, only when the cell also loses other options.
+  for (const i of new Set([...W.of.keys(), ...W.out.keys()].map((k) => k >> 4))) {
+    const own = DIGITS.filter((d) => W.of.has(i * 16 + d) || W.out.has(i * 16 + d)),
+      opt = DIGITS.filter((d) => (cand[i] || 0) & (1 << d)),
+      ds = opt.length === 2 && own.every((d) => opt.includes(d)) ? opt : own;
+    if (own.length && ds.length <= 2 && !DIGITS.some((d) => (strike[i] || 0) & (1 << d) && !own.includes(d))) W.big.set(i, ds);
+  }
+  return W;
+}
+
+// ---------- What one cell shows (c: the cell i at x, y; b, v and what drawCells made of them), first that applies (below)
+function cellNumber({ i, x, y, b, v, val, crossed }) {
+  const col = b.color && b.color[i];
+  if (b.givens[i])
+    return `<text x="${x + 50}" y="${y + 52}" text-anchor="middle" dominant-baseline="central" font-family="${FONT_GIVEN}" font-weight="800" font-size="64" fill="${col || "var(--ink)"}">${val}</text>`;
+  let s = num(x + 50, y + 52, 56, 500, col || "var(--you)", val, v.flash ? ` class="solved-flash"` : "");
+  if (crossed.has(i)) s += `<line x1="${x + 22}" y1="${y + 80}" x2="${x + 78}" y2="${y + 20}" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"/>`;
+  if (i === v.dashed) s += ringAt(x, y, 40, "var(--you)", 3, "6 6");
+  if (v.supRing && v.supRing[i]) s += ringAt(x, y, 40, v.supRing[i], 5);
+  return s;
+}
+const cellHead = ({ i, x, y, v }) => ringAt(x, y, 36, "var(--why)", 3, "5 6") + num(x + 50, y + 53, 48, 700, "var(--why)", v.head[i]);
+function cellMark({ i, x, y, marks }) {
+  const m = marks.get(i);
+  return ringAt(x, y, 40, m.col, 6) + num(x + 50, y + 52, 56, 800, m.col, m.v);
+}
+function cellHypo({ i, x, y, v, struck }) {
+  const d = v.hypo[i],
+    t = v.tone && v.tone[i],
+    col = wayCol(v.hypoWay); // as a Suppose in the game
+  if (t) return wayMark(x + 50, y + 50, t === 1 ? 34 : 31, v.hypoWay, t, d, struck(d));
+  return (i === v.hypoStart ? ringAt(x, y, 39, col, 6) : "") + num(x + 50, y + 53, 52, 700, col, d);
+}
+function cellBigWay({ i, x, y, W, struck }) {
+  const ds = W.big.get(i),
+    two = ds.length > 1,
+    py = y + 50;
+  return ds
+    .map((d, j) => {
+      const k = i * 16 + d,
+        px = x + (two ? [27, 73][j] : 50),
+        end = W.ends.has(k);
+      if (W.out.has(k)) return outMark(px, py, two ? 38 : 46, W.out.get(k), d);
+      if (W.of.has(k)) return wayMark(px, py, (end ? 34 : 28) * (two ? 0.68 : 1), W.of.get(k), end ? 1 : 0, d, struck(d));
+      return num(px, py + 1, 38, 500, "var(--ink)", d);
+    })
+    .join("");
+}
+function cellOptions({ i, x, y, v, W, pos, struck }) {
+  const ds = DIGITS.filter((d) => v.cand[i] & (1 << d)),
+    two = ds.length === 2,
+    z = two ? 1.6 : 1; // larger
+  const option = (d) => {
+    const k = i * 16 + d,
+      st = struck(d),
+      end = W.ends.has(k),
+      px = x + (two ? (d === ds[0] ? 27 : 73) : pos[d][0]),
+      py = y + (two ? 50 : pos[d][1]);
+    if (W.out.has(k) && !st) return outMark(px, py, 26, W.out.get(k), d);
+    if (W.of.has(k)) return wayMark(px, py, end ? 18 : 16, W.of.get(k), end ? 1 : 0, d, st);
+    const mine = ((v.opts && v.opts[i]) || 0) & (1 << d),
+      faint = (W.any || v.digit) && d !== v.digit && !st, // with a chain, the options that are not in it
+      [size, col] = st ? [26, "var(--bad)"] : mine ? [25, "var(--you)"] : [23, "var(--ink)"];
+    return (
+      (mine ? `<circle cx="${px}" cy="${py}" r="${15 * Math.min(z, 1.5)}" fill="var(--optbg)"/>` : "") +
+      num(px, py, size * z, st || mine ? 700 : 500, col, d, faint ? ` opacity="0.45"` : "") +
+      (st ? strikeAt(px, py, z) : "")
+    );
+  };
+  return ds
+    .filter((d) => pos[d])
+    .map(option)
+    .join("");
+}
+const cellReveal = ({ i, x, y, b }) => num(x + 50, y + 52, 44, 400, "var(--mute)", b.reveal[i], ` opacity="0.7"`);
+// pencil marks, and the colours on them (a coloured number shows even without its pencil mark)
+function cellNotes({ i, x, y, b, v, pos, struck }) {
+  const note = (d) => {
+    const k = v.ucol && v.ucol[i * 16 + d];
+    if (!k && !(b.notes && b.notes[i] & (1 << d))) return "";
+    const px = x + pos[d][0],
+      py = y + pos[d][1],
+      picked = v.noteDigit === d,
+      strong = k || (v.noteDigit && picked),
+      st = struck(d), // a mark that goes (the pencil and chains guide, toolguide.js)
+      disc = k === 1 ? `<circle cx="${px}" cy="${py}" r="17" fill="var(--colA)"/>` : k === 2 ? `<rect x="${px - 16}" y="${py - 16}" width="32" height="32" rx="6" fill="var(--colB)"/>` : "",
+      col = st ? "var(--bad)" : k ? "var(--colInk)" : picked ? "var(--ink)" : "var(--mute)";
+    return disc + num(px, py, st ? 26 : strong ? 24 : 22, st || k || picked ? 700 : 500, col, d, v.noteDigit && !picked && !k ? ` opacity="0.3"` : "") + (st ? strikeAt(px, py) : "");
+  };
+  return DIGITS.filter((d) => pos[d])
+    .map(note)
+    .join("");
+}
+// [does it apply, what it draws]
+const CELL_SHOWS = [
+  [(c) => c.val, cellNumber],
+  [({ i, v }) => v.head && v.head[i] !== undefined, cellHead],
+  [({ i, marks }) => marks.has(i), cellMark],
+  [({ i, v }) => v.hypo && v.hypo[i] !== undefined, cellHypo],
+  [({ i, W }) => W.big.has(i), cellBigWay],
+  [({ i, v }) => v.cand && v.cand[i] !== undefined, cellOptions],
+  [({ i, b }) => b.reveal && b.reveal[i], cellReveal],
+  [({ i, b, v }) => (b.notes && b.notes[i]) || v.ucol, cellNotes],
+];
+// What stands on top of a cell's content: a corner, the other way's number, the player's colour on the cell, a step number
+function cellExtras({ i, x, y, v }) {
+  const at = (o) => (o ? o[i] : undefined),
+    corner = at(v.corner),
+    side = at(v.side),
+    own = v.ucol && v.ucol[i * 16],
+    badge = at(v.badges);
+  let s = "";
+  if (corner) s += `<path d="M${x + DRAW_S - 30} ${y + 2}h28v28z" fill="${corner}"/>`;
+  if (side) s += `<rect x="${x + 3}" y="${y + 3}" width="30" height="32" rx="8" fill="var(--cell)" stroke="${side[1]}" stroke-width="2"/>` + num(x + 18, y + 20, 24, 700, side[1], side[0]);
+  if (own) s += `<rect x="${x + 5}" y="${y + 5}" width="${DRAW_S - 10}" height="${DRAW_S - 10}" rx="12" fill="none" stroke="var(--cell${own === 1 ? "A" : "B"})" stroke-width="5"${own === 2 ? ` stroke-dasharray="12 8"` : ""}/>`;
+  if (badge != null) s += `<circle cx="${x + 19}" cy="${y + 19}" r="14" fill="var(--ink)"/>` + num(x + 19, y + 20, 18, 700, "var(--paper)", badge);
+  return s;
+}
+
+// ---------- The layers of a board
+// The cells' colours
+function drawFills(b, v) {
   const { rows, cols, region, givens } = b,
-    S = DRAW_S,
-    n = rows * cols,
-    pos = notePos(b.maxR || 5);
-  const values = b.values || givens,
-    color = b.color || {},
-    crossed = asSet(b.crossed),
-    fill = v.fill || {},
-    pat = asSet(v.pattern),
+    values = b.values || givens,
+    blue = new Set([...asSet(v.pattern), ...asSet(v.work)]), // the reason (the pattern, the numbers that do the work)
     tgt = asSet(v.target),
     bad = asSet(v.bad),
-    cand = v.cand || {},
-    strike = v.strike || {},
-    hypo = v.hypo || {},
-    head = v.head || {},
-    marks = new Map((v.marks || []).map((m) => [m.c, m])),
-    corner = v.corner || {},
-    work = asSet(v.work),
-    opts = v.opts || {},
-    badges = v.badges || {},
-    focus = v.focus && v.focus.length ? asSet(v.focus) : null,
-    ucol = v.ucol || {},
-    ways = v.ways || [],
-    wayOut = v.out || [],
-    byWay = (lists) => new Map(lists.flatMap((w, i) => w.map((k) => [k, i + 1]))),
-    wayOf = byWay(ways),
-    outOf = byWay(wayOut),
-    wayFull = new Set(ways.map((w) => w[w.length - 1])),
-    // a cell in a chain shows only the numbers that play a part there, large: one in the middle, or two side by side (the
-    // cell's two options). Small, at their own places, only when the cell also loses other options.
-    wayNums = (i) => {
-      const own = [];
-      for (let d = 1; d <= 9; d++) if (wayOf.has(i * 16 + d) || outOf.has(i * 16 + d)) own.push(d);
-      if (!own.length || [1, 2, 3, 4, 5, 6, 7, 8, 9].some((d) => (strike[i] || 0) & (1 << d) && !own.includes(d))) return null;
-      const opt = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (cand[i] || 0) & (1 << d)),
-        ds = opt.length === 2 && own.every((d) => opt.includes(d)) ? opt : own;
-      return ds.length > 2 ? null : ds;
-    },
-    bigWay = new Map([...new Set([...wayOf.keys(), ...outOf.keys()].map((k) => k >> 4))].map((i) => [i, wayNums(i)]).filter(([, ds]) => ds)),
-    bigAt = (i, d) => [bigWay.get(i).length === 1 ? 50 : d === bigWay.get(i)[0] ? 27 : 73, 50],
-    wayCol = (w) => `var(--sup${w === 2 ? "B" : "A"})`,
-    // a number ruled out on the way, at x, y: struck in the way's colour
-    outMark = (x, y, size, way, d) =>
-      num(x, y + 1, size, 500, "var(--ink)", d, ` opacity="0.75"`) +
-      `<line x1="${x - size * 0.5}" y1="${y + size * 0.42}" x2="${x + size * 0.5}" y2="${y - size * 0.42}" stroke="${wayCol(way)}" stroke-width="${size > 30 ? 6 : 4}" stroke-linecap="round"/>`,
-    supRing = v.supRing || {},
-    side = v.side || {};
-  let cells = "",
-    texts = "";
-  if (v.labels !== false) {
-    texts += `<g pointer-events="none" font-family="${FONT_UI}" font-size="22" fill="var(--mute)" text-anchor="middle">`;
-    for (let c = 0; c < cols; c++) texts += `<text x="${c * S + 50}" y="-14">${"abcdefghij"[c]}</text>`;
-    for (let r = 0; r < rows; r++) texts += `<text x="-18" y="${r * S + 58}">${r + 1}</text>`;
-    texts += `</g>`;
+    colour = (i) => (bad.has(i) ? "var(--badbg)" : tgt.has(i) ? "var(--tgt)" : blue.has(i) ? "var(--pat)" : (v.fill && v.fill[i]) || baseFill(i, region, rows, cols, !!givens[i]));
+  let s = "";
+  for (let i = 0; i < rows * cols; i++) {
+    const [x, y] = cellXY(i, cols),
+      say = v.aria ? ` role="gridcell" aria-label="${esc(tr("Row {r}, column {c}", { r: Math.floor(i / cols) + 1, c: (i % cols) + 1 }) + ", " + (values[i] || tr("empty")))}"` : "";
+    s += `<rect x="${x}" y="${y}" width="${DRAW_S}" height="${DRAW_S}" fill="${colour(i)}" data-i="${i}" class="cellbg"${say}/>`;
   }
-  texts += `<g pointer-events="none">`;
-  for (let i = 0; i < n; i++) {
-    const x = (i % cols) * S,
-      y = Math.floor(i / cols) * S,
-      val = values[i],
-      given = !!givens[i];
-    let f = fill[i] || baseFill(i, region, rows, cols, given);
-    if (pat.has(i) || work.has(i)) f = "var(--pat)"; // blue: the reason (the pattern, the numbers that do the work)
-    if (tgt.has(i)) f = "var(--tgt)";
-    if (bad.has(i)) f = "var(--badbg)";
-    cells +=
-      `<rect x="${x}" y="${y}" width="${S}" height="${S}" fill="${f}" data-i="${i}" class="cellbg"` +
-      (v.aria ? ` role="gridcell" aria-label="${esc(tr("Row {r}, column {c}", { r: Math.floor(i / cols) + 1, c: (i % cols) + 1 }) + ", " + (val || tr("empty")))}"` : "") +
-      `/>`;
-    if (val && given)
-      texts += `<text x="${x + 50}" y="${y + 52}" text-anchor="middle" dominant-baseline="central" font-family="${FONT_GIVEN}" font-weight="800" font-size="64" fill="${color[i] || "var(--ink)"}">${val}</text>`;
-    else if (val) {
-      texts += num(x + 50, y + 52, 56, 500, color[i] || "var(--you)", val, v.flash ? ` class="solved-flash"` : "");
-      if (crossed.has(i)) texts += `<line x1="${x + 22}" y1="${y + 80}" x2="${x + 78}" y2="${y + 20}" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"/>`;
-      if (i === v.dashed) texts += ringAt(x, y, 40, "var(--you)", 3, "6 6");
-      if (supRing[i]) texts += ringAt(x, y, 40, supRing[i], 5);
-    } else if (head[i] !== undefined) texts += ringAt(x, y, 36, "var(--why)", 3, "5 6") + num(x + 50, y + 53, 48, 700, "var(--why)", head[i]);
-    else if (marks.has(i)) {
-      const m = marks.get(i);
-      texts += ringAt(x, y, 40, m.col, 6) + num(x + 50, y + 52, 56, 800, m.col, m.v);
-    } else if (hypo[i] !== undefined) {
-      const t = v.tone && v.tone[i],
-        gone = (strike[i] || 0) & (1 << hypo[i]);
-      if (t) texts += wayMark(x + 50, y + 50, t === 1 ? 34 : 31, v.hypoWay, t, hypo[i], gone);
-      else {
-        const hc = `var(--sup${v.hypoWay === 2 ? "B" : "A"})`; // as a Suppose in the game
-        texts += (i === v.hypoStart ? ringAt(x, y, 39, hc, 6) : "") + num(x + 50, y + 53, 52, 700, hc, hypo[i]);
-      }
-    } else if (bigWay.has(i)) {
-      const ds = bigWay.get(i),
-        two = ds.length > 1;
-      for (const d of ds) {
-        const k = i * 16 + d,
-          [px, py] = bigAt(i, d),
-          end = wayFull.has(k);
-        texts += outOf.has(k)
-          ? outMark(x + px, y + py, two ? 38 : 46, outOf.get(k), d)
-          : wayOf.has(k)
-            ? wayMark(x + px, y + py, (end ? 34 : 28) * (two ? 0.68 : 1), wayOf.get(k), end ? 1 : 0, d, (strike[i] || 0) & (1 << d))
-            : num(x + px, y + py + 1, 38, 500, "var(--ink)", d);
-      }
-    } else if (cand[i] !== undefined) {
-      const two = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => cand[i] & (1 << d)),
-        z = two.length === 2 ? 1.6 : 1; // larger
-      for (let d = 1; d <= 9; d++) {
-        if (!(cand[i] & (1 << d)) || !pos[d]) continue;
-        const [px, py] = two.length === 2 ? [d === two[0] ? 27 : 73, 50] : pos[d],
-          st = (strike[i] || 0) & (1 << d),
-          mine = (opts[i] || 0) & (1 << d),
-          way = wayOf.get(i * 16 + d),
-          faint = (ways.length || v.digit) && d !== v.digit && !st; // with a chain, the options that are not in it
-        if (outOf.has(i * 16 + d) && !st) {
-          texts += outMark(x + px, y + py, 26, outOf.get(i * 16 + d), d);
-          continue;
-        }
-        if (way) {
-          const full = wayFull.has(i * 16 + d);
-          texts += wayMark(x + px, y + py, full ? 18 : 16, way, full ? 1 : 0, d, st);
-          continue;
-        }
-        if (mine) texts += `<circle cx="${x + px}" cy="${y + py}" r="${15 * Math.min(z, 1.5)}" fill="var(--optbg)"/>`;
-        texts += num(x + px, y + py, (st ? 26 : mine ? 25 : 23) * z, st || mine ? 700 : 500, st ? "var(--bad)" : mine ? "var(--you)" : "var(--ink)", d, faint ? ` opacity="0.45"` : "");
-        if (st) texts += `<line x1="${x + px - 13 * z}" y1="${y + py + 11 * z}" x2="${x + px + 13 * z}" y2="${y + py - 11 * z}" stroke="var(--bad)" stroke-width="${3.5 * z}" stroke-linecap="round"/>`;
-      }
-    } else if (b.reveal && b.reveal[i]) texts += num(x + 50, y + 52, 44, 400, "var(--mute)", b.reveal[i], ` opacity="0.7"`);
-    else if ((b.notes && b.notes[i]) || v.ucol) {
-      // pencil marks, and the colours on them (a coloured number shows even without its pencil mark)
-      for (let d = 1; d <= 9; d++) {
-        if (!pos[d]) continue;
-        const k = ucol[i * 16 + d],
-          has = b.notes && b.notes[i] & (1 << d);
-        if (!has && !k) continue;
-        const [px, py] = pos[d];
-        if (k === 1) texts += `<circle cx="${x + px}" cy="${y + py}" r="17" fill="var(--colA)"/>`;
-        else if (k === 2) texts += `<rect x="${x + px - 16}" y="${y + py - 16}" width="32" height="32" rx="6" fill="var(--colB)"/>`;
-        const faint = v.noteDigit && d !== v.noteDigit && !k,
-          st = (strike[i] || 0) & (1 << d); // a mark that goes (the pencil and chains guide, toolguide.js)
-        texts += num(x + px, y + py, st ? 26 : k || (v.noteDigit && d === v.noteDigit) ? 24 : 22, st || k || v.noteDigit === d ? 700 : 500, st ? "var(--bad)" : k ? "var(--colInk)" : v.noteDigit === d ? "var(--ink)" : "var(--mute)", d, faint ? ` opacity="0.3"` : "");
-        if (st) texts += `<line x1="${x + px - 13}" y1="${y + py + 11}" x2="${x + px + 13}" y2="${y + py - 11}" stroke="var(--bad)" stroke-width="3.5" stroke-linecap="round"/>`;
-      }
-    }
-    if (corner[i]) texts += `<path d="M${x + S - 30} ${y + 2}h28v28z" fill="${corner[i]}"/>`;
-    if (side[i]) texts += `<rect x="${x + 3}" y="${y + 3}" width="30" height="32" rx="8" fill="var(--cell)" stroke="${side[i][1]}" stroke-width="2"/>` + num(x + 18, y + 20, 24, 700, side[i][1], side[i][0]);
-    if (ucol[i * 16]) texts += `<rect x="${x + 5}" y="${y + 5}" width="${S - 10}" height="${S - 10}" rx="12" fill="none" stroke="var(--cell${ucol[i * 16] === 1 ? "A" : "B"})" stroke-width="5"${ucol[i * 16] === 2 ? ` stroke-dasharray="12 8"` : ""}/>`;
-    if (badges[i] != null) texts += `<circle cx="${x + 19}" cy="${y + 19}" r="14" fill="var(--ink)"/>` + num(x + 19, y + 20, 18, 700, "var(--paper)", badges[i]);
+  return s;
+}
+function drawLabels(rows, cols) {
+  let s = `<g pointer-events="none" font-family="${FONT_UI}" font-size="22" fill="var(--mute)" text-anchor="middle">`;
+  for (let c = 0; c < cols; c++) s += `<text x="${c * DRAW_S + 50}" y="-14">${"abcdefghij"[c]}</text>`;
+  for (let r = 0; r < rows; r++) s += `<text x="-18" y="${r * DRAW_S + 58}">${r + 1}</text>`;
+  return s + `</g>`;
+}
+function drawCells(b, v) {
+  const values = b.values || b.givens,
+    all = { b, v, pos: notePos(b.maxR || 5), W: drawWays(v), crossed: asSet(b.crossed), marks: new Map((v.marks || []).map((m) => [m.c, m])) };
+  let s = "";
+  for (let i = 0; i < b.rows * b.cols; i++) {
+    const [x, y] = cellXY(i, b.cols),
+      struck = (d) => ((v.strike && v.strike[i]) || 0) & (1 << d),
+      c = Object.assign({ i, x, y, val: values[i], struck }, all),
+      show = CELL_SHOWS.find(([when]) => when(c));
+    s += (show ? show[1](c) : "") + cellExtras(c);
   }
-  texts += `</g>`;
-  // the cells that play no part, dimmed (under the grid lines, so the board stays crisp)
-  let dim = "";
-  if (focus) for (let i = 0; i < n; i++) if (!focus.has(i)) dim += `<rect x="${(i % cols) * S}" y="${Math.floor(i / cols) * S}" width="${S}" height="${S}" fill="var(--paper)" opacity="0.55"/>`;
-  if (dim) texts += `<g pointer-events="none">${dim}</g>`;
-  // the grid: thin lines inside regions, thick ones between them, and the frame
+  return `<g pointer-events="none">${s}</g>`;
+}
+// the cells that play no part, dimmed (under the grid lines, so the board stays crisp)
+function drawDim({ rows, cols }, focus) {
+  if (!focus || !focus.length) return "";
+  const keep = asSet(focus);
+  let s = "";
+  for (let i = 0; i < rows * cols; i++) {
+    const [x, y] = cellXY(i, cols);
+    if (!keep.has(i)) s += `<rect x="${x}" y="${y}" width="${DRAW_S}" height="${DRAW_S}" fill="var(--paper)" opacity="0.55"/>`;
+  }
+  return s && `<g pointer-events="none">${s}</g>`;
+}
+// the grid: thin lines inside regions, thick ones between them, and the frame
+function drawGrid({ rows, cols, region }) {
+  const S = DRAW_S;
   let thin = "",
     thick = "";
+  const line = (i, j, seg) => (region[i] === region[j] ? (thin += seg) : (thick += seg));
   for (let r = 0; r < rows; r++)
     for (let c = 0; c < cols; c++) {
       const i = r * cols + c;
-      if (c + 1 < cols) {
-        const seg = `M${(c + 1) * S} ${r * S}V${(r + 1) * S}`;
-        if (region[i] === region[i + 1]) thin += seg;
-        else thick += seg;
-      }
-      if (r + 1 < rows) {
-        const seg = `M${c * S} ${(r + 1) * S}H${(c + 1) * S}`;
-        if (region[i] === region[i + cols]) thin += seg;
-        else thick += seg;
-      }
+      if (c + 1 < cols) line(i, i + 1, `M${(c + 1) * S} ${r * S}V${(r + 1) * S}`);
+      if (r + 1 < rows) line(i, i + cols, `M${c * S} ${(r + 1) * S}H${(c + 1) * S}`);
     }
-  let lines =
+  return (
     `<path d="${thin}" stroke="var(--grid)" stroke-width="2" fill="none" pointer-events="none"/>` +
     `<path d="${thick}" stroke="var(--ink)" stroke-width="7" stroke-linecap="square" fill="none" pointer-events="none"/>` +
-    `<rect x="0" y="0" width="${cols * S}" height="${rows * S}" stroke="var(--ink)" stroke-width="9" fill="none" pointer-events="none"/>`;
-  // coloured outlines around the region or house it is about
-  const outlines = !v.outline ? [] : Array.isArray(v.outline) && v.outline.length && typeof v.outline[0] === "object" ? v.outline : [{ cells: v.outline }];
-  for (const o of outlines) {
-    const set = asSet(o.cells);
-    let d = "";
-    set.forEach((i) => {
-      const r = Math.floor(i / cols),
-        c = i % cols,
-        x = c * S,
-        y = r * S;
-      if (r === 0 || !set.has(i - cols)) d += `M${x} ${y}H${x + S}`;
-      if (r === rows - 1 || !set.has(i + cols)) d += `M${x} ${y + S}H${x + S}`;
-      if (c === 0 || !set.has(i - 1)) d += `M${x} ${y}V${y + S}`;
-      if (c === cols - 1 || !set.has(i + 1)) d += `M${x + S} ${y}V${y + S}`;
-    });
-    if (d) lines += `<path d="${d}" stroke="${o.col || "var(--outline)"}" stroke-width="${o.way ? 5 : 8}" stroke-linecap="round" fill="none" pointer-events="none"/>`;
-  }
-  // arrows from cell to cell, slightly bent, with the head drawn at the end
-  for (const l of v.links || []) {
-    const c = (k) => [(k % cols) * S + 50, Math.floor(k / cols) * S + 50],
-      [x1, y1] = c(l.from),
-      [x2, y2] = c(l.to),
-      dx = x2 - x1,
-      dy = y2 - y1,
-      len = Math.hypot(dx, dy) || 1,
-      ux = dx / len,
-      uy = dy / len,
-      sx = x1 + ux * 30,
-      sy = y1 + uy * 30,
-      ex = x2 - ux * 34,
-      ey = y2 - uy * 34,
-      bend = Math.min(30, len * 0.15),
-      cx = (sx + ex) / 2 - uy * bend,
-      cy = (sy + ey) / 2 + ux * bend,
-      tx = ex - cx,
-      ty = ey - cy,
-      tl = Math.hypot(tx, ty) || 1,
-      hx = tx / tl,
-      hy = ty / tl,
-      col = l.col || "var(--outline)";
-    lines +=
-      `<path d="M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" pointer-events="none"/>` +
-      `<path d="M${(ex + hx * 12).toFixed(1)} ${(ey + hy * 12).toFixed(1)}L${(ex - hx * 10 - hy * 10).toFixed(1)} ${(ey - hy * 10 + hx * 10).toFixed(1)}L${(ex - hx * 10 + hy * 10).toFixed(1)} ${(ey - hy * 10 - hx * 10).toFixed(1)}Z" fill="${col}" pointer-events="none"/>`;
-  }
-  // the reach of the numbers that do the work: a soft band from each to the cell it rules out, under the numbers
-  let reach = "";
-  for (const r of v.reach || []) {
-    const ax = (r.from % cols) * S + S / 2,
-      ay = Math.floor(r.from / cols) * S + S / 2,
-      bx = (r.to % cols) * S + S / 2,
-      by = Math.floor(r.to / cols) * S + S / 2;
-    reach += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--outline)" stroke-width="26" stroke-linecap="round" opacity="0.16" pointer-events="none"/>`;
-  }
-  // the answer of a hint: a ring in your colour (yellow is only for cells that lose options)
-  if (v.answer != null && v.answer >= 0) lines += ringAt((v.answer % cols) * S, Math.floor(v.answer / cols) * S, 44, "var(--you)", 5);
-  if (v.ring && v.ring.c >= 0) {
-    const x = (v.ring.c % cols) * S,
-      y = Math.floor(v.ring.c / cols) * S;
-    lines += `<rect x="${x + 7}" y="${y + 7}" width="${S - 14}" height="${S - 14}" rx="8" fill="none" pointer-events="none" stroke="${v.ring.warn ? "var(--warn)" : "var(--you)"}" stroke-width="8"${v.ring.warn ? ` stroke-dasharray="14 9"` : ""}/>`;
-  }
-  return { viewBox: `-34 -34 ${cols * S + 40} ${rows * S + 40}`, ratio: (cols * S + 40) / (rows * S + 40), inner: `<g>${cells}</g>${reach}${texts}${lines}` };
+    `<rect x="0" y="0" width="${cols * S}" height="${rows * S}" stroke="var(--ink)" stroke-width="9" fill="none" pointer-events="none"/>`
+  );
+}
+// a coloured outline around the region or house it is about (o: { cells, col, way })
+function drawOutline({ rows, cols }, o) {
+  const S = DRAW_S,
+    set = asSet(o.cells);
+  let d = "";
+  set.forEach((i) => {
+    const r = Math.floor(i / cols),
+      c = i % cols,
+      [x, y] = cellXY(i, cols);
+    if (r === 0 || !set.has(i - cols)) d += `M${x} ${y}H${x + S}`;
+    if (r === rows - 1 || !set.has(i + cols)) d += `M${x} ${y + S}H${x + S}`;
+    if (c === 0 || !set.has(i - 1)) d += `M${x} ${y}V${y + S}`;
+    if (c === cols - 1 || !set.has(i + 1)) d += `M${x + S} ${y}V${y + S}`;
+  });
+  return d && `<path d="${d}" stroke="${o.col || "var(--outline)"}" stroke-width="${o.way ? 5 : 8}" stroke-linecap="round" fill="none" pointer-events="none"/>`;
+}
+const outlinesOf = (o) => (!o ? [] : Array.isArray(o) && typeof o[0] === "object" ? o : [{ cells: o }]);
+// an arrow from cell to cell, slightly bent, with the head drawn at the end
+function drawLink(cols, l) {
+  const mid = (k) => cellXY(k, cols).map((z) => z + 50),
+    [x1, y1] = mid(l.from),
+    [x2, y2] = mid(l.to),
+    len = Math.hypot(x2 - x1, y2 - y1) || 1,
+    ux = (x2 - x1) / len,
+    uy = (y2 - y1) / len,
+    sx = x1 + ux * 30,
+    sy = y1 + uy * 30,
+    ex = x2 - ux * 34,
+    ey = y2 - uy * 34,
+    bend = Math.min(30, len * 0.15),
+    cx = (sx + ex) / 2 - uy * bend,
+    cy = (sy + ey) / 2 + ux * bend,
+    tl = Math.hypot(ex - cx, ey - cy) || 1,
+    hx = (ex - cx) / tl,
+    hy = (ey - cy) / tl,
+    col = l.col || "var(--outline)",
+    at = (x, y) => x.toFixed(1) + " " + y.toFixed(1);
+  return (
+    `<path d="M${at(sx, sy)}Q${at(cx, cy)} ${at(ex, ey)}" stroke="${col}" stroke-width="5" fill="none" stroke-linecap="round" pointer-events="none"/>` +
+    `<path d="M${at(ex + hx * 12, ey + hy * 12)}L${at(ex - hx * 10 - hy * 10, ey - hy * 10 + hx * 10)}L${at(ex - hx * 10 + hy * 10, ey - hy * 10 - hx * 10)}Z" fill="${col}" pointer-events="none"/>`
+  );
+}
+// the reach of a number that does the work: a soft band from it to the cell it rules out, under the numbers
+function drawReach(cols, r) {
+  const [ax, ay] = cellXY(r.from, cols),
+    [bx, by] = cellXY(r.to, cols);
+  return `<line x1="${ax + 50}" y1="${ay + 50}" x2="${bx + 50}" y2="${by + 50}" stroke="var(--outline)" stroke-width="26" stroke-linecap="round" opacity="0.16" pointer-events="none"/>`;
+}
+// the answer of a hint: a ring in your colour (yellow is only for cells that lose options)
+const drawAnswer = (cols, c) => (c != null && c >= 0 ? ringAt(...cellXY(c, cols), 44, "var(--you)", 5) : "");
+// the selected cell's frame
+function drawRing(cols, ring) {
+  if (!ring || !(ring.c >= 0)) return "";
+  const [x, y] = cellXY(ring.c, cols);
+  return `<rect x="${x + 7}" y="${y + 7}" width="${DRAW_S - 14}" height="${DRAW_S - 14}" rx="8" fill="none" pointer-events="none" stroke="var(--you)" stroke-width="8"/>`;
+}
+
+function boardParts(b, v = {}) {
+  const { rows, cols } = b,
+    w = cols * DRAW_S + 40,
+    h = rows * DRAW_S + 40,
+    each = (list, draw) => (list || []).map(draw).join("");
+  return {
+    viewBox: `-34 -34 ${w} ${h}`,
+    ratio: w / h,
+    inner:
+      `<g>${drawFills(b, v)}</g>` +
+      each(v.reach, (r) => drawReach(cols, r)) +
+      (v.labels !== false ? drawLabels(rows, cols) : "") +
+      drawCells(b, v) +
+      drawDim(b, v.focus) +
+      drawGrid(b) +
+      each(outlinesOf(v.outline), (o) => drawOutline(b, o)) +
+      each(v.links, (l) => drawLink(cols, l)) +
+      drawAnswer(cols, v.answer) +
+      drawRing(cols, v.ring),
+  };
 }
 // A whole board as an <svg> picture (the small boards)
 function boardSvg(b, v = {}) {

@@ -53,13 +53,13 @@ function replaySay(m, h) {
           : mine && hint && tierOf(mine) > tierOf(hint)
             ? tr("You used {mine}; the hint's way was {easy}.", { mine: tech(mine), easy: tech(hint) })
             : tr("As easy as the hint's way: {tech}.", { tech: tech(mine || hint) });
-  if (m.stuck && !m.away) s += " " + tr("You searched for {time}.", { time: fmt(m.dt) });
+  if (m.stuck) s += " " + tr("You searched for {time}.", { time: fmt(m.dt) });
   return s;
 }
 
 function showReplay(g, back, start) {
   const P2 = g.code ? routePuzzle(g) : null,
-    list = g.moves || [];
+    list = judgedMoves(g);
   if (!P2 || !list.length) return;
   const n = list.length,
     nm = (c) => "abcdefghij"[c % P2.d.cols] + (Math.floor(c / P2.d.cols) + 1),
@@ -107,7 +107,8 @@ function showReplay(g, back, start) {
       `<div id="rpBody"></div>` +
       `<div class="actions"><button class="secondary" type="button" id="rpBack">${back ? tr("Back") : tr("Close")}</button></div>`,
     (b) => {
-      const body = b.querySelector("#rpBody");
+      const body = b.querySelector("#rpBody"),
+        tok = sheetToken;
       const draw = () => {
         b.querySelector("#rpCount").textContent = k < n ? tr("Move {k} of {n}", { k: k + 1, n }) + (list[k].dt > 0 ? " · " + fmtS(list[k].dt / 1000) : "") : tr("The end");
         b.querySelectorAll(".rpstrip button").forEach((x) => x.classList.toggle("on", +x.dataset.k === k));
@@ -141,7 +142,7 @@ function showReplay(g, back, start) {
             } catch (e) {
               hints[k0] = null;
             }
-            if (k === k0) draw();
+            if (k === k0 && tok === sheetToken) draw(); // still at this move, and not gone from here meanwhile
           }, 30);
           return;
         }

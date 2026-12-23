@@ -16,19 +16,17 @@ function sizeIcon(s) {
 //   Relax: flow, where you seldom struggle. Challenge: a stretch, where you struggle now and then. Learn: one technique, what to
 //   practise next (statui.js whatToPractise), at the grade band where it is typical plus 0.3 (the technique table), as
 //   the hardest step on the board, so the rest stays easy.
-// Read off your struggle curve since 17 Dec. 2026 (MODE); before, fixed distances from Skill (3 Dec. 2026): Skill did the
-// adapting, so the modes rose and fell with it. Before that, each mode stepped its distance after every game, and no
-// step rule could settle: whether a game went at your normal pace is measured against your normal for that grade, so it
-// does not depend on how hard the puzzle was (a thermostat measuring the room against the setting it turns). The pace
-// rule climbed to its upper limit, the stall rule sank to its lower one (your export of 3 Dec.: Relax at −1.9). The
-// struggle curve is a signal that does grow with difficulty: how often a game has a search far over your usual.
-// Without a Skill (Sudoku until it has its own reference, 4×4, the first games): your usual grade on the board size, the
-// median of your latest 20 solves without hints.
-// The ways to start a game. The timed trial is one of them (2 Dec. 2026; before, it had its own row on the home screen):
-// its board size and grade are its own, and its record has a screen of its own (trial.js).
+// Read off your struggle curve since 17 Dec. 2026 (skill.js SK.MODES); before, fixed distances from Skill (3 Dec. 2026):
+// Skill did the adapting, so the modes rose and fell with it. Before that, each mode stepped its distance after every game,
+// and no step rule could settle: whether a game went at your normal pace is measured against your normal for that grade, so
+// it does not depend on how hard the puzzle was (a thermostat measuring the room against the setting it turns). The pace
+// rule climbed to its upper limit, the stall rule sank to its lower one (your export of 3 Dec.: Relax at −1.9). The struggle
+// curve is a signal that does grow with difficulty: how often a game has a search far over your usual. Without a Skill
+// (Sudoku until it has its own reference, 4×4, the first games): your usual grade on the board size, the median of your
+// latest 20 solves without hints. The ways to start a game. The timed trial is one of them: its board size and grade are its
+// own, and its record has a screen of its own (trial.js).
 const MODES = ["manual", "relax", "challenge", "learn", "trial"];
 const modeName = (m) => ({ manual: tr("Manual"), relax: tr("Relax"), challenge: tr("Challenge"), learn: tr("Learn"), trial: tr("Timed trial") })[m];
-const sizeKey = (s) => s.c + "x" + s.r;
 // The highest grade a 4×4 can have: a Suguru 4×4 with regions of at most 4 cells goes no higher than 4, and a Sudoku 4×4
 // needs only singles (GAME.microTop)
 const microTop = (s) => (s.r * s.c > 16 ? 9.9 : GAME.microTop || (ui.maxRegion === 4 ? 4.9 : 9.9));
@@ -41,22 +39,22 @@ function usualGrade(s) {
   let pool = clean.filter((g) => g.rows === s.r && g.cols === s.c).slice(-20),
     same = true;
   if (pool.length < 5) (pool = clean.slice(-20)), (same = false);
-  return pool.length >= 5 ? { g: median(pool.map(gradeFor)), same } : null;
+  return pool.length >= 5 ? { g: smMedian(pool.map(gradeFor)), same } : null;
 }
 // Your Skill (smSkillNow's), where the statistics have one for this board size (not on a 4×4, not without the model)
 function skillNow(s) {
-  if (s.r * s.c < SM.MIN_CELLS || microNow() || !smFitted()) return null;
+  if (s.r * s.c < SM.MIN_CELLS || !smFitted()) return null;
   try {
     const R = statRec(),
       k = R && R.n >= 5 ? smSkillNow(R, shownAid()) : null;
-    return k && k.known !== false ? k : null; // the struggle model knows Skill from a struggle and a game that was none
+    return k && (k.at || k.grade != null) ? k : null; // its grade is null before the first struggle (skill.js)
   } catch (e) {
     return null;
   }
 }
 // The modes' aims (17 Dec. 2026): Relax and Challenge from your Skill (skill.js smModeAim: where your struggle curve
-// reaches their share of games with a struggle); without a Skill (Sudoku, 4×4, the first games, no struggle yet),
-// their distance (SK.MODES) from your usual grade. Learn: half a grade from the technique's band.
+// reaches their share of games with a struggle); without its curve (Sudoku, 4×4, the first games),
+// their distance (SK.MODES) from your usual grade. Learn: LEARN_D over the technique's band.
 const LEARN_D = 0.3,
   AIMED = ["relax", "challenge", "learn"]; // the modes that pick the grade for you
 function modePlan(mode) {
@@ -70,35 +68,36 @@ function modePlan(mode) {
   const K = skillNow(s),
     sk = K ? K.grade : null,
     u = sk == null ? usualGrade(s) : null,
-    base = sk != null ? sk : u ? u.g : ui.level + 0.5,
+    base = sk != null ? sk : u ? u.g : SK.START.grade, // before any game, a typical player's (the one Skill's curve starts from)
     from = sk != null ? tr("your Skill {g}", { g: dec(sk) }) : u ? (u.same ? tr("your usual {g} on this size", { g: dec(u.g) }) : tr("your usual {g}", { g: dec(u.g) })) : "";
   const dist = (d) => (d >= 0 ? "+ " : "− ") + dec(Math.abs(d));
   const aim = A && K ? smModeAim(K, mode) : null;
-  if (aim && aim.on === "curve") {
-    t = aim.grade;
-    why = tr("Where 1 game in {n} is a struggle for you.", { n: Math.round(1 / A.q) });
+  if (A) {
+    t = aim ? aim.grade : base + A.d;
+    why =
+      aim && aim.on === "curve"
+        ? sk == null
+          ? tr("An estimate, until your first struggle.")
+          : tr("Where 1 game in {n} is a struggle for you.", { n: Math.round(1 / A.q) })
+        : from
+          ? tr("{from} {d}.", { from: cap(from), d: dist(A.d) })
+          : tr("A first guess, until you have played a few games.");
     more =
       mode === "relax"
         ? tr("For flow: grades where you seldom struggle. It follows your games, so it rises as you get better.")
         : tr("For a stretch: grades where you struggle now and then. It follows your games, so it rises as you get better.");
-  } else if (mode === "relax" || mode === "challenge") {
-    const d = A.d;
-    t = base + d;
-    why = from ? tr("{from} {d}.", { from: cap(from), d: dist(d) }) : tr("A first guess, until you have played a few games.");
-    more =
-      mode === "relax"
-        ? tr("For flow: a grade under your Skill. It follows your Skill, so it rises as you get better.")
-        : tr("For a stretch: half a grade over your Skill. It follows your Skill, so it rises as you get better.");
   } else if (mode === "learn" && top < 2) {
     // nothing beyond singles fits on this board (a 4×4 Sudoku): no technique to require
     t = base;
     why = GAME.microNote || "";
   } else if (mode === "learn") {
-    const w = withScope(s.r * s.c <= 16 ? "micro" : "main", whatToPractise),
-      L = w && TT.beyond(w.L) ? w.L : TT.code("pairs");
+    const w = withScope(s.r * s.c <= 16 ? "micro" : "main", whatToPractise); // the same answer as Practice
+    // the easy numbers come first, as Practice says too (train.js practise): a Relax game
+    if (w.why === "basics") return Object.assign(modePlan("relax"), { why: tr("Learn takes one technique at a time, from pairs up. First the easy numbers: a Relax game."), more: "" });
+    const L = w.L;
     must = L;
     t = TT.band(L) + LEARN_D;
-    why = tr("{tech}, at its band {b}, as the hardest step.", { tech: cap(TT.lower(L)), b: TT.band(L) }) + (w && w.why === "skill" ? " " + tr("Where you were held up most.") : "");
+    why = tr("{tech} as the hardest step, around grade {g}.", { tech: cap(TT.lower(L)), g: TT.band(L) }) + (w.why === "stuck" ? " " + tr("Where you get stuck most.") : "");
     more = tr("The technique comes from your statistics, so it changes as you get better at it.");
   }
   t = Math.round(Math.max(1, t) * 10) / 10;
@@ -111,12 +110,13 @@ function modeLine(pl) {
   return (
     `<b>${modeName(pl.mode)} ${dec(pl.t)}: ${esc(BAND[pl.level])} · ${s.c}×${s.r}${pl.must ? " · " + esc(TT.lower(pl.must)) : ""}</b> ${esc(pl.why)}` +
     (pl.near ? " " + esc(tr("The nearest this board size can have.")) : "") +
-    (pl.more ? " " + tldr(esc(tr("Follows your Skill.")), esc(pl.more), "inline") : "")
+    (pl.more ? " " + tldr(esc(tr("Follows your games.")), esc(pl.more), "inline") : "")
   );
 }
 // Start a game in the chosen mode: the grade within ±0.2 of the plan
-function startMode(mode = ui.mode) {
-  const pl = modePlan(mode),
+function startMode(want = ui.mode) {
+  const pl = modePlan(want),
+    mode = pl.mode, // (Learn begins as Relax)
     s = SIZES[ui.sizeIdx],
     d = Math.round((pl.t - pl.level) * 10);
   generate(
@@ -139,7 +139,7 @@ function startMode(mode = ui.mode) {
       loadPuzzle(p, null, { mode, modeT: pl.t, modeL: pl.must || undefined });
       go("game");
       // the header says the band and the grade; a line only when the technique did not turn up
-      if (pl.must && techOf(p) !== pl.must) setMsg(tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: TT.lower(pl.must), got: TT.lower(techOf(p)) }), "warn");
+      if (pl.must && techOf(p) !== pl.must) toast(tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: TT.lower(pl.must), got: TT.lower(techOf(p)) }));
     },
   );
 }
@@ -148,7 +148,7 @@ function startMode(mode = ui.mode) {
 // game. null outside the modes, or without the route analysis.
 function modeOutcome(g) {
   if (!AIMED.includes(g.mode) || !g.moves) return null;
-  const list = g.moves,
+  const list = judgedMoves(g),
     helped = !g.solved || g.hints > 0 || g.revealed;
   if (g.mode === "relax") {
     const ex = expectedAfter(g),
@@ -177,7 +177,7 @@ function modeOutcome(g) {
   if (g.mode === "learn" && g.modeL) {
     // the technique's moments: the moves the board needed it for
     const L = g.modeL,
-      at = list.filter((m) => m.cls !== "wrong" && m.avail === L),
+      at = list.filter((m) => m.cls !== "wrong" && !m.sup && m.avail === L), // (one kept from a Suppose says neither)
       found = at.filter((m) => judged(m) && !m.stuck && !m.hint && m.cls !== "hint").length;
     const lead = !at.length
       ? tr("{tech} was not needed this time.", { tech: cap(TT.lower(L)) })
@@ -188,9 +188,10 @@ function modeOutcome(g) {
 }
 // The next game's target in a mode (the solved page, always shown): "The next one: Hard 5.4." (Learn: with its technique).
 // It is drawn from Skill as it stands after this game, once the statistics have it (the page is drawn again then).
-function modeNextText(g) {
-  if (!AIMED.includes(g.mode)) return null;
-  const pl = modePlan(g.mode),
+// (what "New puzzle" there starts: the mode you have chosen, also after a daily puzzle)
+function modeNextText() {
+  if (!AIMED.includes(ui.mode)) return null;
+  const pl = modePlan(ui.mode),
     target = `${BAND[pl.level]} ${dec(pl.t)}` + (pl.must ? " " + tr("with {tech}", { tech: TT.lower(pl.must) }) : "");
   return tr("The next one: {target}.", { target });
 }
@@ -229,6 +230,7 @@ function renderModes() {
 function renderNew() {
   if (!MODES.includes(ui.mode)) ui.mode = "manual";
   renderModes();
+  $("newRules").textContent = GAME.rules(SIZES[ui.sizeIdx].r);
   // solved per band on the chosen size
   const solvedBy = {},
     sz = SIZES[ui.sizeIdx];
@@ -386,12 +388,12 @@ function renderNew() {
       ? tr("Start") + " · " + trialName(trialState().fl) + " · " + trialSizeText(trialLevel(trialState()[trialState().fl]).T)
       : ui.mode === "manual" && TT.beyond(ui.must) && ui.startAt
       ? tr("Start training") + " · " + s.c + "×" + s.r
-      : tr("Start") + " · " + (ui.mode === "manual" ? BAND[Math.min(ui.level, Math.floor(microTop(s)))] : modeName(ui.mode)) + " · " + s.c + "×" + s.r;
+      : tr("Start") + " · " + newSameLabel() + " · " + s.c + "×" + s.r;
 }
-$("startBtn").onclick = () => (ui.mode === "trial" ? trialStart() : replaceGame(() => (ui.mode === "manual" ? generateFromUi() : startMode())));
+$("startBtn").onclick = () => newSame();
 // "New puzzle" after a game and in the menu: the same settings, or the same mode
-const newSameLabel = () => (ui.mode === "manual" ? BAND[ui.level] : modeName(ui.mode));
-const newSame = () => (ui.mode === "manual" ? generateFromUi() : ui.mode === "trial" ? trialStart() : startMode());
+const newSameLabel = () => (ui.mode === "manual" ? BAND[Math.min(ui.level, Math.floor(microTop(SIZES[ui.sizeIdx])))] : modeName(ui.mode === "trial" ? "trial" : modePlan(ui.mode).mode));
+const newSame = () => (ui.mode === "trial" ? trialStart() : beginGame(() => (ui.mode === "manual" ? generateFromUi() : startMode())));
 
 // ---------- Generation in the background
 // The work happens in js/worker.js. If it cannot be started, the same runs in the page (slower to watch, same result).
@@ -473,35 +475,33 @@ function generateFromUi(trainL) {
       go("game");
       const n2 = NUANCES.find((x) => x.id === p.nuance);
       if (ui.must && techOf(p) !== ui.must)
-        setMsg(tr("Could not find a puzzle with {tech} in time. This one requires {got}.", { tech: TT.lower(ui.must), got: TT.lower(techOf(p)) }), "bad");
+        toast(tr("No puzzle with {tech} turned up in time; this one needs {got}.", { tech: TT.lower(ui.must), got: TT.lower(techOf(p)) }));
       else if (pTargetBand(p) !== p.target)
-        setMsg(tr("Could not find grade {g} in time. Showing the closest: {v}.", { g: p.target, v: levelValue(p) }), "bad");
+        toast(tr("Could not find grade {g} in time. Showing the closest: {v}.", { g: p.target, v: levelValue(p) }));
       else if (n2 && p.grade && (Math.round((shownGrade(p) % 1) * 10) < n2.lo || Math.round((shownGrade(p) % 1) * 10) > n2.hi))
-        setMsg(tr("Could not find a {n} puzzle in time. Showing {v}.", { n: n2.label.toLowerCase(), v: levelValue(p) }), "bad");
+        toast(tr("Could not find a {n} puzzle in time. Showing {v}.", { n: n2.label.toLowerCase(), v: levelValue(p) }));
     },
   );
 }
 function startDaily() {
-  const ds = dailySpec();
-  if (P && meta && meta.daily === ds.key) {
-    go("game");
-    return;
-  }
+  const ds = dailySpec(),
+    on = gameIn(true);
+  if (on && on.meta.daily === ds.key) return goOn(on);
+  if (P && meta && meta.daily === ds.key) return go("game"); // solved
   const done = games.find((g) => g.daily === ds.key && g.solved);
-  const run = () => {
+  beginGame(() => {
     const cached = store.get("daily", null);
     const open = (p) => {
       loadPuzzle(p, null, { daily: ds.key });
       go("game");
-      if (done) setMsg(tr("You have already solved today's puzzle. This time it counts as a normal game."), "");
+      if (done) toast(tr("You have already solved today's puzzle. This time it counts as a normal game."));
     };
     if (cached && cached.key === ds.key && cached.puzzle) {
       open(cached.puzzle);
       return;
     }
     generate(
-      // the same for everyone, whatever their setting: graded as the app's default, without pencil (17 Dec. 2026;
-      // before, with pencil, while the card and the board showed the grade as the player's setting)
+      // the same for everyone, whatever their setting: graded as the app's default, without pencil
       { rows: ds.rows, cols: ds.cols, level: ds.level, seed: ds.seed, budget: 20000, lo: 0, hi: 9, nuance: "alle", maxRegion: GAME.dailyMaxRegion || 5, np: true },
       tr("Getting today's puzzle …"),
       (p) => {
@@ -509,51 +509,100 @@ function startDaily() {
         open(p);
       },
     );
-  };
-  replaceGame(run);
+  }, true);
 }
 
-// Ask before a game in progress is replaced. The old one is stored as abandoned. A training board that is judged is not
-// in progress: it is logged, so there is nothing to lose.
-function hasProgress() {
-  return P && !solved && !trainJudged() && trainTouched();
+// ---------- The games under way. There is a place for a daily puzzle and one for a game of your own (any other: a campaign board, a
+// trial, a code), so there are never two of a kind. A game keeps the place it was started in, whatever the date. One of the two is
+// on the board (current), the other waits (waits). A training board takes your own place too, but never waits.
+//   beginGame asks, before a new puzzle is looked for; makeRoom, when it is there, records the game it replaces and keeps the other
+const waiting = () => {
+  const w = waitNext ? waitNext.game : store.get("waits", null);
+  return w && w.puzzle && w.meta ? w : null;
+};
+const isOpen = () => !!(P && meta) && !solved && !trainJudged(); // (a judged training board is logged: nothing is lost with it)
+// Something done on the board: a step to undo, or what a game from before the steps were stored has on it
+const touched = () => (meta.train ? trainTouched() : undoStack.length > 0 || !chainEmpty() || entries.some(Boolean) || notes.some(Boolean));
+const wasTouched = (g) => !!((g.undo && g.undo.length) || g.chain || g.sup || g.entries.some(Boolean) || g.notes.some(Boolean));
+// The game in a place, on the board or waiting, in the shape it is stored in
+function gameIn(daily) {
+  const here = isOpen() && !meta.train ? currentGame() : null;
+  return [here, waiting()].find((g) => g && !!g.meta.daily === daily) || null;
 }
-function replaceGame(then) {
-  if (!hasProgress()) {
-    then();
-    return;
+const isHere = (g) => !!(P && meta) && g.meta.id === meta.id;
+// the game on the board as it waits: its clock has stopped
+const parked = () => JSON.parse(JSON.stringify(Object.assign(currentGame(), { stop: clockStop || { at: Date.now(), t: elapsed(), k: "l" } })));
+// The one that waits on the board; beside: what waits instead, or null
+function takeWaiting(beside) {
+  const w = waiting();
+  waitNext = { game: beside }; // stored with the board (store.js saveCurrent)
+  try {
+    loadPuzzle(w.puzzle, w);
+    return true;
+  } catch (e) {
+    waitNext = null;
+    store.putAside("waits");
+    if (beside) loadPuzzle(beside.puzzle, beside);
+    else P = null;
+    return false;
   }
-  const empty = P.givens.filter((g) => !g).length,
-    filled = entries.filter(Boolean).length;
-  if (meta && meta.train) {
-    // a training board is not in the statistics: nothing to lose but the board
-    confirmSheet({
-      title: tr("You have a training board in progress"),
-      text: tr("{time} spent, {pct} % filled in. Training boards are not part of the statistics.", { time: fmt(elapsed()), pct: Math.round((100 * filled) / empty) }),
-      ok: tr("Start new"),
-      cancel: tr("Continue the old one"),
-      onOk: () => {
-        recordGame(false);
-        then();
-      },
-      onCancel: () => go("game"),
-    });
-    return;
-  }
+}
+// Before a new puzzle is loaded (store.js loadPuzzle)
+function makeRoom(daily) {
+  const w = waiting(),
+    stays = isOpen() && !meta.train && !!meta.daily !== daily ? parked() : null;
+  if (!stays && isOpen() && touched()) recordGame(false);
+  if (w && (stays || !!w.meta.daily === daily)) {
+    if (takeWaiting(stays) && touched()) recordGame(false);
+  } else if (stays) waitNext = { game: stays };
+}
+function goOn(g) {
+  if (isHere(g)) return go("game");
+  const swap = () => {
+    const stays = isOpen() && !meta.train ? parked() : null;
+    if (!stays && isOpen() && touched()) recordGame(false);
+    takeWaiting(stays);
+    go(P ? "game" : "home");
+  };
+  if (isOpen() && meta.train && touched()) askTraining(swap);
+  else swap();
+}
+// Every new puzzle starts here: make looks for it and loads it. The question comes first, and nothing has happened to a game until
+// the new one is there
+function beginGame(make, daily = false) {
+  const g = gameIn(daily),
+    next = g && wasTouched(g) ? () => askGame(g, make) : make;
+  if (isOpen() && meta.train && touched()) askTraining(next);
+  else next();
+}
+// a training board is not in the statistics: nothing to lose but the board
+function askTraining(then) {
   confirmSheet({
-    title: tr("You have a game in progress"),
+    title: tr("You have a training board in progress"),
+    text: tr("{time} spent, {pct} % filled in. Training boards are not part of the statistics.", { time: fmt(elapsed()), pct: pctFilled(currentGame()) }),
+    ok: tr("Start new"),
+    cancel: tr("Continue the old one"),
+    keep: true,
+    onOk: then,
+    onCancel: () => go("game"),
+  });
+}
+const pctFilled = (g) => Math.round((100 * g.entries.filter(Boolean).length) / Math.max(1, g.puzzle.givens.filter((x) => !x).length));
+// The day of a daily puzzle, in words
+const dailyDay = (key) => new Date(key + "T12:00:00").toLocaleDateString(LOCALE, { weekday: "long" });
+function askGame(g, then) {
+  confirmSheet({
+    title: g.meta.daily ? tr("The daily puzzle from {day} is in progress", { day: dailyDay(g.meta.daily) }) : tr("You have a game in progress"),
     text: tr("{grade} {v}, {time} spent, {pct} % filled in. If you start a new one, the old one counts as abandoned in your statistics.", {
-      grade: BAND[pBand(P)],
-      v: levelValue(P),
-      time: fmt(elapsed()),
-      pct: Math.round((100 * filled) / empty),
+      grade: BAND[pBand(g.puzzle)],
+      v: levelValue(g.puzzle),
+      time: fmt(g.elapsed),
+      pct: pctFilled(g),
     }),
     ok: tr("Start new"),
     cancel: tr("Continue the old one"),
-    onOk: () => {
-      recordGame(false);
-      then();
-    },
-    onCancel: () => go("game"),
+    keep: true,
+    onOk: then,
+    onCancel: () => goOn(g),
   });
 }

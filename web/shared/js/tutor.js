@@ -457,9 +457,9 @@ function createTutor(G, region) {
     put(c0, 0);
     let broken = null,
       changed = true;
-    // places first; only when no region has one place left, a region whose places all touch (see) a cell outside takes
-    // the number from it (3 Dec. 2026: still following one number; before, the run stopped there). So a run that
-    // reached the contradiction by places alone is the same as before.
+    // places first; only when no region has one place left, a region whose places all touch (see) a cell outside takes the
+    // number from it (3 Dec. 2026: still following one number). So a run that reached the contradiction by places alone is
+    // the same as before.
     let elims = false;
     while ((changed || elims) && !broken) {
       const elimPass = !changed && elims;
@@ -592,8 +592,8 @@ function createTutor(G, region) {
       record(b, t, nodes.length - 1);
     }
     if (t.broken) return null;
-    // relevant steps for a goal (cell g loses mask m)
-    const relFor = (g, m) => {
+    // what a goal (cell g loses mask m) rests on: the steps that lead straight to it (root), and every step behind them (rel)
+    const behind = (g, m) => {
       const root = new Set();
       if (placedBy.has(g)) root.add(placedBy.get(g));
       for (const d of bitsOf(m)) {
@@ -608,23 +608,14 @@ function createTutor(G, region) {
         rel.add(k);
         for (const y of nodes[k].deps) st.push(y);
       }
+      return { root, rel };
+    };
+    const relFor = (g, m) => {
+      const { rel } = behind(g, m);
       return chain.map((_, i) => rel.has(i + 1));
     };
     const peakFor = (g, m) => {
-      const root = new Set();
-      if (placedBy.has(g)) root.add(placedBy.get(g));
-      for (const d of bitsOf(m)) {
-        const x = removedBy.get(g * 16 + d);
-        if (x !== undefined) root.add(x);
-      }
-      const rel = new Set([0]),
-        st = [...root];
-      while (st.length) {
-        const k = st.pop();
-        if (rel.has(k)) continue;
-        rel.add(k);
-        for (const y of nodes[k].deps) st.push(y);
-      }
+      const { root, rel } = behind(g, m);
       return peakLive(nodes, rel, root);
     };
     return { t, chain, relFor, peakFor };
@@ -772,7 +763,7 @@ function createTutor(G, region) {
             }
       } else {
         const a = st.app;
-        const cells = new Set(a.tech === 2 ? a.spots : a.cells);
+        const cells = new Set(patternOf(a));
         if (a.region !== undefined) RC[a.region].forEach((c) => cells.add(c));
         for (const q of cells) depsOfCell(q, b, deps);
       }
@@ -843,9 +834,8 @@ function createTutor(G, region) {
   // ---------- The what-if family (the units of family "whatif": single-number what-if, with singles, both ways, with techniques) is compared
   // on effort, not on kind: a short what-if with a pair is easier than a long one with singles. The effort is the grade's
   // terms that no aid changes (grade.js): recognition + the length of the whole reasoning + the price per link + the
-  // techniques inside the chain + memory (GW.mem), with the game's weights (GW). So no aid model moves a route. (On
-  // 17 Dec. 2026 it was priced without pencil for a day; before, as you used to play, which had the same numbers as now.)
-  // len = support steps + the assumption + the chain's relevant steps.
+  // techniques inside the chain + memory (GW.mem), with the game's weights (GW). So no aid model moves a route. (On 17 Dec.
+  // 2026 it was priced without pencil for a day) len = support steps + the assumption + the chain's relevant steps.
   const WHATIF_L = TT.first("whatif"); // the first unit of the what-if family: from there the family is compared as one
   function whatIfCost(a, len) {
     const W = typeof GW !== "undefined" ? GW : null;
@@ -909,83 +899,83 @@ function createTutor(G, region) {
   }
 
   // ---------- validity on replay (after pruning)
+  // An updated copy of the application if its premise still holds in T, otherwise null: one function per kind of technique
   function refresh(T, a) {
-    // returns an updated copy of the application if its premise still holds in T, otherwise null
-    if (a.place) {
-      const k = singleHolds(T, a.cell, a.v);
-      if (!k) return null;
-      const b = placeApp(T, { kind: k, cell: a.cell, v: a.v, region: a.single.region });
-      return b.targets.length ? b : null;
-    }
-    if (a.tech === 2) {
-      const cells = RC[a.region],
-        bit = 1 << a.v;
-      if (cells.some((c) => T.val[c] === a.v)) return null;
-      const spots = cells.filter((c) => !T.val[c] && T.cand[c] & bit);
-      if (spots.length < 2 || !spots.every((c) => a.spots.includes(c))) return null;
-      const targets = a.targets.filter((t) => !T.val[t.cell] && T.cand[t.cell] & bit && spots.every((sp) => peer(t.cell, sp)));
-      return targets.length ? { ...a, spots, targets } : null;
-    }
-    if (a.tech === 17) {
-      const now = nookTargets(T, a.cells[0], a.cells[1]);
-      const targets = a.targets.map((t) => ({ cell: t.cell, mask: t.mask & ((now.find((u) => u.cell === t.cell) || { mask: 0 }).mask) })).filter((t) => t.mask);
-      return targets.length ? { ...a, targets } : null;
-    }
-    if (a.tech === 3 || a.tech === 5 || a.tech === 14 || a.tech === 15) {
-      if (a.cells.some((c) => T.val[c])) return null;
-      const u = a.cells.reduce((m, c) => m | T.cand[c], 0);
-      if (u & ~a.mask) return null;
-      const targets = a.targets.map((t) => ({ cell: t.cell, mask: T.cand[t.cell] & a.mask })).filter((t) => !T.val[t.cell] && t.mask);
-      return targets.length ? { ...a, targets } : null;
-    }
-    if (a.tech === 4 || a.tech === 6) {
-      const cells = RC[a.region];
-      if (cells.some((c) => T.val[c] && a.mask & (1 << T.val[c]))) return null;
-      const spots = cells.filter((c) => !T.val[c] && T.cand[c] & a.mask);
-      if (!spots.every((c) => a.cells.includes(c)) || spots.length !== a.cells.length) return null;
-      const targets = a.cells.map((c) => ({ cell: c, mask: T.cand[c] & ~a.mask })).filter((t) => t.mask);
-      return targets.length ? { ...a, targets } : null;
-    }
-    if (a.tech === 12) {
-      const A = runBranch(T, a.root.a[0], a.root.a[1]),
-        B = A && runBranch(T, a.root.b[0], a.root.b[1]);
-      if (!A || !B || T.val[a.goal]) return null;
-      const gone = T.cand[a.goal] & ~A.t.cand[a.goal] & ~B.t.cand[a.goal] & a.targets[0].mask;
-      if (!gone) return null;
-      const relA = A.relFor(a.goal, gone),
-        relB = B.relFor(a.goal, gone);
-      return {
-        ...a,
-        targets: [{ cell: a.goal, mask: gone }],
-        branches: [
-          { start: a.root.a, chain: A.chain.map((st, i) => ({ ...st, rel: relA[i] })), val: A.t.val[a.goal] },
-          { start: a.root.b, chain: B.chain.map((st, i) => ({ ...st, rel: relB[i] })), val: B.t.val[a.goal] },
-        ],
-        relCount: relA.filter(Boolean).length + relB.filter(Boolean).length,
-        memPeak: Math.max(A.peakFor(a.goal, gone), B.peakFor(a.goal, gone) + 1),
-      };
-    }
-    if (isChain(a.tech)) {
-      for (const k of a.nodes) if (T.val[k >> 4] || !(T.cand[k >> 4] & (1 << (k & 15)))) return null;
-      for (let i = 0; i + 1 < a.nodes.length; i += 2) {
-        const x = a.nodes[i],
-          y = a.nodes[i + 1];
-        if (x >> 4 === y >> 4) {
-          if (pc(T.cand[x >> 4]) !== 2) return null;
-        } else {
-          // strong link: the number has exactly the two places in a shared house
-          const d = x & 15;
-          const ok = common(x >> 4, y >> 4).some((r) => {
-            const sp = RC[r].filter((c) => !T.val[c] && T.cand[c] & (1 << d));
-            return sp.length === 2 && !RC[r].some((c) => T.val[c] === d);
-          });
-          if (!ok) return null;
-        }
-      }
-      const targets = a.targets.map((t) => ({ cell: t.cell, mask: T.cand[t.cell] & t.mask })).filter((t) => !T.val[t.cell] && t.mask);
-      return targets.length ? { ...a, targets } : null;
-    }
-    // what-if
+    if (a.place) return refreshPlace(T, a);
+    if (a.tech === 2) return refreshPointing(T, a);
+    if (a.tech === 17) return refreshNook(T, a);
+    if (a.tech === 3 || a.tech === 5 || a.tech === 14 || a.tech === 15) return refreshNakedSet(T, a);
+    if (a.tech === 4 || a.tech === 6) return refreshHiddenSet(T, a);
+    if (a.tech === 12) return refreshBothWays(T, a);
+    return isChain(a.tech) ? refreshChain(T, a) : refreshWhatIf(T, a);
+  }
+  const withTargets = (a, targets, more) => (targets.length ? { ...a, ...more, targets } : null);
+  function refreshPlace(T, a) {
+    const k = singleHolds(T, a.cell, a.v);
+    if (!k) return null;
+    const b = placeApp(T, { kind: k, cell: a.cell, v: a.v, region: a.single.region });
+    return b.targets.length ? b : null;
+  }
+  function refreshPointing(T, a) {
+    const cells = RC[a.region],
+      bit = 1 << a.v;
+    if (cells.some((c) => T.val[c] === a.v)) return null;
+    const spots = cells.filter((c) => !T.val[c] && T.cand[c] & bit);
+    if (spots.length < 2 || !spots.every((c) => a.spots.includes(c))) return null;
+    return withTargets(a, a.targets.filter((t) => !T.val[t.cell] && T.cand[t.cell] & bit && spots.every((sp) => peer(t.cell, sp))), { spots });
+  }
+  function refreshNook(T, a) {
+    const now = nookTargets(T, a.cells[0], a.cells[1]);
+    return withTargets(a, a.targets.map((t) => ({ cell: t.cell, mask: t.mask & ((now.find((u) => u.cell === t.cell) || { mask: 0 }).mask) })).filter((t) => t.mask));
+  }
+  function refreshNakedSet(T, a) {
+    if (a.cells.some((c) => T.val[c])) return null;
+    const u = a.cells.reduce((m, c) => m | T.cand[c], 0);
+    if (u & ~a.mask) return null;
+    return withTargets(a, a.targets.map((t) => ({ cell: t.cell, mask: T.cand[t.cell] & a.mask })).filter((t) => !T.val[t.cell] && t.mask));
+  }
+  function refreshHiddenSet(T, a) {
+    const cells = RC[a.region];
+    if (cells.some((c) => T.val[c] && a.mask & (1 << T.val[c]))) return null;
+    const spots = cells.filter((c) => !T.val[c] && T.cand[c] & a.mask);
+    if (!spots.every((c) => a.cells.includes(c)) || spots.length !== a.cells.length) return null;
+    return withTargets(a, a.cells.map((c) => ({ cell: c, mask: T.cand[c] & ~a.mask })).filter((t) => t.mask));
+  }
+  function refreshBothWays(T, a) {
+    const A = runBranch(T, a.root.a[0], a.root.a[1]),
+      B = A && runBranch(T, a.root.b[0], a.root.b[1]);
+    if (!A || !B || T.val[a.goal]) return null;
+    const gone = T.cand[a.goal] & ~A.t.cand[a.goal] & ~B.t.cand[a.goal] & a.targets[0].mask;
+    if (!gone) return null;
+    const relA = A.relFor(a.goal, gone),
+      relB = B.relFor(a.goal, gone);
+    return {
+      ...a,
+      targets: [{ cell: a.goal, mask: gone }],
+      branches: [
+        { start: a.root.a, chain: A.chain.map((st, i) => ({ ...st, rel: relA[i] })), val: A.t.val[a.goal] },
+        { start: a.root.b, chain: B.chain.map((st, i) => ({ ...st, rel: relB[i] })), val: B.t.val[a.goal] },
+      ],
+      relCount: relA.filter(Boolean).length + relB.filter(Boolean).length,
+      memPeak: Math.max(A.peakFor(a.goal, gone), B.peakFor(a.goal, gone) + 1),
+    };
+  }
+  // Is the link between two of a chain's nodes still strong? In one cell: only its two numbers are left; between cells: the
+  // number has exactly these two places in a house they share
+  function strongHolds(T, x, y) {
+    if (x >> 4 === y >> 4) return pc(T.cand[x >> 4]) === 2;
+    const d = x & 15;
+    return common(x >> 4, y >> 4).some((r) => {
+      const sp = RC[r].filter((c) => !T.val[c] && T.cand[c] & (1 << d));
+      return sp.length === 2 && !RC[r].some((c) => T.val[c] === d);
+    });
+  }
+  function refreshChain(T, a) {
+    for (const k of a.nodes) if (T.val[k >> 4] || !(T.cand[k >> 4] & (1 << (k & 15)))) return null;
+    for (let i = 0; i + 1 < a.nodes.length; i += 2) if (!strongHolds(T, a.nodes[i], a.nodes[i + 1])) return null;
+    return withTargets(a, a.targets.map((t) => ({ cell: t.cell, mask: T.cand[t.cell] & t.mask })).filter((t) => !T.val[t.cell] && t.mask));
+  }
+  function refreshWhatIf(T, a) {
     if (T.val[a.cell] || !(T.cand[a.cell] & (1 << a.v))) return null;
     const r = a.tech === 10 ? nishioRun(T, a.cell, a.v) : runTrial(T, a.cell, a.v, TT.method(a.tech).within);
     return r ? { ...a, tech: a.tech === 10 ? 10 : tryTech(r), chain: r.chain, broken: r.broken, relCount: r.relCount, memPeak: r.memPeak } : null;
@@ -1115,8 +1105,14 @@ function createTutor(G, region) {
   // ---------- the easiest next number
   // The price of support steps that only remove options: the dearest of them (the grade takes the hardest step)
   const stepsKey = (list) => list.reduce((m, a) => Math.max(m, whatIfCost(a, 1 + (a.relCount || 0))), 0);
-  function easiest(known) {
+  // cut (hints with pencil marks on the board, 22 Dec. 2026): the numbers your marks rule out, a mask per cell (autopen.js
+  // marksCut). The search starts from them, so what you have crossed out is not explained again.
+  function easiest(known, cut) {
     const S0 = fromKnown(known);
+    if (cut) {
+      cut.forEach((m, c) => elim(S0, c, m));
+      S0.cut = cut; // for the words: which options your marks took, and which the steps
+    }
     if (S0.broken || solved(S0)) return null;
     const sg = singles(S0);
     if (sg.length) return build(S0, { steps: [], kind: sg[0].kind, after: S0 }, sg[0].cell, sg[0].v);
@@ -1532,6 +1528,7 @@ function createTutor(G, region) {
       const sz = size[cell],
         inReg = [],
         touching = [],
+        fromMarks = [],
         fromStep = [];
       for (let u = 1; u <= sz; u++) {
         if (u === v) continue;
@@ -1544,7 +1541,7 @@ function createTutor(G, region) {
           touching.push(tr("{v} in {cell}", { v: u, cell: nm(src) }));
           continue;
         }
-        fromStep.push(u);
+        (byMarks(S0, cell, u) ? fromMarks : fromStep).push(u);
       }
       const bits = [];
       if (inReg.length)
@@ -1555,6 +1552,7 @@ function createTutor(G, region) {
         );
       if (touching.length)
         bits.push(tr("The cell is touched by {list}.", { list: list(touching) }));
+      if (fromMarks.length) bits.push(tr("Your marks rule out {vals}.", { vals: list(fromMarks.map(String)) }));
       if (fromStep.length) bits.push(tr("The steps before removed {vals}.", { vals: list(fromStep.map(String)) }));
       return (
         bits.join(" ") +
@@ -1565,13 +1563,14 @@ function createTutor(G, region) {
     // hidden
     const others = RC[r].filter((c) => c !== cell && !S0.val[c]);
     const bySrc = new Map(),
+      marked = [],
       stepped = [];
     for (const o of others) {
       const src = peers[o].find((p) => S0.val[p] === v && !RC[r].includes(p));
       if (src !== undefined) {
         if (!bySrc.has(src)) bySrc.set(src, []);
         bySrc.get(src).push(o);
-      } else stepped.push(o);
+      } else (byMarks(S0, o, v) ? marked : stepped).push(o);
     }
     const bits = [];
     for (const [src, cs] of bySrc)
@@ -1582,6 +1581,7 @@ function createTutor(G, region) {
             ? tr("{cells} see the {v} in {src}.", { cells: list(cs.map(nm)), v, src: nm(src) })
             : tr("{cells} sees the {v} in {src}.", { cells: list(cs.map(nm)), v, src: nm(src) }),
       );
+    if (marked.length) bits.push(tr("Your marks rule out {v} in {cells}.", { cells: list(marked.map(nm)), v }));
     if (stepped.length) bits.push(tr("{cells} lost {v} in the steps before.", { cells: list(stepped.map(nm)), v }));
     return (
       tr("{Region} is missing {v}.", { Region: regionName(r)[0].toUpperCase() + regionName(r).slice(1), v }) +
@@ -1744,34 +1744,42 @@ function createTutor(G, region) {
     return null;
   }
   // the answer: the yellow cell gets the number; the numbers that rule the rest out are blue, with the region or house
+  // Was number v ruled out in cell c by your pencil marks? (S0: the board a hint started from)
+  const byMarks = (S0, c, v) => !!(S0.cut && S0.cut[c] & (1 << v));
+  // who takes the options, as the start of a sentence: "The blue numbers, your marks and the steps before"
+  const takers = (blue, marked, stepped) => {
+    const who = list([blue, marked && tr("your marks"), stepped && tr("the steps before")].filter(Boolean));
+    return who && who[0].toUpperCase() + who.slice(1);
+  };
   function finalShow(S0, res, cell, v) {
     const kind = res.kind,
       r = holdUnit(res.after || S0, cell, v, kind);
     if (kind === "shape")
       return {
-        say: tr("The yellow cell touches all {k} cells of the outlined region, and its own region has {v} cells. So it is {v}.", { v, k: RC[r].length }),
+        say:
+          RC[r].length === 2
+            ? tr("The yellow cell touches both cells of the outlined region, and its own region has {v} cells. So it is {v}.", { v })
+            : tr("The yellow cell touches all {k} cells of the outlined region, and its own region has {v} cells. So it is {v}.", { v, k: RC[r].length }),
         outline: RC[r],
       };
     if (kind === "last") return { say: tr("The yellow cell is the last empty cell in {kind}. So it is {v}.", { v, kind: outlinedKind(r) }), outline: RC[r] };
     if (kind === "naked") {
       const work = [];
-      let stepped = false;
+      let marked = false,
+        stepped = false;
       for (let u = 1; u <= size[cell]; u++) {
         if (u === v) continue;
         const src = (KING ? RC[r].concat(peers[cell]) : peers[cell]).find((c) => S0.val[c] === u);
         if (src !== undefined) {
           if (!work.includes(src)) work.push(src);
-        } else stepped = true;
+        } else if (byMarks(S0, cell, u)) marked = true;
+        else stepped = true;
       }
-      const why = work.length
-        ? stepped
-          ? tr("The blue numbers and the steps before take the other options.")
-          : tr("The blue numbers take the other options.")
-        : stepped
-          ? tr("The steps before took the other options.")
-          : "";
+      const who = takers(work.length && tr("the blue numbers"), marked, stepped);
       return {
-        say: why ? why + " " + tr("So only {v} fits in the yellow cell.", { v }) : tr("Only {v} fits in the yellow cell.", { v }),
+        say: who
+          ? tr("{who} take the other options.", { who }) + " " + tr("So only {v} fits in the yellow cell.", { v })
+          : tr("Only {v} fits in the yellow cell.", { v }),
         work,
         reach: work.map((w) => ({ from: w, to: cell })),
       };
@@ -1779,21 +1787,19 @@ function createTutor(G, region) {
     const others = RC[r].filter((c) => c !== cell && !S0.val[c]),
       work = new Set(),
       reach = [];
-    let stepped = 0;
+    let marked = false,
+      stepped = false;
     for (const o of others) {
       const src = peers[o].find((p) => S0.val[p] === v && !RC[r].includes(p));
       if (src !== undefined) {
         work.add(src);
         reach.push({ from: src, to: o });
-      } else stepped++;
+      } else if (byMarks(S0, o, v)) marked = true;
+      else stepped = true;
     }
     return {
       say:
-        (!work.size
-          ? tr("The steps before took {v} from the rest of {kind}.", { v, kind: outlinedKind(r) })
-          : stepped
-            ? tr("The blue {v}s and the steps before take {v} from the rest of {kind}.", { v, kind: outlinedKind(r) })
-            : tr("The blue {v}s take {v} from the rest of {kind}.", { v, kind: outlinedKind(r) })) +
+        tr("{who} take {v} from the rest of {kind}.", { who: takers(work.size && tr("the blue {v}s", { v }), marked, stepped), v, kind: outlinedKind(r) }) +
         " " +
         tr("So {v} goes in the yellow cell.", { v }),
       work: [...work],
@@ -1811,10 +1817,12 @@ function createTutor(G, region) {
     if (f.size >= 2 && f.size <= 0.6 * n) view.focus = [...f];
     return view;
   }
+  // the cells a step is seen in
+  const patternOf = (a) => (a.tech === 2 ? a.spots : a.cells || [a.cell]);
   // One step as a picture: its pattern blue, what it changes yellow, and the options in both (st: the board it is made on)
   function stepView(a, st) {
     const chain = isChain(a.tech),
-      pat = a.tech === 2 ? a.spots : a.cells ? a.cells : [a.cell],
+      pat = patternOf(a),
       targets = a.targets.map((t) => t.cell),
       show = new Set([...pat, ...targets]),
       sh = stepShow(a, st) || {},
@@ -2118,11 +2126,10 @@ function createTutor(G, region) {
     } else {
       // the nudge points at the technique that matters, not at the easy steps before it
       const a0 = steps.find((a) => a.tech === hardest) || steps[0];
-      const pat = a0.tech === 2 ? a0.spots : a0.cells ? a0.cells : [a0.cell];
       view.push({
         nudge: true,
         text: tr("Look at the blue cells."),
-        pattern: pat,
+        pattern: patternOf(a0),
         target: [],
         cand: {},
         strike: {},
@@ -2136,6 +2143,7 @@ function createTutor(G, region) {
       const vs = appViews(a, st, chains > 1);
       // the easy steps before a trained technique are shown together, in one picture (below)
       for (const w of vs) w.easy = !TT.is(TECH_LEVEL[a.tech], "train");
+      vs[vs.length - 1].ends = { tech: a.tech, from: patternOf(a), targets: a.targets };
       view.push(...vs);
     });
     // a run of easy steps (singles placed on the way, neighbour elimination, the nook) before a trained technique is one
@@ -2144,7 +2152,16 @@ function createTutor(G, region) {
       const out = [view[0]];
       let run = [];
       const flushRun = () => {
-        if (run.length >= 2) out.push(withFocus(mergeEasy(run)));
+        if (run.length >= 2)
+          out.push(
+            Object.assign(withFocus(mergeEasy(run)), {
+              ends: {
+                tech: run.reduce((m, w) => (TT.harderMethod(w.ends.tech, m) ? w.ends.tech : m), run[0].ends.tech),
+                from: [...new Set(run.flatMap((w) => w.ends.from))],
+                targets: run.flatMap((w) => w.ends.targets),
+              },
+            }),
+          );
         else out.push(...run);
         run = [];
       };
@@ -2158,7 +2175,13 @@ function createTutor(G, region) {
       flushRun();
       view.splice(0, view.length, ...out);
     }
-    for (const w of view) delete w.easy;
+    // where each step ends: its last picture and what it rules out (hintStep)
+    const ends = [];
+    view.forEach((w, k) => {
+      if (w.ends) ends.push(Object.assign({ k }, w.ends));
+      delete w.easy;
+      delete w.ends;
+    });
     // the answer
     const fin = res.after;
     const show = new Set([cell]);
@@ -2224,7 +2247,7 @@ function createTutor(G, region) {
         const a = steps[i],
           Tb = clone(S0);
         for (let j = 0; j < i; j++) apply(Tb, steps[j]);
-        const own = (a.tech === 2 ? a.spots : a.cells || [a.cell]).filter((c) => c >= 0);
+        const own = patternOf(a).filter((c) => c >= 0);
         if (a.tech === 4 || a.tech === 6) {
           for (const c of RC[a.region]) if (!S0.val[c] && (Tb.cand[c] ^ S0.cand[c]) & a.mask) built++;
         } else for (const c of own) if (Tb.cand[c] !== S0.cand[c]) built++;
@@ -2239,7 +2262,7 @@ function createTutor(G, region) {
       const a = s.app,
         st = S0;
       if (a.tech !== hardest || vis) return;
-      const pat = (a.tech === 2 ? a.spots : a.cells ? a.cells : [a.cell]).filter((c) => c >= 0);
+      const pat = patternOf(a).filter((c) => c >= 0);
       if (!pat.length) return;
       const tg = a.targets.map((t) => t.cell);
       const rows = new Set(pat.map((c) => Math.floor(c / G.cols))),
@@ -2266,6 +2289,7 @@ function createTutor(G, region) {
       hardestLevel: TECH_LEVEL[hardest],
       hardestName: TT.label(hardest),
       views: view,
+      ends,
       support,
       vis,
       opts: singles(S0).length,
@@ -2279,6 +2303,33 @@ function createTutor(G, region) {
       sig,
       eliminations: steps.flatMap((a) => a.targets),
     };
+  }
+
+  // A hint with pencil marks on the board (22 Dec. 2026) goes as far as the first thing you can put on the board: marks to
+  // take away, or the number. A step that rules out something you have no marks for is only shown on the way. Its first
+  // picture says where to look and no more (light: the technique is not named yet, play.js renderHint).
+  // h: from easiest(known, cut); marks: your pencil marks, a mask per cell.
+  function hintStep(h, marks) {
+    const own = (e) => {
+      const m = new Map();
+      for (const t of e.targets) if (marks[t.cell] & t.mask) m.set(t.cell, (m.get(t.cell) || 0) | (marks[t.cell] & t.mask));
+      return [...m].map(([cell, mask]) => ({ cell, mask }));
+    };
+    const i = h.ends.findIndex((e) => own(e).length);
+    if (i < 0) return Object.assign({}, h, { light: 1 });
+    const e = h.ends[i],
+      gone = own(e),
+      n = gone.reduce((a, t) => a + pc(t.mask), 0),
+      hardest = h.ends.slice(0, i).reduce((m, x) => (TT.harderMethod(x.tech, m) ? x.tech : m), e.tech),
+      nudge = {
+        nudge: true,
+        text: n === 1 ? tr("The blue cells show that a mark can go.") : tr("The blue cells show that {n} marks can go.", { n }),
+        pattern: e.from,
+        target: [],
+        cand: {},
+        strike: {},
+      };
+    return { light: 1, marks: gone, n, cell: null, v: 0, hardest, hardestLevel: TECH_LEVEL[hardest], views: [nudge, ...h.views.slice(1, e.k + 1)] };
   }
 
   // ---------- route analysis: how hard was exactly this move, and what was the easiest possible at that moment?
@@ -2452,8 +2503,7 @@ function createTutor(G, region) {
       for (const L of LADDER) {
         if (done) break;
         if (L === WHATIF_L) {
-          // the what-if that gives this number on its own, or one elsewhere followed by a few singles, whichever is
-          // shorter (3 Dec. 2026: before, only the first kind; a long what-if on the cell beat four steps elsewhere)
+          // the what-if that gives this number on its own, or one elsewhere followed by a few singles, whichever is shorter
           const w = whatIfBest(S0, S, steps, (T) => {
             if (singleHolds(T, cell, v)) return { cell, v, score: 0 };
             const then = followSingles(T, cell, v, 3);
@@ -2576,6 +2626,7 @@ function createTutor(G, region) {
   }
   return {
     easiest,
+    hintStep,
     rate,
     singles,
     fromKnown,

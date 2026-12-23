@@ -106,7 +106,7 @@ function play(pl, p, gi, seed, t0) {
     known[h.cell] = h.v;
     j++;
   }
-  const out = A.analyzeRoute(A.E, p, moves, null, null);
+  const out = A.analyzeRoute(A.E, p, moves, null);
   const end = new Date(Date.UTC(2026, 0, 1) + t0 * 1000 + gi * 3600 * 1000);
   return { id: "rp" + gi + "_" + seed, end: end.toISOString(), ms: Math.round(t), rows: p.rows, cols: p.cols, empty: p.givens.filter((v) => !v).length, value: grade, solved: true, hints, hintTechs, moves: out, sim };
 }

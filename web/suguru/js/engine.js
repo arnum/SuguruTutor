@@ -1,4 +1,4 @@
-// Engine: geometry, regions, backtracking solver, the difficulty rater (the tutor's ladder) and generator.
+// Engine: regions, backtracking solver and generator (the geometry, the random numbers and the rater: shared/js/kit.js).
 // Calling engineFactory() returns the API, and it is also put in self.SuguruEngine.
 
 function engineFactory() {
@@ -10,18 +10,8 @@ function engineFactory() {
     5: [2, 3, 3, 4, 4, 4, 5, 5, 5, 5],
     6: [2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 6],
   };
-  // the methods (technique numbers), each with its unit and weight, from the technique table (texts: TT.label, TT.desc)
   const LIMIT = { limit: true };
 
-  function mulberry32(a) {
-    return function () {
-      a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
   function popcount(x) {
     let c = 0;
     while (x) {
@@ -32,29 +22,6 @@ function engineFactory() {
   }
   function ctz(x) {
     return 31 - Math.clz32(x & -x);
-  }
-
-  function makeGeometry(rows, cols) {
-    const n = rows * cols,
-      ortho = [],
-      king = [];
-    for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++) {
-        const o = [],
-          k = [];
-        for (let dr = -1; dr <= 1; dr++)
-          for (let dc = -1; dc <= 1; dc++) {
-            if (!dr && !dc) continue;
-            const rr = r + dr,
-              cc = c + dc;
-            if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue;
-            k.push(rr * cols + cc);
-            if (!dr || !dc) o.push(rr * cols + cc);
-          }
-        ortho.push(o);
-        king.push(k);
-      }
-    return { rows, cols, n, ortho, king };
   }
 
   function buildRegions(n, region) {
@@ -317,20 +284,6 @@ function engineFactory() {
       uniqueSolution(givens) {
         const k = count(givens, 2, 2000000, null);
         return { count: k, solution: k === 1 ? first : null };
-      },
-    };
-  }
-
-  // ------------------------------------------------------------- Difficulty rating: the tutor's ladder (tutor.js), as in Sudoku.
-  // The generator asks it whether a board can be solved with the techniques up to a target, and which is the hardest it needs.
-  // A puzzle's shown technique comes from its cheapest route instead (grade.tech, see techOf in grade.js).
-  function createRater(G, region) {
-    const tu = createTutor(G, region);
-    return {
-      rate(givens, maxL = TT.last()) {
-        const r = tu.rate(givens, maxL);
-        // uses: moves per technique, so "About this puzzle" can show which techniques the puzzle uses
-        return { level: r.solved ? r.level : TT.GUESS, score: 0, solved: r.solved, uses: r.tech, perLevel: r.uses };
       },
     };
   }

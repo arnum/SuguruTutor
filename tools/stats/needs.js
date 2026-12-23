@@ -6,7 +6,7 @@
 const fs = require("fs");
 const { load } = require("../lib/load");
 const { loadExports } = require("./exports");
-const A = load("suguru", "return { TT, SM, statRebuild, smSteady, smSpreadOf, gradeFor };");
+const A = load("suguru", "return { TT, SM, statRebuild, gradeFor };");
 const paths = process.argv.slice(2);
 if (!paths.length) {
   console.error("usage: node tools/stats/needs.js EXPORT.json [EXPORT.json …]");
@@ -56,15 +56,6 @@ row(
   sizes.length ? sizes.map((k) => `${k} ${tb[k]}`).join(", ") : "none",
   sizes.length > 1 && sizes.every((k) => tb[k] >= 10),
 );
-
-// steadiness: techniques with SM.STEADY.n finds, and how many get a word
-const st = TT.list()
-  .filter((c) => R.tech[c] && R.tech[c].att.length >= A.SM.STEADY.n)
-  .map((c) => {
-    const s = A.smSteady(R, c);
-    return `${TT.lower(c)} ${A.smSpreadOf(R.tech[c].att).toFixed(2)}${s && s.word ? " (" + s.word + ")" : ""}`;
-  });
-row("Steadiness bars", "about 437 games (100 more than the 337 of 3 Dec.), and other players' exports", `${list.length} games; ${st.join(", ")}`, list.length >= 437);
 
 // board size: games with a Performance, after the first 40
 const by = {};

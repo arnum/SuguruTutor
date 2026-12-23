@@ -25,7 +25,7 @@ web/
     index.html, sw.js, manifest.webmanifest, icons/
     js/app.js        the app's name, version and where the shared code is
     js/game.js       the game's rules for the shared code: houses, neighbours, texts (GAME, boardModel)
-    js/engine.js     regions, solver and generator (it rates with the tutor's ladder)
+    js/engine.js     regions, solver and generator (on shared/js/kit.js)
     js/code.js       puzzle codes
     js/gradew.js     the weights for the difficulty and the technique table (generated, see below)
     js/guidedata.js  the technique guide's boards (generated, see below)
@@ -37,13 +37,15 @@ web/
     js/icons.js    the icons (tools/look/gen.py writes both)
     js/data.js     the data registry: every stored key, its export, merge and reset, and the data version
     js/lang/da.js  Danish texts (both games)
+    js/kit.js      what both games' engines and codes are built from: geometry, random numbers, the rater, a code's check
     js/tutor.js    the one solver: hints, the cheapest route and the generator's ladder; both games via boardModel
     js/grade.js    difficulty: effort per step, peak and load
     js/route.js    route analysis of the player's moves
     js/replay.js   going through a finished game move by move, with the hint the game would have given at each
     js/chains.js   the colours: two highlighters for pencil marks and cells
     js/suppose.js  Suppose: try a number in a layer you end yourself (it fails, keep, both ways, drop)
-    js/autopen.js  Autopencil: the pencil marks follow the numbers on the board (a switch in the pencil's bar)
+    js/autopen.js  the pencil's marks: Autopencil (they follow the numbers on the board, a switch in the pencil's bar),
+                   what they rule out (hints start there) and the ones you take away (on the record)
     js/trytask.js  the what-ifs, chains and both ways as tries to train on: what follows, what clashes, what both lose
     js/traingen.js finding training positions (runs in the worker); js/train.js training: the sets, the
                    steps, the tasks, the practice screen
@@ -72,25 +74,38 @@ in `web/files.json`: identity and texts, game data, the pure core (engine, tutor
 services, screens, start-up. The worker loads only the first three. `python3 tools/files.py` writes each `index.html`'s
 script list, each `sw.js` and each `worker.js` from it (`--check` reports a difference), and the tools load the same
 layers (`tools/lib/load.js`). `python3 tools/check.py` checks the rest: translations, generated files, the data
-registry, the pure core, and a short headless run of both apps; the deploy runs it before publishing.
+registry, the pure core, the tests, and a short headless run of both apps; the deploy runs it before publishing.
+
+**The tests** (`tools/test`) play both apps in Node on a page of their own (`page.js`; `dom.js` makes the app's HTML into
+elements that can be read and tapped): whole games solved with the Hint button and random taps (`games.js`), single
+behaviours (`cases.js`), the screens after a game (its page, the route analysis, Go through your game: `after.js`) and the
+ones around it (New puzzle, the keyboard, why the difficulty, training's tries: `screens.js`), training, trials, campaign
+and modes (`modes.js`), your data through every version, an import and a full storage (`data.js`), what a board shows
+(`draw.js`), codes and generators (`kit.js`), the campaign played board by board (`campaign.js`), the
+statistics read off their tables and charts (`stats.js`), the pencil and colour guide, Colours and debug notes (`tools.js`), the home screen with guest and test mode (`home.js`),
+the settings with export, import and storage (`settings.js`), practice and the timed trial played (`practice.js`, `trial.js`), and Curiosities and the character sheet with made-up games (`curios.js`,
+`character.js`). `node tools/test/cases.js suguru` runs one of them. They state what the player sees, worked out from the
+board and never with the app's own helpers (`look.js`). `speed.js` runs last: what the player waits for, each against a limit that
+goes by the computer's own speed (`-v` shows every time).
 
 **Try it locally:** `python3 -m http.server 8000 --directory web` and open `http://localhost:8000` (the front page),
-`http://localhost:8000/suguru/` or `http://localhost:8000/sudoku/`.
+`http://localhost:8000/suguru/` or `http://localhost:8000/sudoku/`. There is no offline copy on `localhost`, so a changed file
+shows at once; `http://127.0.0.1:8000` has one, as the published app.
 
 **What the tools need:** `python3` and `node`. For the headless run in `tools/check.py`, Playwright for Python
 (`pip install playwright`) and a Chrome or Chromium: set `CHROME=/path/to/chrome`, have `/usr/bin/google-chrome`, or
 run `playwright install chromium` (`--static` skips the browser). A JDK for `java/` and for the HoDoKu check
 (`tools/grade/hodoku/`; HoDoKu's own `hodoku.jar` is a third-party program, local and not in git).
 
-**Publishing:** `.github/workflows/pages.yml` publishes `web/` to GitHub Pages on every push to `main`.
+**Publishing:** `.github/workflows/pages.yml` publishes `web/` to GitHub Pages on every push to `main`, unless the site has other files under the same build (`tools/live.py`).
 It needs one setting: *Settings → Pages → Source: GitHub Actions*. The apps keep their games in the browser, per
 address, so the Pages copy starts with no games: import an export there (*Settings → Data → Import statistics*) to
 bring them along.
 
 **Version:** both apps have one version, the build: the date and a letter per release that day (`2026-11-24c`). It is
-set in one place, `web/shared/js/build.js`; change it once for every release. Each app registers its service worker as
-`sw.js?b=<build>` and names its offline storage after the build, so a new build installs a fresh copy of every file
-and deletes the old one. The settings show the build, and the changelog headings use it. The front page has no version:
+set in one place, `web/shared/js/build.js`; change it once for every release, then run `python3 tools/files.py`, which writes
+it into each app's `sw.js`. That is how a phone sees a new build: it stores every file of it beside the old one, or none, and
+the new one takes over on the home screen (`takeBuild` in `home.js`). A page never mixes two builds. The settings show the build, and the changelog headings use it. The front page has no version:
 its service worker always fetches the newest front page.
 
 ## Language

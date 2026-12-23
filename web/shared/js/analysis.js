@@ -10,29 +10,47 @@ const ROUTE_CLS = {
   guess: { label: tr("Guess"), long: tr("Could not be deduced") },
   hint: { label: tr("Hint"), long: tr("Placed with a hint") },
 };
-// One helper (worker) for the route analysis, kept for the session (9 Dec. 2026: before, a new one for every game. A new
-// one loads the app's 18 scripts before it can start, in the published app perhaps over the network, while the analysis
-// itself takes a few ms: the solved page waited for the start). Started once the app has settled (main.js) or at the
-// first game; answers come in the order asked. If it fails, the waiting games are analysed in the page, and the next
-// game starts a new one.
+// One helper (worker) for the route analysis, kept for the session: a new one has to load every script first. Started once the app has settled (main.js) or at the
+// first game; answers come in the order asked. If it fails, the waiting games are analysed in the page, and the next game
+// starts a new one.
 let routeW = null;
-const routeQ = [];
+const routeQ = []; // the games being analysed: each until its result is stored (home.js takeBuild waits for that)
+function routeDone(j, list) {
+  try {
+    j.done(list);
+  } finally {
+    routeQ.splice(routeQ.indexOf(j), 1);
+  }
+}
+// in the page; the result is null when a game cannot be analysed
+function routeHere(j) {
+  j.w = null;
+  setTimeout(() => {
+    let list = null;
+    try {
+      list = analyzeRoute(E, j.p, j.moves, j.typ);
+    } catch (e) {
+      statFail(ST.R, e);
+    }
+    routeDone(j, list);
+  }, 30);
+}
 function routeWorker() {
   if (routeW) return routeW;
   try {
-    routeW = newWorker();
-    routeW.onmessage = (e) => {
+    const w = (routeW = newWorker()),
+      mine = () => routeQ.filter((j) => j.w === w);
+    w.onmessage = (e) => {
       if (e.data.type !== "route") return;
-      const j = routeQ.shift();
-      if (j) j.done(e.data.list);
+      const j = mine()[0];
+      if (j) routeDone(j, e.data.list);
     };
-    routeW.onerror = () => {
-      const w = routeW;
+    w.onerror = () => {
       routeW = null;
       try {
         w.terminate();
       } catch (e) {}
-      routeQ.splice(0).forEach((j) => setTimeout(() => j.done(analyzeRoute(E, j.p, j.moves, null, j.typ)), 30));
+      mine().forEach(routeHere);
     };
   } catch (e) {
     routeW = null;
@@ -40,65 +58,80 @@ function routeWorker() {
   return routeW;
 }
 function runRoute(p, moves, done, typ) {
-  const w = routeWorker();
-  if (!w) return void setTimeout(() => done(analyzeRoute(E, p, moves, null, typ)), 30);
-  routeQ.push({ done, p, moves, typ });
+  const w = routeWorker(),
+    j = { done, p, moves, typ, w };
+  routeQ.push(j);
+  if (!w) return routeHere(j);
   w.postMessage({ type: "route", puzzle: p, moves, typ });
 }
-function startRoute(rec) {
-  const p = P,
-    moves = meta.moves.slice();
-  if (!moves.some((m) => m.v && !m.u && !m.h)) return;
+// A game's route analysis, from the moves stored with it (raw, store.js recordGame). It takes their place; when a game cannot be
+// analysed they stay, for the next build of the app to try (rawTry: the build that could not)
+const routeWaits = (g) => !!g.raw && g.rawTry !== APP_BUILD;
+function startRoute(rec, p = P, late = false) {
+  if (!rec.raw) return;
   rec.routePending = true;
-  const typ = typicalTimes();
-  runRoute(p, moves, (list) => {
-    const g = rec.camp || rec.trial || rec.train ? rec : games.find((x) => x.id === rec.id);
-    if (!g) return;
-    delete g.routePending;
-    delete rec.routePending;
+  runRoute(p, rec.raw, (list) => routeStore(rec, list, late), typicalTimes(isMicro(rec)));
+}
+// At the start (main.js): the games that ended without their analysis
+function routesLeft() {
+  for (const g of [...games, ...campState().boards, ...trialState().boards])
+    if (routeWaits(g))
+      try {
+        startRoute(g, puzzleFromCode(g.code), true);
+      } catch (e) {
+        g.rawTry = APP_BUILD;
+      }
+}
+function routeStore(rec, list, late) {
+  const g = rec.camp || rec.trial ? rec : games.find((x) => x.id === rec.id);
+  if (!g) return;
+  delete g.routePending;
+  delete rec.routePending;
+  if (list) {
     g.moves = list.map((m) => {
       const o = Object.assign({}, m);
       for (const k in o) if (o[k] === undefined) delete o[k];
       return o;
     });
     g.route = routeSummary(list);
-    g.rfit = routeVer(); // the weights' version the analysis was made with (main.js reanalyseOld)
+    g.rfit = GW.fit; // the weights the analysis was made with (main.js reanalyseOld)
+    delete g.raw;
+    delete g.rawTry;
     rec.route = g.route;
     rec.moves = g.moves;
-    if (rec.camp) campKeep(rec);
-    else if (rec.trial) trialKeep(rec);
-    else if (rec.train) {
-      // the training log keeps only the summary (train.js)
-    } else {
-      delete g.keepWhy;
-      keepWhy(g);
-      // the game into the statistics' record; its seal onto the solved page (statui.js)
-      statOnGame(g, () => {
-        // the solved page, drawn again in one go now that the report is complete
-        const sh = document.querySelector(`#sheet:not([hidden]) .solved[data-id="${g.id}"]`);
-        if (sh && view === "game") showSolved(g);
-        else if (view === "home") renderHome(); // back home before the analysis was done: the daily card gets its seal
-      });
-      // Keep the details for the latest games (default 200); older ones keep only the summary. Saved once, after the
-      // solved page is drawn (core.js saveGamesSoon)
-      trimMoves(Math.max(1, settings.keepMoves ?? KEEP_MOVES));
-      saveGamesSoon();
-    }
-    // the campaign's, the trial's and training's result pages fill in their analysis here (the solved page is drawn
-    // again whole, above)
-    if (rec.camp || rec.trial || rec.train) {
-      const el2 = document.getElementById("routeLine");
-      if (el2) el2.innerHTML = routeLineHtml(g);
-      const tk = document.getElementById("takeaway");
-      if (tk) {
-        tk.innerHTML = afterGameHtml(g);
-        bindAfterGame(tk, g);
-      }
-    }
-  }, typ);
+  } else g.rawTry = APP_BUILD;
+  if (rec.camp) campKeep(rec);
+  else if (rec.trial) trialKeep(rec);
+  else {
+    delete g.keepWhy;
+    keepWhy(g);
+    // the game into the statistics' record; its seal onto the solved page (statui.js)
+    statOnGame(g, () => {
+      // the solved page, drawn again in one go now that the report is complete
+      const sh = document.querySelector(`#sheet.open .solved[data-id="${g.id}"]`);
+      if (sh && view === "game") showSolved(g);
+      else if (view === "home") renderHome(); // back home before the analysis was done: the daily card gets its seal
+    }, late);
+    // Keep the details for the latest games (default 200); older ones keep only the summary. Saved once, after the
+    // solved page is drawn (core.js saveGamesSoon)
+    trimMoves(Math.max(1, settings.keepMoves ?? KEEP_MOVES));
+    saveGamesSoon();
+    return;
+  }
+  // the campaign's and the trial's result pages fill in their analysis here (the solved page is drawn again whole, above)
+  const page = document.querySelector(`#sheet .solved[data-id="${rec.id}"]`),
+    el2 = page && page.querySelector("#routeLine");
+  if (!el2) return;
+  el2.innerHTML = routeLineHtml(g);
+  el2.disabled = !g.moves;
+  const tk = page.querySelector("#takeaway");
+  tk.innerHTML = afterGameHtml(g);
+  bindAfterGame(tk, g);
 }
+const routeFailed = () => tr("Your solving route could not be analysed.");
 function routeLineHtml(rec) {
-  if (rec.routePending || (!rec.route && rec.solved)) return tr("Analysing your solving route …");
+  if (rec.routePending) return tr("Analysing your solving route …");
+  if (rec.raw) return routeFailed();
   const r = rec.route;
   if (!r || !r.n) return tr("No moves to analyse.");
   const rest = [
@@ -118,12 +151,6 @@ function routeLineHtml(rec) {
     `<span class="more">${tr("See the route analysis ›")}</span>`
   );
 }
-function median(arr) {
-  if (!arr.length) return 0;
-  const a = arr.slice().sort((x, y) => x - y),
-    k = a.length >> 1;
-  return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2;
-}
 // Remove the moves (the full route analysis) for all but the `keep` newest games with moves. Before that, make sure the game
 // has every summary the statistics use: the route summary with times and context, concentration, pace and
 // errors/hints per third, and the step log (core.js dropMoves). Afterwards the route analysis cannot be opened for those
@@ -131,7 +158,7 @@ function median(arr) {
 // Returns the number of games cleared.
 // Which games keep their moves (the full route analysis: the boards, the moments, the replay) when older ones are cleared
 // (decided 25 Nov. 2026), so an export still has the games that matter:
-//  - the latest `keep` games (the setting, 40 by default);
+//  - the latest `keep` games (the setting, KEEP_MOVES by default);
 //  - games with debug notes that have not been copied yet, until they are (also through the archive);
 //  - games worth a second look (keepWhy): keep/2 of them, a moment first, then a record, help used / not solved, and an
 //    unusual time, the latest first within each;
@@ -147,16 +174,20 @@ function keepWhy(g) {
     const t = takeaway(g);
     if (t && t.moments && t.moments.length) w += "m";
   } catch (e) {}
-  if (g.solved && !g.hints && games.some((x) => x !== g) && isRecordGame(g)) w += "r";
+  if (recordOf(g) === "best") w += "r";
   const p = g.solved ? (expectedAfter(g) || {}).place : null;
   if (p != null && (p <= 0.02 || p >= 0.98)) w += "t";
   if (g.hints || g.revealed || !g.solved) w += "h";
   return (g.keepWhy = w || "-");
 }
-// The fastest solve without hints so far on that size and grade (at the time it was played)
-function isRecordGame(g) {
-  const prev = games.filter((x) => x.end < g.end && x.solved && !x.hints && x.rows === g.rows && x.cols === g.cols && gBand(x) === gBand(g));
-  return prev.length > 0 && g.ms < Math.min(...prev.map((x) => x.ms));
+// A solve without hints on that size and grade, when it was played: "first", "best" (the fastest so far) or "". A puzzle played
+// again counts for neither, and is nothing to beat
+function recordOf(g) {
+  const counts = (x) => x.solved && !x.hints && !x.replay;
+  if (!counts(g)) return "";
+  const prev = games.filter((x) => x.end < g.end && counts(x) && x.rows === g.rows && x.cols === g.cols && gBand(x) === gBand(g));
+  if (!prev.length) return "first";
+  return g.ms < Math.min(...prev.map((x) => x.ms)) ? "best" : "";
 }
 function movesToClear(keep, { notable = true, notes = true } = {}) {
   const withMoves = games.filter((g) => g.moves),
@@ -180,6 +211,7 @@ function movesToClear(keep, { notable = true, notes = true } = {}) {
   return rest.filter((g) => !kept.has(g));
 }
 function trimMoves(keep, opts) {
+  games.slice(0, -Math.max(1, keep)).forEach((g) => delete g.raw); // (never analysed, and among the old ones)
   const list = movesToClear(keep, opts);
   for (const g of list) {
     markErrors(g.moves);
@@ -200,25 +232,27 @@ function storageInfo() {
   const keepCost = (k) => perGame.slice(0, k).reduce((s, x) => s + x, 0);
   return { total, keys, history: keys.history || 0, moves: movesLen, nMoves: withMoves.length, keepCost };
 }
-// Short times: tenths under 10 seconds, where 2 and 3 seconds are 50 % apart; otherwise m:ss
+// Short times: tenths under 10 seconds, where 2 and 3 seconds are 50 % apart; otherwise m:ss. Rounded down as the clock of a
+// game (core.js fmt), so a record is the time you saw
 function fmtS(sec) {
-  if (sec < 9.95) return tr("{s} s", { s: dec(Math.max(0, sec), 1) });
-  sec = Math.round(sec);
+  if (sec < 10) return tr("{s} s", { s: dec(Math.floor(10 * Math.max(0, sec) + 1e-6) / 10, 1) });
+  sec = Math.floor(sec);
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
 }
-// Your typical seconds per level, so the route analysis can tell which way a long move most likely went (route.js
-// routeTypical, over your games of the board's scope; micro: 4×4 or not, else the board's)
-function typicalTimes(micro) {
-  const b = baseline(null, micro),
-    o = {};
-  for (const L in b) o[L] = b[L].med;
-  return o;
-}
-// Only games of the same scope (4×4 or not, core.js): the one left out (excludeId) decides it, else micro, else the board's
-function baseline(excludeId, micro) {
-  const ex = excludeId && micro == null ? games.find((g) => g.id === excludeId) : null,
-    m = micro != null ? micro : ex ? isMicro(ex) : microNow();
-  return routeTypical(games.filter((g) => g.id !== excludeId && isMicro(g) === m));
+// Your usual seconds per technique (statmodel.js smUsual), for the move judgement and the lessons: over your games of one
+// scope (micro: 4×4 or not, else the board's)
+const typicalTimes = (micro = microNow()) => smUsual(ownGames(micro));
+// A game's moves with their marks (route.js judgeMoves: stuck, quick), judged against your usual as it is now; the one
+// way to them, since the stored moves have none. Kept while neither the moves nor your usual have changed
+const JUDGED = new WeakMap();
+function judgedMoves(g) {
+  const src = g.moves || [],
+    usual = typicalTimes(isMicro(g)),
+    kept = JUDGED.get(g);
+  if (kept && kept.src === src && kept.usual === usual) return kept.list;
+  const list = judgeMoves(markErrors(src), usual);
+  JUDGED.set(g, { src, usual, list });
+  return list;
 }
 // ---------- The route analysis's chart (7 Dec. 2026, chosen from mock-ups of 3 Dec.; before, each move's technique level
 // over time, which said little when most moves were at the bottom, and one long search squeezed the rest). The route
@@ -233,13 +267,7 @@ function baseline(excludeId, micro) {
 //   the plan's. A stop of the clock is a dashed line before the move whose search it cut; a Suppose a ring on your line.
 //   A tap on a move opens it in Go through your game. Games without a plan (older ones) get no plan strip and no
 //   expected line.
-// Technique families on the strips: 1 singles, 2 neighbour elimination, 3 pairs and triples, 4 chains, 5 what-ifs
-function famOf(L) {
-  if (!L) return 0;
-  if (L === TT.GUESS) return 5;
-  const f = TT.family(L);
-  return f === "whatif" ? 5 : f === "chain" ? 4 : L === TT.SINGLES ? 1 : L === TT.code("neighbour") ? 2 : 3;
-}
+// (route.js famOf) by name
 const FAM_NAME = () => ["", tr("singles"), TT.lower(TT.code("neighbour")), tr("pairs and triples"), tr("chains"), tr("what-ifs")];
 // The expected time so far after each step of the plan (seconds), or null
 function planCum(g) {
@@ -387,14 +415,13 @@ const list2 = (arr) => (arr.length <= 1 ? arr.join("") : arr.slice(0, -1).join("
 // search. All moves while the same number was ready are gathered into one lesson, so the same number is not shown several times.
 // A long search for the easiest number itself (which was hard to spot) is also a lesson.
 // Thinking ahead alone is not a lesson (it is not a mistake), a long search while many easy numbers were ready is a lapse
-// (takeaway.js), and a move you were away for (route.js judgeMoves) is nothing. A lesson must have cost at least 8 seconds
+// (takeaway.js), and a move you were away for (route.js awayAt) is nothing. A lesson must have cost at least 8 seconds
 // more than normal. Sorted by what it cost.
 function routeLessons(g) {
-  const list = g.moves;
-  if (!list || !list.length) return [];
-  markErrors(list);
-  const base = baseline(g.id);
-  const usual = (L) => (base[L] ? base[L].med : L === TT.SINGLES ? 4 : 8 * TT.rung(L) ** 2);
+  const list = judgedMoves(g);
+  if (!list.length) return [];
+  const base = typicalTimes(isMicro(g));
+  const usual = (L) => (base[L] ? base[L] : L === TT.SINGLES ? 4 : 8 * TT.rung(L) ** 2);
 
   const P2 = g.code ? routePuzzle(g) : null;
   const before = (i) => {
@@ -468,7 +495,7 @@ function routeLessons(g) {
     if (L.e && !L.self) {
       const last = L.parts[L.parts.length - 1].i,
         j = list.findIndex((x, k) => k > last && x.c === L.e.c && x.v === L.e.v);
-      if (j >= 0) L.found = { k: j + 1, hint: list[j].cls === "hint" };
+      if (j >= 0) L.found = { k: j + 1, hint: hintPlaced(list[j]) };
     }
   });
   return out.filter((L) => L.real && L.cost >= 8).sort((a, b) => b.cost - a.cost);
@@ -561,7 +588,7 @@ function lessonParts(L) {
 }
 // One lesson, short: the number and the technique, what happened (one line), the advice (only the first time for the technique) and the board folded
 function lessonHtml(g, L, nm, tipShown) {
-  const base = baseline(g.id);
+  const base = typicalTimes(isMicro(g));
   const m0 = g.moves[L.parts[0].i];
   const lvl = L.e ? L.e.L : m0.avail;
   // the board is folded away: the number and its technique, the cell's name only when you asked for names
@@ -570,7 +597,7 @@ function lessonHtml(g, L, nm, tipShown) {
     head = (settings.coords ? `${nm(hc)} = ${hv}` : tr("A {v}", { v: hv })) + ` · ${esc(TT.lower(L.e ? lvl : m0.avail))}`;
   const facts = [];
   if (L.parts.some((x) => x.type !== "self")) facts.push(tr("Waiting during {parts}", { parts: lessonParts(L) }));
-  if (L.self) facts.push(base[lvl] ? tr("Searched for it (usually {usual})", { usual: fmtS(base[lvl].med) }) : tr("Searched for it"));
+  if (L.self) facts.push(base[lvl] ? tr("Searched for it (usually {usual})", { usual: fmtS(base[lvl]) }) : tr("Searched for it"));
   if (L.nAvail === 1) facts.push(tr("the only number at that level"));
   else if (L.nAvail > 1 && !L.self) facts.push(tr("{n} numbers were waiting", { n: L.nAvail }));
   if (L.found) facts.push(L.found.hint ? tr("placed with a hint") : tr("found later"));
@@ -608,7 +635,7 @@ function lessonShort(L, nm, g) {
   );
 }
 function showRoute(g, back) {
-  const list = g.moves,
+  const list = judgedMoves(g),
     r = g.route || routeSummary(list),
     p = { cols: g.cols };
   const nm = (c) => "abcdefghij"[c % g.cols] + (Math.floor(c / g.cols) + 1);
@@ -756,7 +783,7 @@ function showRoute(g, back) {
         closeSheet();
         setTimeout(f, 280);
       };
-      b2.querySelector("#rtAgain").onclick = () => leave(() => replaceGame(() => importCode(g.code, { replay: true })));
+      b2.querySelector("#rtAgain").onclick = () => leave(() => beginGame(() => importCode(g.code, { replay: true })));
       // your own game, move by move: from the button at the move you choose in the chart
       const replay = (i) => {
         sheetOnClose = null;
@@ -1044,14 +1071,15 @@ function bindMboards(root, g) {
 // The lapses on the route: long searches for an easy number while several were ready (route.js isLapse); the errors
 // are in their own section
 function concRouteHtml(g, nm) {
-  const idx = g.moves.map((m, i) => (judged(m) && isLapse(m) ? i : -1)).filter((i) => i >= 0);
+  const list = judgedMoves(g),
+    idx = list.map((m, i) => (judged(m) && isLapse(m) ? i : -1)).filter((i) => i >= 0);
   if (!idx.length) return "";
   return (
     `<ul class="notable">` +
     idx
       .slice(0, 6)
       .map((i) => {
-        const m = g.moves[i];
+        const m = list[i];
         return (
           `<li><b class="k">${tr("Move {k}", { k: i + 1 })}${settings.coords ? " · " + nm(m.c) + " = " + m.v : ""} · ${tr("{time} in", { time: fmt(m.t) })}</b><br>` +
           (m.cls === "wrong"
@@ -1111,7 +1139,7 @@ function ratingPanel() {
   // The latest 400 solved puzzles: enough for a reliable picture, and the chart does not get heavy with thousands of games.
   // The check uses the puzzles without hints, on a log scale of time per cell (a few very long games do not decide it), and
   // per board size: a bigger board costs more per cell at the same grade, so sizes mixed together look like a poorer fit.
-  const pts = games
+  const pts = ownGames()
     .filter((g) => g.solved && g.empty)
     .slice(-400)
     .map((g) => ({ g, x: gradeFor(g), y: g.ms / 1000 / g.empty }));
@@ -1232,38 +1260,6 @@ function bindFocus(root) {
   );
   root.querySelectorAll("[data-guide]").forEach((b) => (b.onclick = () => openGuide(+b.dataset.guide)));
 }
-// Dashboard: how long does each technique take you, and are you getting faster?
-// Your time per move by technique: a time, not a speed (the Skill ladder above has the one speed, in grades; 2 Dec.
-// 2026: no more ↑↓ % here)
-function timePanel() {
-  const withT = games.filter((g) => Object.keys(timesOf(g)).length);
-  if (!withT.length) return "";
-  const all = {};
-  withT.forEach((g) => {
-    const t = timesOf(g);
-    for (const L in t) (all[L] = all[L] || []).push(...t[L]);
-  });
-  const levels = Object.keys(all)
-    .map(Number)
-    .sort(TT.order);
-  const meds = levels.map((L) => median(all[L])),
-    maxM = Math.max(1, ...meds);
-  return (
-    `<div class="panelcard"><h3>${tr("Time per technique")}</h3><p>${tr("Your median time per move.")}</p>` +
-    levels
-      .map((L, k) => {
-        const n = all[L].length,
-          med = meds[k];
-        return (
-          `<div class="barrow" data-tip="${esc(TT.name(L))}: ${tr("median {median} over {n} moves", { median: fmtS(med), n })}">` +
-          `<span class="name">${esc(TT.name(L))} <small style="color:var(--mute)">· ${n}</small></span><span class="cnt" style="font-size:13px">${fmtS(med)}</span><span class="best"></span>` +
-          `<span class="track"><span class="fill" style="display:block;width:${((100 * med) / maxM).toFixed(1)}%"></span></span></div>`
-        );
-      })
-      .join("") +
-    `</div>`
-  );
-}
 // ---------- The final picture: the board as it ended, with where the numbers came from and where errors stood along the way
 // The game always ended with the solution on the board (solved or shown). The moves say which numbers you placed yourself, which came
 // from a hint, and where a wrong number stood along the way (slips do not count). If the moves have been cleaned up, only the solution is shown.
@@ -1275,8 +1271,8 @@ function finalBoardHtml(g) {
     src = {},
     err = {};
   for (const m of g.moves || []) {
-    if (m.chk || !m.v || m.u) continue;
-    if (m.v === sol[m.c]) src[m.c] = m.h || m.cls === "hint" ? "hint" : "you";
+    if (!m.v || m.u) continue;
+    if (m.v === sol[m.c]) src[m.c] = m.h || hintPlaced(m) ? "hint" : "you";
     else if (!m.slip && !giv[m.c]) err[m.c] = (err[m.c] || 0) + 1;
   }
   const has = !!(g.moves && g.moves.length),
@@ -1346,12 +1342,9 @@ function gameSheet(g) {
         : "") +
       `<p style="color:var(--mute)">${new Date(g.end).toLocaleString(LOCALE, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · ${g.solved ? tr("solved in {time}", { time: fmt(g.ms) }) : tr("not solved")}${g.solved && g.lv && expectedAfter(g) ? " · " + tr("expected {t}", { t: estFmt(expectedAfter(g).median) }) : ""}</p>` +
       `<div class="menu">` +
-      menuItem(
-        "gRoute",
-        IC.route,
-        tr("See route analysis"),
-        g.route && g.route.n ? Math.round((100 * g.route.easy) / g.route.n) + " % " + tr("easiest") : "",
-      ) +
+      (g.moves || g.route
+        ? menuItem("gRoute", IC.route, tr("See route analysis"), g.route && g.route.n ? Math.round((100 * g.route.easy) / g.route.n) + " % " + tr("easiest") : "")
+        : "") +
       (g.code ? menuItem("gFinal", IC.board, tr("See the final board")) : "") +
       (g.code && g.moves && g.moves.length ? menuItem("gReplay", IC.replay, tr("Go through your game"), tr("with the hint at each move")) : "") +
       menuItem("gAgain", IC.restart, tr("Play the same puzzle again")) +
@@ -1360,7 +1353,8 @@ function gameSheet(g) {
       noteLink("other"),
     (b) => {
       bindNoteLinks(b, g, () => gameSheet(g));
-      b.querySelector("#gRoute").onclick = () => {
+      const ro = b.querySelector("#gRoute");
+      if (ro) ro.onclick = () => {
         closeSheet();
         setTimeout(() => showRoute(g), 280);
       };
@@ -1374,13 +1368,13 @@ function gameSheet(g) {
         };
       b.querySelector("#gAgain").onclick = () => {
         closeSheet();
-        setTimeout(() => replaceGame(() => importCode(g.code, { replay: true })), 280);
+        setTimeout(() => beginGame(() => importCode(g.code, { replay: true })), 280);
       };
     },
   );
 }
 function routePanel() {
-  const rs = games.filter((g) => g.route && g.route.n);
+  const rs = ownGames().filter((g) => g.route && g.route.n);
   if (!rs.length)
     return "";
   const last = rs.slice(-20);
@@ -1415,7 +1409,7 @@ function routePanel() {
   const maxC = Math.max(1, ...rows.map(([k]) => sum(k)));
   return (
     `<div class="panelcard"><h3>${tr("Your solving route")}</h3><p>${tr("How often you made one of the easiest moves.")} ${last.length === 1 ? tr("Latest game, {n} moves.", { n: N }) : tr("Last {k} games, {n} moves.", { k: last.length, n: N })}</p>` +
-    `<div class="rkpi"><b>${pct} %</b><span>${tr("easiest moves")}${sum("harder") ? "<br>" + tr("{n} times harder than needed", { n: sum("harder") }) : ""}</span></div>` +
+    `<div class="rkpi"><b>${pct} %</b><span>${tr("easiest moves")}${sum("harder") ? "<br>" + (sum("harder") === 1 ? tr("once harder than needed") : tr("{n} times harder than needed", { n: sum("harder") })) : ""}</span></div>` +
     bars +
     rows
       .map(([k, t]) => {

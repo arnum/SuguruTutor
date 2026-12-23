@@ -10,11 +10,8 @@
 // at start, main.js regradeOld; 17 Dec. 2026: before, the tools read the grades the export was made with).
 // Games that keep their moves are analysed again with today's solver when their analysis is older than the weights
 // (g.rfit, as the app does at start, main.js reanalyseOld), so each move's technique is the one the newest solver
-// finds. The analysis reads the moves as the app's does (route.js routeRaw: with the stops of the clock and Suppose's
-// events) and judges them against your typical times per scope, from the games' analyses before it (route.js
-// routeTypical, as the app's typicalTimes; 17 Dec. 2026: before, the tools had neither, so a search cut by a stop of the
-// clock was not judged away here, and a long step that needed neighbour elimination never was). The results are kept in
-// tools/stats/.cache, by game and the analysis's version (routeVer), as a game's moves never change.
+// finds. As in the app only the techniques are rated again (route.js rateMoves; what happened in the game stays), with your
+// usual times per scope from the games' analyses before it (statmodel.js smUsual, as the app's typicalTimes). The results are kept in tools/stats/.cache, by game and the weights (GW.fit), as a game's moves never change.
 const fs = require("fs");
 const path = require("path");
 const { load } = require("../lib/load");
@@ -22,7 +19,7 @@ const APPS = {};
 const app = (game) =>
   (APPS[game] =
     APPS[game] ||
-    load(game, "return { dataUpgrade, E: engineFactory(), gameGradeStale, regradeGame, gradeFor, analyzeRoute, routeSummary, routeRaw, routeTypical, decodePuzzle, GW, routeVer, smStepLog };", {
+    load(game, "return { dataUpgrade, E: engineFactory(), gameGradeStale, regradeGame, gradeFor, rateMoves, routeSummary, smUsual, decodePuzzle, GW, smStepLog };", {
       extra: ["shared/js/data.js"],
     }));
 const gameOf = (d) => (d.app === "sudoku" ? "sudoku" : "suguru");
@@ -30,26 +27,23 @@ const upgrade = (d) => app(gameOf(d)).dataUpgrade(d, d.dataV || (d.levelsV >= 2 
 const CACHE = path.join(__dirname, ".cache");
 function reanalyse(game, list) {
   const A = app(game),
-    file = path.join(CACHE, "routes-" + game + "-" + A.routeVer() + ".json");
+    file = path.join(CACHE, "rated-" + game + "-" + A.GW.fit + ".json");
   let cache = {};
   try {
     cache = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch (e) {}
   let fresh = 0;
-  // your typical seconds per level, per scope (4×4 or not, as core.js isMicro), from the analyses as they stand
+  // your usual seconds per technique, per scope (4×4 or not, as core.js isMicro), from the analyses as they stand
   const micro = (g) => g.rows * g.cols <= 16,
     typ = {};
-  for (const m of [true, false]) {
-    const t = A.routeTypical(list.filter((g) => micro(g) === m));
-    typ[m] = Object.fromEntries(Object.entries(t).map(([L, x]) => [L, x.med]));
-  }
+  for (const m of [true, false]) typ[m] = A.smUsual(list.filter((g) => micro(g) === m));
   for (const g of list) {
-    if (!g.moves || !g.moves.length || !g.code || g.rfit === A.routeVer()) continue;
+    if (!g.moves || !g.moves.length || !g.code || g.rfit === A.GW.fit) continue;
     if (!cache[g.id]) {
       try {
         const d = A.decodePuzzle(g.code),
           u = A.E.createSolver(A.E.makeGeometry(d.rows, d.cols), d.region).uniqueSolution(d.givens);
-        const out = A.analyzeRoute(A.E, Object.assign({}, d, { solution: Array.from(u.solution) }), A.routeRaw(g.moves), null, typ[micro(g)]);
+        const out = A.rateMoves(A.E, Object.assign({}, d, { solution: Array.from(u.solution) }), g.moves, typ[micro(g)]);
         cache[g.id] = out.map((m) => {
           const o = Object.assign({}, m);
           for (const k in o) if (o[k] === undefined) delete o[k];
@@ -63,7 +57,7 @@ function reanalyse(game, list) {
     if (cache[g.id]) {
       g.moves = cache[g.id];
       g.route = A.routeSummary(g.moves);
-      g.rfit = A.routeVer();
+      g.rfit = A.GW.fit;
     }
   }
   if (fresh) {

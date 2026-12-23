@@ -21,7 +21,7 @@
   --bad: #9e1030; /* wrong: an error, a wrong number, a contradiction, given up, little time left (a deep red, apart from the stamp's) */
   --badbg: #f5d3da; /* a cell that is wrong, or a contradiction (a tint of wrong) */
   --good: #2e7d4f; /* better than your normal: faster, in the zone, passed */
-  --warn: #c17924; /* needs attention: slower than your normal, below the band, a warning (an orange, apart from the stamp's red-orange and the errors' red) */
+  --warn: #c17924; /* needs attention: slower than your normal, below its range, a warning (an orange, apart from the stamp's red-orange and the errors' red) */
   --warnText: #8d5d2b; /* the warning colour as small text: the orange darkened until it reads (light theme) */
   --pat: #dde4f7; /* the reason in a hint ("the blue cells"): the pattern, and the numbers that do the work */
   --optbg: rgba(44, 71, 160, 0.16); /* an option that belongs to the pattern */
@@ -841,10 +841,14 @@ svg.i {
   font-family: inherit;
   cursor: pointer;
 }
+/* a finished board: its result and the next puzzle, where the numbers and tools were */
+#v-game.done :is(.pad, .tools, .padhint) {
+  display: none;
+}
 /* a pause: the board covered until you tap it */
 .pausecover {
   position: absolute;
-  inset: 0;
+  inset: -2px;
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -852,11 +856,15 @@ svg.i {
   justify-content: center;
   gap: 6px;
   border: 0;
-  border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
   cursor: pointer;
+}
+.pausecover.other {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
 }
 .pausecover b {
   font-size: 22px;
@@ -864,6 +872,9 @@ svg.i {
 .pausecover span {
   font-size: 13px;
   color: var(--mute);
+}
+#v-game > [inert] {
+  opacity: 0.4;
 }
 .board {
   position: relative;
@@ -888,10 +899,11 @@ svg#grid {
   color: var(--ink);
   cursor: pointer;
   box-shadow: inset 0 0 0 1.5px var(--grid);
-  font: 800 28px var(--font-display);
+  font: 800 28px/40px var(--font-display); /* the line's height is fixed: the smaller numbers of the pencil move nothing */
   padding: 9px 0;
 }
-.pad button:disabled {
+.pad button:disabled,
+.pad button[aria-disabled="true"] {
   opacity: 0.28;
   cursor: default;
 }
@@ -989,23 +1001,29 @@ svg#grid {
   font-weight: 400;
   color: var(--mute);
 }
-/* Suppose's bar (suppose.js): what is assumed, and how it ends */
+/* Suppose (suppose.js): what is assumed, in the line above the numbers, and how it ends, under the tools (nothing may come up
+   between the board and the tools: a second tap would meet another button) */
 .supbar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
   margin: 2px 0 4px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1.5px solid var(--supc, var(--supA));
-  background: var(--cell);
 }
-.supbar[hidden] {
+.supbar[hidden],
+.supwhat[hidden] {
   display: none;
 }
-.supbar .supwhat {
+.supwhat {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 7px;
-  font-size: 13px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+}
+.msg:not(:empty) + .supwhat:not(.task) {
+  display: none; /* a message comes first; the next tap clears it */
 }
 .supdot {
   flex: none;
@@ -1013,21 +1031,11 @@ svg#grid {
   height: 10px;
   border-radius: 50%;
 }
-.supbar.asks {
-  border-color: var(--grid);
-}
-.supbar.asks .supwhat {
-  margin: 0;
-}
-.supbar .supbtns {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 6px;
-}
 .supbar button {
-  min-height: 36px;
-  border: 1px solid var(--grid);
+  min-height: 38px;
+  padding: 0 4px;
+  white-space: nowrap;
+  border: 1.5px solid var(--supc, var(--supA));
   background: var(--cell);
   border-radius: 10px;
   font-size: 13px;
@@ -1044,7 +1052,7 @@ svg#grid {
   box-shadow: 0 0 0 3px var(--supc, var(--supA));
 }
 .pad.suparm button:not(:disabled) {
-  box-shadow: inset 0 0 0 1.5px var(--supA);
+  box-shadow: inset 0 0 0 1.5px var(--supc, var(--supA));
 }
 .chainbar button {
   display: flex;
@@ -1062,7 +1070,8 @@ svg#grid {
 }
 .chainbar button[aria-pressed="true"] {
   border-color: var(--you);
-  box-shadow: inset 0 0 0 2px var(--you);
+  background: var(--you);
+  color: var(--onaccent);
 }
 .chainbar .cclear {
   padding: 0 12px;
@@ -1181,9 +1190,17 @@ svg#grid {
   text-align: center;
   min-height: 18px;
 }
-.msg {
+/* the line between the board and the numbers: always there, so nothing moves when it speaks. A training task has its
+   words there as well, and more to say */
+.msgline {
   min-height: 21px;
   margin: -4px 0;
+}
+.msgline.task {
+  min-height: 42px; /* two lines */
+}
+.msg {
+  margin: 0;
   font-weight: 500;
   font-size: 14px;
   text-align: center;
@@ -1495,24 +1512,7 @@ svg#grid {
   text-align: center;
   padding: 6px 0 4px;
 }
-.bigstamp {
-  width: 92px;
-  height: 92px;
-  margin: 6px auto 10px;
-  border: 4px solid var(--stamp);
-  color: var(--stamp);
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 58px;
-  transform: rotate(-6deg);
-}
 @media (prefers-reduced-motion: no-preference) {
-  .sheet.open .bigstamp {
-    animation: stampin 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.1s both;
-  }
   @keyframes stampin {
     from {
       transform: rotate(-20deg) scale(1.9);
@@ -1622,6 +1622,12 @@ svg#grid {
   background: color-mix(in srgb, var(--good) 15%, var(--cell));
   color: var(--good);
 }
+/* what a card found: the first thing to read on it */
+.panelcard > p.found {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+}
 .caveat {
   font-size: 12px;
   color: var(--mute);
@@ -1676,12 +1682,6 @@ svg#grid {
   gap: 3px;
 }
 
-.feltq {
-  margin: 12px 0 4px !important;
-  font-size: 13px;
-  color: var(--mute);
-  text-align: left;
-}
 .seg.felt button {
   font-size: 11.5px;
   padding: 8px 2px;
@@ -2235,6 +2235,19 @@ textarea.io {
   border-radius: 50%;
   box-shadow: inset 0 0 0 2.5px var(--you);
 }
+.gdrules {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+.gdrules p {
+  margin: 0;
+  font-size: 15px;
+}
+.gdrules > div {
+  flex: 0 0 132px;
+}
 .gdnote {
   margin: 10px 0 0;
   font-size: 13px;
@@ -2354,25 +2367,27 @@ textarea.io {
 }
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translate(-50%, 20px);
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateY(20px);
   z-index: 60;
   opacity: 0;
   pointer-events: none;
   background: var(--ink);
   color: var(--paper);
   padding: 10px 16px;
-  border-radius: 999px;
+  border-radius: 12px;
   font-weight: 500;
   font-size: 14px;
   transition: all 0.2s;
-  max-width: 90vw;
+  max-width: 560px;
+  margin-inline: auto;
   text-align: center;
 }
 .toast.on {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: none;
 }
 
 /* Personal time curve and time estimate */
@@ -2383,9 +2398,6 @@ textarea.io {
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--chip);
-}
-.solved .estcmp {
-  margin-top: 8px;
 }
 .focus .curve {
   font-size: 12.5px;
@@ -2466,11 +2478,6 @@ textarea.io {
   color: var(--mute);
   margin: 6px 0 0;
 }
-.pill .pval {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--warnText);
-}
 
 /* The statistics tabs stay below the top bar */
 #statTabs {
@@ -2504,21 +2511,6 @@ textarea.io {
   text-transform: uppercase;
   margin-right: 4px;
 }
-.takeaway .tkgood b {
-  color: var(--good);
-}
-.takeaway .tklearn b {
-  color: var(--warnText);
-}
-.tkboard {
-  margin-top: 8px;
-}
-.tkboard summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--you);
-  font-weight: 600;
-}
 /* A setting with choices below the text (e.g. errors during the game) */
 .set.stack {
   grid-template-columns: 1fr;
@@ -2530,79 +2522,13 @@ textarea.io {
 }
 
 /* Progress */
-.progress .prohead {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.45;
-}
-.progress .proh {
-  margin: 14px 0 4px;
-  font-size: 13px;
-}
-.techrow {
-  margin: 12px 0 4px;
-}
-.techrow .trh {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13.5px;
-}
-.techrow .trh small {
-  color: var(--mute);
-  font-size: 11.5px;
-}
 .techfew {
   font-size: 13px;
-  color: var(--mute);
-}
-.protop {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-.protop span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 64px;
-  padding: 6px 4px;
-  border-radius: 10px;
-  background: var(--chip);
-}
-.protop b {
-  font-size: 16px;
-}
-.protop small {
-  font-size: 10.5px;
   color: var(--mute);
 }
 #statTabs button {
   font-size: 12.5px;
   padding: 8px 2px;
-}
-.curves .curve {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid var(--grid);
-}
-.curves .curve:first-child {
-  border-top: 0;
-}
-.curves .curve small {
-  display: block;
-  font-size: 11.5px;
-  color: var(--mute);
-  line-height: 1.4;
-}
-.curves .curve svg {
-  flex: 0 0 auto;
 }
 .wk td small {
   font-size: 11px;
@@ -2712,6 +2638,7 @@ textarea.io.note {
   }
   .pad button {
     font-size: 34px;
+    line-height: 49px;
     padding: 13px 0;
   }
   .pad.notes button {
@@ -2735,7 +2662,7 @@ textarea.io.note {
   #v-game.active {
     display: grid;
     grid-template-columns: auto var(--side);
-    grid-template-rows: auto auto auto auto auto auto 1fr;
+    grid-template-rows: auto auto auto auto auto auto auto auto auto 1fr;
     grid-template-areas:
       "bar bar"
       "board status"
@@ -2743,6 +2670,9 @@ textarea.io.note {
       "board msg"
       "board pad"
       "board tools"
+      "board ends"
+      "board train"
+      "board bars"
       "board padhint";
     column-gap: clamp(20px, 4vw, 56px);
     row-gap: 12px;
@@ -2758,7 +2688,7 @@ textarea.io.note {
   #v-game .hint {
     grid-area: hint;
   }
-  #v-game .msg {
+  #v-game .msgline {
     grid-area: msg;
     margin: 0;
   }
@@ -2768,6 +2698,18 @@ textarea.io.note {
   }
   #v-game .tools {
     grid-area: tools;
+  }
+  #v-game .supbar {
+    grid-area: ends;
+    margin: 0;
+  }
+  #v-game .trainbar {
+    grid-area: train;
+    margin: 0;
+  }
+  #v-game .chainbar {
+    grid-area: bars; /* the pencil's or the colours': one at a time */
+    margin: 0;
   }
   #v-game .padhint {
     grid-area: padhint;
@@ -2819,10 +2761,6 @@ textarea.io.note {
 }
 .solved.v2 .record {
   margin-top: 10px;
-}
-.solved.v2 .estcmp {
-  margin: 8px 0 0;
-  font-size: 13px;
 }
 .moments,
 .moment.clean {
@@ -2918,12 +2856,6 @@ textarea.io.note {
 }
 .mwait {
   margin: 14px 0 0;
-}
-/* steadiness per technique, in words under the techniques (statui.js steadyHtml) */
-.steady {
-  font-size: 14px;
-  line-height: 1.45;
-  margin: 10px 0 0;
 }
 /* the replay after the game (replay.js): the moves as a strip, the marked ones coloured; the current one taller */
 .rpbtn {
@@ -3297,6 +3229,9 @@ html {
 body.banded .view {
   padding-bottom: calc(28px + 34px + env(safe-area-inset-bottom));
 }
+body.banded #v-game {
+  --chrome: 374px;
+}
 body.banded .dock {
   bottom: calc(34px + env(safe-area-inset-bottom));
 }
@@ -3360,20 +3295,6 @@ body.banded .dock {
 }
 
 /* Campaign (campaign.js): the card on the home screen and the path */
-.campico {
-  width: 56px;
-  height: 62px;
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1.5px var(--grid);
-  display: grid;
-  place-items: center;
-  color: var(--you);
-}
-.campico .i {
-  width: 30px;
-  height: 30px;
-}
 .campath {
   list-style: none;
   margin: 0;
@@ -3867,10 +3788,6 @@ table.data th .sic {
   font-size: 11.5px;
   color: var(--mute);
 }
-.idxnote {
-  margin: -4px 2px 0;
-  font-size: 12px;
-}
 .panelcard h3 .sic {
   width: 15px;
   height: 15px;
@@ -3891,9 +3808,14 @@ table.data th .sic {
 .ladh,
 .lad {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px 44px;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) 54px 44px 46px;
+  gap: 4px 6px;
   align-items: center;
+}
+.ladh > :not(:first-child),
+.lad > :not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .ladh {
   font-size: 11px;
@@ -3910,17 +3832,28 @@ table.data th .sic {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.lad .lsp {
+.lad > b {
+  color: var(--warnText);
+}
+/* what a technique costs you: the search as usual, then what was lost when you were stuck */
+.lcost {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: center;
-  gap: 5px;
+  gap: 1px;
+  height: 8px;
 }
-.lad .lsp small {
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  min-width: 34px;
-  text-align: right;
+.lcost i,
+.lcost b {
+  height: 100%;
+  border-radius: 2px;
 }
+.lcost i {
+  background: color-mix(in srgb, var(--you) 45%, var(--cell));
+}
+.lcost b {
+  background: var(--warn);
+}
+/* a band on a scale (what moves your Focus) */
 .lbar {
   position: relative;
   flex: 1;
@@ -3944,18 +3877,6 @@ table.data th .sic {
   border-radius: 2px;
   background: var(--you);
 }
-.lad .lt {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.lad .lt.up {
-  color: var(--good);
-  font-weight: 700;
-}
-.lad .lt.down {
-  color: var(--warnText);
-  font-weight: 700;
-}
 table.data td.few {
   color: var(--mute);
 }
@@ -3972,18 +3893,12 @@ table.data td.few {
   gap: 4px 0;
 }
 /* What moves your Focus: each group's median and band on one shared axis, like the technique ladder */
-.frh,
 .frow,
 .frs {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 128px 34px;
   gap: 8px;
   align-items: center;
-}
-.frh {
-  font-size: 11px;
-  color: var(--mute);
-  margin: 8px 0 0;
 }
 .fgrp {
   font-size: 11px;
@@ -4053,9 +3968,6 @@ table.data td.few {
 }
 .heatmax {
   margin-left: 6px;
-}
-.frh span:nth-child(2) {
-  grid-column: 2 / 4;
 }
 .panelcard h3 .hval small {
   display: block;
@@ -4146,4 +4058,85 @@ table.data td.few {
 }
 .campbar.practice .cb-fill {
   background: var(--mute);
+}
+
+/* the character sheet (Curiosities): seven rows of five cells drawn as a board, its three regions with the boards' walls and
+   region tints; a row runs between two names, yours in ink */
+.character {
+  margin: 12px 0 4px;
+}
+.chrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(104px, 34%, 160px) minmax(0, 1fr);
+  gap: 9px;
+}
+.chend {
+  align-self: center;
+  padding: 5px 0;
+  text-align: right;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  color: var(--mute);
+}
+.chend.r {
+  text-align: left;
+}
+.chend b {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.chend small {
+  display: block;
+  font-size: 11.5px;
+}
+.chend.on b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.chcells {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  min-height: 38px;
+  border: solid var(--ink);
+  border-width: 0 2px;
+}
+.chregion:first-child .chrow:first-child .chcells {
+  border-top-width: 2px;
+}
+.chregion .chrow:last-child .chcells {
+  border-bottom-width: 2px;
+}
+.chcells i {
+  display: grid;
+  place-items: center;
+  border: solid var(--grid);
+  border-width: 0 0 1px 1px;
+}
+.chcells i:first-child {
+  border-left-width: 0;
+}
+.chregion .chrow:last-child .chcells i {
+  border-bottom-width: 0;
+}
+.chrow.rt0 .chcells {
+  background: var(--rt0);
+}
+.chrow.rt1 .chcells {
+  background: var(--rt1);
+}
+.chrow.rt2 .chcells {
+  background: var(--rt2);
+}
+.chcells u {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.chcells u.now {
+  background: var(--you);
+}
+.chcells u.all {
+  border: 2px solid var(--you);
 }

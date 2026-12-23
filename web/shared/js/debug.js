@@ -1,7 +1,7 @@
 // Debug notes: a short comment on a game, e.g. "the route analysis shows a board that never existed" or
 // "felt much harder than the grade". The note is stored in the game (field dbg) and comes along in the ordinary export.
 // A single game can also be copied as a "debug package" (game, moves, analysis, notes, build) that can be pasted into a
-// bug report. The buttons are small and grey, so they do not get in the way.
+// bug report. The buttons are small and grey, and there only with the debug tools on (Settings).
 const NOTE_AREAS = () => [
   ["route", tr("Route analysis")],
   ["grade", tr("Grading")],
@@ -9,11 +9,14 @@ const NOTE_AREAS = () => [
   ["other", tr("Other")],
 ];
 const noteLink = (area) =>
-  `<div class="notelinks"><button class="notelink" type="button" data-area="${area}">${tr("Debug note")}</button>` +
+  !settings.debug
+    ? ""
+    : `<div class="notelinks"><button class="notelink" type="button" data-area="${area}">${tr("Debug note")}</button>` +
   `<button class="notelink" type="button" data-copy="1">${tr("Copy debug packet")}</button></div>`;
 
-// Bind the small links in a sheet. g = the game (null = the one in progress), back = open the sheet again afterwards
+// Bind the small links in a sheet. g = the game (null = the one on the board), back = open the sheet again afterwards
 function bindNoteLinks(root, g, back) {
+  g = g || games.find((x) => x.id === meta.id) || null; // solved, but still on the board: its record has the notes now
   root.querySelectorAll(".notelink").forEach(
     (b) =>
       (b.onclick = () => {
@@ -77,7 +80,10 @@ function noteSheet(g, area = "other", back) {
         toast(tr("Note saved"));
         done();
       };
-      setTimeout(() => b.querySelector("#noteText").focus(), 320);
+      setTimeout(() => {
+        const box = b.querySelector("#noteText");
+        if (box) box.focus(); // not if the sheet has been closed meanwhile
+      }, 320);
     },
   );
 }
@@ -91,7 +97,7 @@ function debugPacket(g) {
     exported: new Date().toISOString(),
     lang: LANG,
     ua: navigator.userAgent,
-    settings: { liveErrors: settings.liveErrors, anyDigit: settings.anyDigit, confirm: settings.confirm, timer: settings.timer },
+    settings: { liveErrors: settings.liveErrors, anyDigit: settings.anyDigit, timer: settings.timer },
   };
   if (g) return Object.assign(base, { game: g });
   return Object.assign(base, {
@@ -198,10 +204,7 @@ function notesSheet() {
       (c.sent ? `<button class="secondary danger" type="button" id="nDel">${c.sent === 1 ? tr("Delete 1 copied note") : tr("Delete {n} copied notes", { n: c.sent })}</button>` : "") +
       `<button class="secondary" type="button" id="nClose">${tr("Close")}</button></div>`,
     (b) => {
-      const on = (id, f) => {
-        const x = b.querySelector("#" + id);
-        if (x) x.onclick = f;
-      };
+      const on = tapsIn(b);
       on("nNew", () => copy(true));
       on("nAll", () => copy(false));
       on("nDel", () => {

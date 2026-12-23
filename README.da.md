@@ -25,7 +25,7 @@ web/
     index.html, sw.js, manifest.webmanifest, icons/
     js/app.js        appens navn, version og hvor den fælles kode ligger
     js/game.js       spillets regler for den fælles kode: huse, naboer, tekster (GAME, boardModel)
-    js/engine.js     regioner, løser og generator (den vurderer med tutorens stige)
+    js/engine.js     regioner, løser og generator (oven på shared/js/kit.js)
     js/code.js       opgavekoder
     js/gradew.js     vægtene til sværhedsgraden (genereret, se nedenfor)
     js/guidedata.js  teknikguidens plader (genereret, se nedenfor)
@@ -37,13 +37,15 @@ web/
     js/icons.js    ikonerne (tools/look/gen.py skriver begge)
     js/data.js     dataregistret: hver gemt nøgle, dens eksport, fletning og nulstilling, og dataversionen
     js/lang/da.js  danske tekster (begge spil)
+    js/kit.js      det begge spils motorer og koder er bygget af: geometri, tilfældige tal, vurdering, en kodes kontrol
     js/tutor.js    den ene løser: hints, den billigste vej og generatorens stige; begge spil via boardModel
     js/grade.js    sværhedsgrad: indsats pr. skridt, top og mængde
     js/route.js    ruteanalyse af spillerens træk
     js/replay.js   gennemgang af et færdigt spil træk for træk, med det hint spillet ville have givet ved hvert
     js/chains.js   farverne: to overstregningstuscher til blyantsmærker og felter
     js/suppose.js  Antag: prøv et tal i et lag, du selv afslutter (holder ikke, behold, begge veje, forkast)
-    js/autopen.js  Autoblyant: blyantsmærkerne følger tallene på pladen (en kontakt i blyantens bjælke)
+    js/autopen.js  blyantens mærker: Autoblyant (de følger tallene på pladen, en kontakt i blyantens bjælke), hvad de
+                   udelukker (hints går ud fra det), og dem du selv fjerner (gemmes med trækkene)
     js/trytask.js  hvis-så, kæder og begge veje som forsøg at øve på: hvad der følger, hvad der strider, hvad begge tager
     js/traingen.js finder øvelsespositioner (kører i workeren); js/train.js træningen: sættene, trinene,
                    opgaverne, træningsskærmen
@@ -72,10 +74,23 @@ lag i `web/files.json`: identitet og tekster, spildata, den rene kerne (motor, t
 tjenester, skærme, opstart. Workeren indlæser kun de tre første. `python3 tools/files.py` skriver hver `index.html`s
 scriptliste, hver `sw.js` og hver `worker.js` ud fra den (`--check` melder en forskel), og værktøjerne indlæser de samme
 lag (`tools/lib/load.js`). `python3 tools/check.py` tjekker resten: oversættelser, genererede filer, dataregistret, den
-rene kerne og en kort kørsel af begge apps i en browser uden skærm; udgivelsen kører det, før den publicerer.
+rene kerne, testene og en kort kørsel af begge apps i en browser uden skærm; udgivelsen kører det, før den publicerer.
+
+**Testene** (`tools/test`) spiller begge apps i Node på deres egen side (`page.js`; `dom.js` gør appens HTML til elementer,
+der kan læses og trykkes på): hele spil løst med hintknappen og tilfældige tryk (`games.js`), enkelte situationer
+(`cases.js`), skærmene efter et spil (spillets side, ruteanalysen, Gå dit spil igennem: `after.js`) og dem omkring det (Ny
+opgave, tastaturet, hvorfor sværhedsgraden, træningens forsøg: `screens.js`), træning, tidsprøver, kampagne og spilletyper
+(`modes.js`), dine data gennem hver version, en import og et fuldt lager (`data.js`), hvad et bræt viser (`draw.js`), koder
+og generatorer (`kit.js`), kampagnen spillet bræt for bræt (`campaign.js`), statistikken læst af dens tabeller og
+diagrammer (`stats.js`), guiden til blyant og farver, Farver og Debug-noter (`tools.js`), forsiden med gæste- og testtilstand
+(`home.js`), indstillingerne med eksport, import og lager (`settings.js`), træning og tidsprøven spillet (`practice.js`, `trial.js`), og Kuriosa og karakterarket med opdigtede spil (`curios.js`, `character.js`).
+`node tools/test/cases.js suguru` kører en af dem. De siger, hvad spilleren ser, regnet ud fra brættet og aldrig med appens
+egne hjælpere (`look.js`). `speed.js` kører til sidst: det, spilleren venter på, hver ting mod en grænse, der følger
+computerens egen fart (`-v` viser alle tider).
 
 **Prøv lokalt:** `python3 -m http.server 8000 --directory web` og åbn `http://localhost:8000` (forsiden),
-`http://localhost:8000/suguru/` eller `http://localhost:8000/sudoku/`.
+`http://localhost:8000/suguru/` eller `http://localhost:8000/sudoku/`. Der er ingen offlinekopi på `localhost`, så en rettet fil
+ses med det samme; `http://127.0.0.1:8000` har en, som den udgivne app.
 
 **Hvad værktøjerne kræver:** `python3` og `node`. Til kørslen i en browser uden skærm i `tools/check.py` Playwright til
 Python (`pip install playwright`) og en Chrome eller Chromium: sæt `CHROME=/sti/til/chrome`, hav
@@ -83,15 +98,15 @@ Python (`pip install playwright`) og en Chrome eller Chromium: sæt `CHROME=/sti
 `java/` og til HoDoKu-tjekket (`tools/grade/hodoku/`; HoDoKus egen `hodoku.jar` er et program fra tredjepart, lokalt
 og ikke med i git).
 
-**Udgivelse:** `.github/workflows/pages.yml` udgiver `web/` til GitHub Pages ved hvert push til `main`.
+**Udgivelse:** `.github/workflows/pages.yml` udgiver `web/` til GitHub Pages ved hvert push til `main`, medmindre siden har andre filer under samme build (`tools/live.py`).
 Det kræver én indstilling: *Settings → Pages → Source: GitHub Actions*. De to apps gemmer spillene i browseren, pr.
 adresse, så kopien på Pages starter uden spil: importér en eksport dér (*Indstillinger → Data → Importér statistik*)
 for at få dem med.
 
 **Version:** begge apps har én version, buildet: datoen og et bogstav pr. udgivelse den dag (`2026-11-24c`). Det sættes
-ét sted, `web/shared/js/build.js`; ret det én gang ved hver udgivelse. Hver app registrerer sin service worker som
-`sw.js?b=<build>` og opkalder sit offlinelager efter buildet, så et nyt build henter en frisk kopi af alle filer og
-sletter den gamle. Indstillingerne viser buildet, og changeloggens overskrifter bruger det. Forsiden har ingen version:
+ét sted, `web/shared/js/build.js`; ret det én gang ved hver udgivelse, og kør så `python3 tools/files.py`, som skriver det ind
+i hver apps `sw.js`. Det er sådan, en telefon ser et nyt build: den gemmer alle dets filer ved siden af det gamle, eller ingen,
+og det nye tager over på forsiden (`takeBuild` i `home.js`). En side blander aldrig to builds. Indstillingerne viser buildet, og changeloggens overskrifter bruger det. Forsiden har ingen version:
 dens service worker henter altid den nyeste forside.
 
 ## Sprog

@@ -119,11 +119,11 @@ paritetstesten sammenligner dem skridt for skridt.
 
 ## Hvis-så: længden afgør, ikke slagsen
 
-De fire slags hvis-så (med ét tal, med enkle tal, begge veje, med teknikker) sammenlignes på indsats, ikke på slags.
+De fire slags hvis-så (med ét tal, med singler, begge veje, med teknikker) sammenlignes på indsats, ikke på slags.
 Hints, ruteanalysen og graden vælger det hvis-så med mindst indsats (`whatIfCost` i `tutor.js`, gradens led, som
 intet hjælpemiddel ændrer): genkendelse + længden af hele ræsonnementet (de skridt, det bygger på, antagelsen og
 kædens relevante skridt) + prisen pr. skridt + teknikkerne inde i kæden + hukommelse (`mem`). Et kort hvis-så med et par slår derfor et langt
-med enkle tal. Hvis-så med teknikker, der konkurrerer, søges kun med teknikker op til tripler indeni og kun så langt,
+med singler. Hvis-så med teknikker, der konkurrerer, søges kun med teknikker op til tripler indeni og kun så langt,
 at de kan blive kortere end det bedste andet. Et skridt i et hvis-så med teknikker, der giver en modstrid med det
 samme, tages først i de første tre skridt, så det korte ræsonnement findes.
 
@@ -136,9 +136,9 @@ spillede spil havde et hvis-så på seks skridt eller mere, to af dem med hints 
 Antag trækker halvdelen fra (`supCut` i grade.js).
 
 **De enkle træk (14. dec. 2026):** inde i et hvis-så er nabo-eliminering (Sudoku: låste kandidater) et enkelt træk ligesom
-de enkle tal, ikke en teknik. Hvis-så med enkle tal bruger den (`within` 2 i teknik-tabellen), den giver intet `inner`,
+singlerne, ikke en teknik. Hvis-så med singler bruger den (`within` 2 i teknik-tabellen), den giver intet `inner`,
 og et hvis-så er kun "med teknikker", når et par, en tripel eller en kæde bærer det, uanset hvilken søgning der fandt det
-(`tryTech` i `tutor.js`). Begge veje følger kun enkle tal.
+(`tryTech` i `tutor.js`). Begge veje følger kun singler.
 
 `inner` blev i nov. 2026 sænket fra 0,6 til 0,25: et par inde i et kort hvis-så må ikke koste mere end mange skridt.
 I ruteanalysen er de fire slags ét trin, når et træk sammenlignes med det letteste lige da.
@@ -233,7 +233,7 @@ Den har tre dele:
 ind i `SuguruGrade.java` (med `rank`, `harder`, `max` og resten skrevet i hånden ved siden af), også Sugurus navne og
 tekster med deres dansk fra `da.js`, så hæftet kalder en teknik det samme som appen. Reglen: **en kode er et
 navn, ikke en plads.** Ingen kode sammenligner koder som tal; den spørger tabellen: `TT.rank`, `TT.harder`, `TT.beyond`
-(sværere end de enkle tal), `TT.max`, `TT.list("train")`, `TT.family`, `TT.rung`, og `TT.num` for det tal, spilleren
+(sværere end singlerne), `TT.max`, `TT.list("train")`, `TT.family`, `TT.rung`, og `TT.num` for det tal, spilleren
 ser (enhedens plads i spillets rækkefølge). Gemte data (spil, øvelser, kampagne, træning) beholder koderne, så en ny
 enhed kræver ingen flytning af data. `python3 tools/check.py` holder det sådan, i apperne og i `java/src`.
 

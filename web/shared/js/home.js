@@ -1,7 +1,7 @@
 // The home screen: the main game first (continue, the daily puzzle, a new game), then the other ways to play one line each
-// (campaign, practice; the timed trial is a mode on New game), then statistics, guide and settings. Details live on their own screens (25 Nov. 2026):
-// the puzzle code and the rules are on New game. Guest mode starts here too (14 Dec. 2026; before, in Settings): it is for
-// handing over the phone, not a setting; the band that ends it is on every screen.
+// (campaign, practice; the timed trial is a mode on New game), then statistics, guide and settings. Details live on their
+// own screens (25 Nov. 2026): the puzzle code and the rules are on New game. Guest mode starts here too: it is for handing
+// over the phone, not a setting; the band that ends it is on every screen.
 
 function thumbSvg(p, ents, px = 64) {
   const S = 10,
@@ -33,59 +33,77 @@ function dailySpec(d = new Date()) {
   }
   return { rows: r, cols: c, level: l, seed: h % 1000000000, key };
 }
-function renderHome() {
-  const now = new Date(),
-    ds = dailySpec(now);
-  $("dailyDow").textContent = DOW[now.getDay()];
-  $("dailyDay").textContent = now.getDate();
-  $("campStat").textContent = campStat();
+// The daily puzzle's card
+function renderDaily(ds) {
   const done = games.find((g) => g.daily === ds.key && g.solved);
   const st = streaks();
-  const going = P && meta && meta.daily === ds.key && !solved;
-  // the daily's grade as everywhere else (17 Dec. 2026; before, always the band it is looked for on): once solved, the
-  // grade of how you played it; once made (in progress, or waiting in the cache), the puzzle's as your setting shows
-  // it; before that, the band it is looked for on
+  const g = gameIn(true),
+    on = g && g.meta.daily === ds.key ? g : null,
+    old = g && !on && wasTouched(g) ? g : null; // from another day, not finished
+  // the daily's grade as everywhere else: once solved, the grade of how you played it; once made (in progress, or waiting in
+  // the cache), the puzzle's as your setting shows it; before that, the band it is looked for on
   const cached = store.get("daily", null),
-    made = going ? P : cached && cached.key === ds.key && cached.puzzle ? cached.puzzle : null;
+    made = on ? on.puzzle : cached && cached.key === ds.key && cached.puzzle ? cached.puzzle : null;
   $("dailyTitle").textContent = BAND[done ? gBand(done) : made ? pBand(made) : ds.level] + " · " + ds.cols + "×" + ds.rows;
   $("dailySub").innerHTML = done
     ? `<span class="badge ok">✓ ${tr("Solved in {time}", { time: fmt(done.ms) })}</span>` +
-      (st.current > 1 ? " &nbsp;" + tr("{n} days in a row", { n: st.current }) : "")
-    : going
-      ? tr("In progress") + " · " + fmt(elapsed())
-      : st.current
-        ? st.current === 1
-          ? tr("1 day in a row")
-          : tr("{n} days in a row", { n: st.current })
-        : "";
+      (st.current > 1 ? " &nbsp;" + tr("Played {n} days in a row", { n: st.current }) : "")
+    : on
+      ? tr("In progress") + " · " + fmt(on.elapsed)
+      : old
+      ? esc(tr("From {day}: in progress", { day: dailyDay(old.meta.daily) })) + " · " + fmt(old.elapsed)
+      : !st.current
+        ? ""
+        : st.current === 1
+          ? tr("Played 1 day in a row")
+          : tr("Played {n} days in a row", { n: st.current });
   $("dailySub").hidden = !$("dailySub").innerHTML;
   // solved: the game's seal, as on its solved page, where the arrow was
   $("dailySeal").innerHTML = done ? sealHtml(done.seal, { plain: true }) : "";
   $("dailySeal").hidden = !done;
   $("dailyChev").toggleAttribute("hidden", !!done);
-  // a training board is not a puzzle to go on with: it waits under Practice (train.js)
-  const cont = P && !solved && meta && !(meta.daily === ds.key) && !meta.train;
-  $("contCard").hidden = !cont;
-  if (cont) {
-    const empty = P.givens.filter((g) => !g).length,
-      filled = entries.filter(Boolean).length;
-    $("contThumb").innerHTML = thumbSvg(P, entries);
-    $("contTitle").textContent = BAND[pBand(P)] + " " + levelValue(P) + " · " + P.cols + "×" + P.rows;
+}
+// Your own game to go on with (a training board waits under Practice, train.js)
+function renderContinue() {
+  const g = gameIn(false);
+  $("contCard").hidden = !g;
+  if (g) {
+    const p = g.puzzle;
+    $("contThumb").innerHTML = thumbSvg(p, g.entries);
+    $("contTitle").textContent = BAND[pBand(p)] + " " + levelValue(p) + " · " + p.cols + "×" + p.rows;
     // what kind of game it is, as over the board (board.js)
     $("contSub").textContent =
-      (gameSubText() ? gameSubText() + " · " : "") +
-      fmt(elapsed()) +
+      (gameSubText(g.meta) ? gameSubText(g.meta) + " · " : "") +
+      fmt(g.elapsed) +
       " · " +
-      Math.round((100 * filled) / Math.max(1, empty)) +
+      pctFilled(g) +
       " % " +
       tr("filled in") +
-      (meta.hints ? " · " + (meta.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: meta.hints })) : "");
+      (g.meta.hints ? " · " + (g.meta.hints === 1 ? tr("1 hint") : tr("{n} hints", { n: g.meta.hints })) : "");
   }
+}
+// A new build that is stored and ready (sw.js) takes over here, on the home screen, and the page loads again (main.js). Not
+// under an open sheet, while a puzzle is being made, or before the last game's analysis is saved
+let SW_REG = null; // the service worker's registration (main.js)
+function takeBuild() {
+  if (!SW_REG || !SW_REG.waiting || !SW_REG.active || view !== "home" || !isLive()) return;
+  if (!$("sheet").hidden || !$("busy").hidden || saveSoonT || routeQ.length) return;
+  SW_REG.waiting.postMessage("go");
+}
+function renderHome() {
+  takeBuild();
+  const now = new Date(),
+    ds = dailySpec(now);
+  $("dailyDow").textContent = DOW[now.getDay()];
+  $("dailyDay").textContent = now.getDate();
+  $("campStat").textContent = campStat();
+  renderDaily(ds);
+  renderContinue();
   $("installCard").hidden = !(IOS && !STANDALONE && !FRAMED && !settings.installHidden);
   // practice shows up once you have played a game: what to practise next (statui.js whatToPractise)
   const tw = trainWaits();
   $("practiceRow").hidden = !games.length && !tw;
-  if (!$("practiceRow").hidden) $("practiceStat").textContent = tw || practiceName(practiceSuggest().L);
+  if (!$("practiceRow").hidden) $("practiceStat").textContent = tw || practiceName(whatToPractise().L);
   $("guestRow").hidden = GUEST || TEST;
 }
 $("installX").onclick = () => {
@@ -97,7 +115,7 @@ $("homeNew").onclick = () => go("new");
 $("homeStats").onclick = () => go("stats");
 $("homeSettings").onclick = () => go("settings");
 if ($("homeGuide")) $("homeGuide").onclick = () => openGuide(null);
-$("contCard").onclick = () => go("game");
+$("contCard").onclick = () => goOn(gameIn(false));
 $("dailyCard").onclick = () => startDaily();
 $("campCard").onclick = () => go("camp");
 $("practiceRow").onclick = () => go("practice");
@@ -109,7 +127,7 @@ $("codeForm").addEventListener("submit", (e) => {
     $("codeInput").focus();
     return;
   }
-  replaceGame(() => {
+  beginGame(() => {
     if (importCode(text)) $("codeInput").value = "";
   });
 });

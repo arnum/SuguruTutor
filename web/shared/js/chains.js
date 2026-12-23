@@ -1,5 +1,4 @@
-// The colours (7 Dec. 2026; before, "Chains" with four tools: colour A, colour B, strong and weak links): two
-// highlighters, nothing more. A colour means what you say it means, so the app adds no logic to it.
+// The colours: two highlighters, nothing more. A colour means what you say it means, so the app adds no logic to it.
 //   With Colours on, choose a number on the pad: its marks stand out, and a tap anywhere in a cell cycles that number
 //   there: no colour → A → B → no colour. With no number chosen the tap is for the cell itself. A on a mark is a disc, B a
 //   square; on a cell, a frame.
@@ -8,7 +7,7 @@
 //   there the number always comes from the pad (14 Dec. 2026; before, the nearest mark was taken, or the cell).
 //   The links went (decided 3 Dec. 2026): they made the tool hard to use. Saved games with links drop them.
 // Colours are not pencil (they do no work, so the game keeps the grade without pencil): they are counted on their own
-// (meta.col, the aid "colours", core.js aidOf). A timed trial has none. Hidden while a hint is shown, saved with the
+// (meta.col, the aid "colours", grade.js AIDS). A timed trial has none. Hidden while a hint is shown, saved with the
 // game, undone with Undo. With the pencil's help on (settings), a placed number takes its colour off the marks it removes.
 
 let chainTool = null, // null (off) | "" (on)
@@ -25,7 +24,7 @@ function chainLoad(saved) {
 }
 const chainSnapshot = () => ({ col: Object.assign({}, chainState.col) });
 function chainRestore(s) {
-  if (s) chainState = { col: s.col || {} };
+  chainState = { col: Object.assign({}, s && s.col) };
 }
 // a number placed: with the pencil's help on, its marks go from the cells around it, and so do their colours
 function chainPlaced(cell, d) {
@@ -43,6 +42,7 @@ function chainClearAll() {
 // ---------- Input
 function chainToggle() {
   if (solved || (meta && meta.trial)) return;
+  setMsg("", "");
   if (chainOn()) chainTool = null;
   else {
     if (typeof supArmed !== "undefined" && supArmed) supArm(false);
@@ -88,7 +88,7 @@ function chainMarkAt(cell, e) {
 }
 function chainTap(cell, e) {
   if (solved) return;
-  if (value(cell) && chainD) return setMsg(tr("Colours go on the pencil marks of empty cells, or on the cells themselves."), "warn");
+  if (value(cell) && chainD) return setMsg(tr("Colours go on marks, or on the cells themselves."), "warn");
   const d = value(cell) ? 0 : chainD ? (chainD <= digitMax(cell) ? chainD : -1) : chainMarkAt(cell, e);
   if (d < 0) return setMsg(tr("This cell cannot be {v}.", { v: chainD }), "warn");
   const k = chainKey(cell, d),
@@ -98,7 +98,7 @@ function chainTap(cell, e) {
     chainState.col[k] = next;
     meta.col = (meta.col || 0) + 1;
   } else delete chainState.col[k];
-  setMsg(d || !notes[cell] || chainMarksFit(e) ? "" : tr("The cell itself got the colour. To colour a number in it, choose the number first."), "");
+  setMsg(d || !notes[cell] || chainMarksFit(e) ? "" : tr("The cell is coloured. For a number, choose it first."), "");
   chainChanged();
 }
 function chainChanged() {

@@ -149,7 +149,7 @@
   {
    "name": "warn",
    "layer": "page",
-   "means": "needs attention: slower than your normal, below the band, a warning (an orange, apart from the stamp's red-orange and the errors' red)",
+   "means": "needs attention: slower than your normal, below its range, a warning (an orange, apart from the stamp's red-orange and the errors' red)",
    "light": "#c17924",
    "dark": "#f7ab5d",
    "mark": true
@@ -610,6 +610,13 @@
     "bånd"
    ],
    "means": "the grade's whole part, with a band word"
+  },
+  {
+   "en": "range",
+   "da": [
+    "spænd"
+   ],
+   "means": "how sure a number is: from where to where it may lie (5.9–7.1)"
   },
   {
    "en": "step",

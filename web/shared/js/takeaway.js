@@ -1,13 +1,12 @@
 // After the game: what you did well, and up to three moments worth a second look, each shown on a board straight away
 // (afterGameHtml). A moment is an overlooked easy number, a long search while easy numbers were ready, or an error. What
-// counts as quick, a long search or being away is the move judgement's (route.js judgeMoves), not this file's.
+// counts as quick, a long search or being away is the move judgement's (route.js), not this file's.
 
 // What to look for when you overlooked a technique is the technique table's tip (TT.tip).
 
 function takeaway(g) {
   if (!g || !g.moves || !g.moves.length) return null;
-  const list = g.moves;
-  markErrors(list);
+  const list = judgedMoves(g); // with the marks errors have, and stuck and quick
   const r = g.route || routeSummary(list);
   const nm = (c) => "abcdefghij"[c % g.cols] + (Math.floor(c / g.cols) + 1);
   const primary = list.map((m, i) => Object.assign({ i }, m)).filter((m) => m.cls === "wrong" && !m.follow && !m.slip);
@@ -17,7 +16,7 @@ function takeaway(g) {
     noErrSaid = false;
   const fast = list
     .map((m, i) => Object.assign({ i }, m))
-    .filter((m) => judged(m) && m.quick && m.dt >= 1000)
+    .filter((m) => !smImprovised(g) && judged(m) && m.quick && m.dt >= 1000)
     .sort((a, b) => TT.order(moveLevel(b), moveLevel(a)) || a.dt - b.dt)[0];
   const pct = r.n ? Math.round((100 * r.easy) / r.n) : 0;
   // without a board beside it: no cell names (3 Dec. 2026), unless you asked for them
@@ -101,11 +100,8 @@ function takeaway(g) {
   return { good, learn: moments[0] || null, moments };
 }
 
-// Advice for a long search while several easy numbers were ready: the advice for the easiest of them, otherwise the general one
-function lapseTip(g, i) {
-  return lapseInfo(g, i).tip;
-}
-// The same, with the cell of the example (so two moments about the same number are not both shown)
+// Advice for a long search while several easy numbers were ready (tip): the advice for the easiest of them, otherwise the
+// general one; with the cell of the example (so two moments about the same number are not both shown)
 function lapseInfo(g, i) {
   const P2 = g.code ? routePuzzle(g) : null;
   if (!P2) return { tip: GAME.stuckTip };
@@ -129,22 +125,19 @@ const momentSwitch = (mode, L) =>
     err: [tr("What you placed"), tr("The right number")],
   })[mode] || null;
 // ---------- The solved page's one thing to say (7 Dec. 2026: quiet unless there is something to say; before, the same
-// report after every game, noise after a couple of games). Worth saying: a pattern you missed that cost real time (a
-// lesson or a long search while easy numbers were ready, QUIET_COST seconds or more), and your first find of a technique
-// beyond the singles without help. An error is not, by itself: usually a slip. More is one tap away (the route analysis,
-// Go through your game).
-// 45 s since 16 Dec. 2026: at 30 s it spoke after 44 of your 89 games since 7 Dec. (49 %); at 45 s, 19 (21 %), the aim being
-// about one game in five
-const QUIET_COST = 45;
+// report after every game, noise after a couple of games). Worth saying is what you cannot know yourself: a number that was
+// waiting while you did something else, and your first find of a technique beyond the singles without help. Not a long
+// search for the number you then found (you felt that one; the route analysis and the technique list have it), nor an error
+// (usually a slip). On the 96 games since 7 Dec. it speaks after 20, the aim being about one in five. More is one tap away.
 // Your first find of a technique without help: the earliest such move in this game whose technique no earlier game had
-// (found or met: the moves, or for older games their summary)
+// (found or met: the moves, or for older games their summary). A lucky guess is no find: no improvised game has one
 function firstFind(g) {
-  if (!g.moves) return null;
+  if (!g.moves || smImprovised(g)) return null;
   const found = g.moves.map((m, i) => [m, i]).filter(([m]) => judged(m) && m.cls !== "wrong" && m.cls !== "guess" && TT.beyond(moveLevel(m)) && moveLevel(m) !== TT.GUESS);
   if (!found.length) return null;
   const met = new Set();
   for (const x of games) {
-    if (x.id === g.id || !(x.end < g.end)) continue;
+    if (x.id === g.id || !(x.end < g.end) || smImprovised(x)) continue;
     if (x.moves) x.moves.forEach((m) => m.cls !== "wrong" && moveLevel(m) && met.add(moveLevel(m)));
     else ((x.route && x.route.ctx) || []).forEach((c) => met.add(c[0]));
   }
@@ -154,11 +147,14 @@ function firstFind(g) {
 function quietNote(g) {
   const t = takeaway(g);
   if (!t) return null;
-  const miss = t.moments.find((m) => m.mode !== "err" && m.cost >= QUIET_COST) || null,
+  const miss = t.moments.find((m) => m.mode === "cmp") || null, // your move against the number that was waiting
     first = firstFind(g);
   return miss || first ? { miss, first } : null;
 }
 function quietHtml(g) {
+  // an improvised game: what it does not count in; what was waiting or found on the way says nothing there
+  const im = improvisedHtml(g);
+  if (im) return `<div class="quiet"><p class="qfirst">${im}</p></div>`;
   const q = quietNote(g);
   if (!q) return "";
   let s = "";
@@ -245,6 +241,27 @@ function bindAfterGame(root, g) {
   };
   box.querySelectorAll(".mpager button").forEach((b) => (b.onclick = () => go2(+b.dataset.step)));
   setTimeout(() => draw(ms[0]), 30);
+}
+// The sheet after a campaign board or a timed trial: its moments, the route line, See board and Home (again: opens the sheet
+// again, on the way back). Returns on(id, f) for the buttons of its own
+function resultTaps(sheet, rec, again, onward = {}) {
+  if (rec.moves && !rec.routePending) bindAfterGame(sheet, rec);
+  const on = tapsIn(sheet);
+  on("routeLine", () => {
+    if (!rec.moves) return;
+    closeSheet();
+    setTimeout(() => showRoute(rec, again), 280);
+  });
+  on("sFinal", () => showFinal(rec, again));
+  on("sHome", () => {
+    closeSheet();
+    go("home", { back: true });
+  });
+  for (const id in onward)
+    on(id, () => {
+      closeSheet();
+      onward[id]();
+    });
 }
 
 // Why was the number wrong? From the board just before: did it break a rule (the game's ruleBreak in js/game.js), or was

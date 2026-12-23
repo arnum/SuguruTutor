@@ -1,6 +1,8 @@
 // Loading a puzzle, saving games in progress and finished games, and puzzle codes.
 
 function loadPuzzle(p, saved, opts = {}) {
+  if (!saved) makeRoom(!!opts.daily); // (newgame.js)
+  doneSheet = null;
   P = p;
   paused = false;
   G = E.makeGeometry(p.rows, p.cols);
@@ -22,12 +24,11 @@ function loadPuzzle(p, saved, opts = {}) {
   notes = saved ? saved.notes : new Array(n).fill(0);
   chainLoad(saved && saved.chain); // the colours (chains.js)
   supLoad(saved && saved.sup); // a Suppose in progress (suppose.js)
-  undoStack = [];
+  undoStack = (saved && saved.undo) || [];
   selected = -1;
   reveal = false;
   checked = false;
   hintCell = -1;
-  pendingOverwrite = null;
   noteMode = false;
   solved = saved ? !!saved.solved : false;
   clockAcc = saved ? saved.elapsed : 0;
@@ -60,9 +61,15 @@ function loadPuzzle(p, saved, opts = {}) {
   renderHint();
   saveCurrent();
 }
+// The game in progress as it is kept: in the storage, and by an artifact when it is reloaded (main.js)
+const currentGame = () => ({ v: DATA_V, puzzle: P, entries, notes, chain: chainEmpty() ? undefined : chainState, autoX: autoSave(), sup: supSave(), elapsed: elapsed(), solved, meta, stop: clockStop || undefined, undo: solved ? undefined : undoStack.slice(-UNDO_KEPT) });
+// Another game waits from now on (newgame.js): stored in one with the board, or a full storage could lose one of them. Until there
+// is room the storage has both as they last were
+let waitNext = null; // { game }
 function saveCurrent() {
   if (!P) return;
-  store.set("current", { puzzle: P, entries, notes, chain: chainEmpty() ? undefined : chainState, autoX: autoSave(), sup: supSave(), elapsed: elapsed(), solved, meta, stop: clockStop || undefined });
+  if (!waitNext) store.set("current", currentGame());
+  else if (store.setAll({ waits: waitNext.game, current: currentGame() })) waitNext = null;
 }
 function recordGame(won) {
   if (!P || !meta) return;
@@ -79,7 +86,7 @@ function recordGame(won) {
     scale: 2,
     fit: GW.fit,
     pen: meta.pen || 0, // number of pencil notes written in the game (0 = played without pencil)
-    col: meta.col || undefined, // colours put on (chains.js): the aid "colours" (core.js aidOf)
+    col: meta.col || undefined, // colours put on (chains.js): the aid "colours" (grade.js AIDS)
     sups: meta.sups || undefined, // times Suppose was used (suppose.js): the aid "Suppose"
     auto: meta.auto || undefined, // Autopencil was on (autopen.js): its own aid on the record, counted as the pencil
     penOn: noPen() || meta.trial ? undefined : 1, // the setting "with pencil": the game counts as with pencil, notes or not
@@ -100,6 +107,9 @@ function recordGame(won) {
     filled: entries.filter(Boolean).length,
     empty: P.givens.filter((g) => !g).length,
   };
+  // The moves as they were played, stored with the game at once: the route analysis is made from them, now or, if the app is
+  // closed first, at the next start (analysis.js startRoute). Not of a board you left, nor in training
+  if ((won || meta.camp || meta.trial) && !meta.train && meta.moves.some((m) => m.v && !m.u && !m.h)) rec.raw = meta.moves.slice();
   // a timed trial board is kept by the trials, not in the statistics
   if (meta.trial) {
     if (meta.trialDone) return null;
@@ -163,6 +173,6 @@ function importCode(text, opts = {}) {
   }
   loadPuzzle(p, null, opts);
   go("game");
-  setMsg(opts.replay ? tr("The same puzzle again. Good luck!") : tr("The puzzle was loaded from the code. Hints work as usual."), "good");
+  toast(opts.replay ? tr("The same puzzle again. Good luck!") : tr("The puzzle was loaded from the code."));
   return true;
 }

@@ -1,7 +1,7 @@
 // Statistics: tabs, key figures, activity and latest games. The indices, Skill, Focus and Debug are in statui.js.
 
-function streaks() {
-  const days = new Set(games.filter((g) => g.solved).map((g) => g.day));
+function streaks(list = games) {
+  const days = new Set(list.filter((g) => g.solved).map((g) => g.day));
   const d = new Date();
   d.setHours(12, 0, 0, 0);
   if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
@@ -22,26 +22,32 @@ function streaks() {
   }
   return { current, best, days };
 }
-// 4×4 is a game of its own in the statistics (core.js): a switch at the top picks which games everything is drawn from
-// The statistics, one tab at a time (2 Dec. 2026: only the open tab is drawn; before, all five were built on every
-// change). The 4×4 games are a game of their own (core.js): the Games tab has a filter for them; the other tabs are
-// about the games from 5×5 up, which the statistics model learns from. Debug is a tab only with the setting on.
+// 4×4 is a game of its own in the statistics (core.js): a switch at the top picks which games everything is drawn from The
+// statistics, one tab at a time (2 Dec. 2026: only the open tab is drawn). The 4×4 games are a game of their own (core.js):
+// the Games tab has a filter for them; the other tabs are about the games from 5×5 up, which the statistics model learns
+// from. What you have played is counted with them all (Overview; 22 Dec. 2026). Debug is a tab only with the setting on.
 function statTabs() {
   return [
     ["overblik", tr("Overview"), statOverview],
-    ["skill", tr("Skill"), statSkillTab],
+    ["skill", smFitted() ? tr("Skill") : tr("Techniques"), statSkillTab],
     ["fokus", tr("Focus"), focusPanelNew],
     ["opgaver", tr("Games"), statGamesTab],
     ["kuriosa", tr("Curiosities"), curioPanel],
   ].concat(settings.debug ? [["debug", tr("Debug"), () => debugPanel() + ratingPanel()]] : []);
+}
+// A tab with nothing to show yet: how many games it takes (Focus: the first ones are its usual)
+function emptyTab(k) {
+  const n = { fokus: SM.FOCUS_MIN + FOCUS_GAMES, kuriosa: CU_GAMES }[k],
+    z = SIZES.find((x) => x.r * x.c > 16);
+  return n ? tr("Shows after {n} games on {size} or larger.", { n, size: z.c + "×" + z.r }) : tr("This fills in as you play more games.");
 }
 function renderStats() {
   const body = $("statsBody");
   if (!games.length) {
     body.innerHTML =
       `<div class="empty"><div class="stamp" aria-hidden="true">数</div><p><b>${tr("No games yet.")}</b><br>${tr("Solve your first puzzle and your statistics will show up here.")}</p>` +
-      `<button class="primary" type="button" id="stFirst">${tr("Start today's puzzle")}</button></div>`;
-    $("stFirst").onclick = startDaily;
+      `<button class="primary" type="button" id="stFirst">${tr("New game")}</button></div>`;
+    $("stFirst").onclick = () => go("new");
     return;
   }
   const tabs = statTabs();
@@ -52,7 +58,7 @@ function renderStats() {
     `<div class="seg" id="statTabs" role="tablist">` +
     tabs.map(([k, t]) => `<button type="button" role="tab" data-k="${k}" aria-pressed="${k === ui.statsTab}">${t}</button>`).join("") +
     `</div>` +
-    (html || `<div class="panelcard"><p class="sub">${tr("This fills in as you play more games.")}</p></div>`); // a tab with nothing to show yet
+    (html || `<div class="panelcard"><p class="sub">${emptyTab(ui.statsTab)}</p></div>`);
   foldLong(body);
   const open = (k) => {
     ui.statsTab = k;
@@ -96,11 +102,12 @@ function renderStats() {
 }
 // Overview: the counts, the three indices and the activity
 function statOverview() {
-  const won = games.filter((g) => g.solved);
-  const st = streaks();
+  const all = games,
+    won = all.filter((g) => g.solved);
+  const st = streaks(all);
   const clean = won.filter((g) => !g.hints).length;
-  const totalMs = games.reduce((a, g) => a + g.ms, 0);
-  const finished = games.length;
+  const totalMs = all.reduce((a, g) => a + g.ms, 0);
+  const finished = all.length;
   // Total time in small units: "3 h 12 min"
   const totMin = Math.round(totalMs / 60000),
     unit = (u) => `<small style="display:inline;font-size:15px"> ${u} </small>`;
@@ -110,18 +117,17 @@ function statOverview() {
     <div class="kpi"><b>${won.length}</b><span>${tr("Puzzles solved")}</span><small>${finished > won.length ? tr("{n} given up", { n: finished - won.length }) : tr("none given up")}</small></div>
     <div class="kpi"><b>${st.current}</b><span>${st.current === 1 ? tr("Day in a row") : tr("Days in a row")}</span><small>${st.best === 1 ? tr("Record: 1 day") : tr("Record: {n} days", { n: st.best })}</small></div>
     <div class="kpi"><b>${won.length ? Math.round((100 * clean) / won.length) : 0} %</b><span>${tr("Without hints")}</span><small>${tr("{a} of {b} solved", { a: clean, b: won.length })}</small></div>
-    <div class="kpi"><b>${totalTxt}</b><span>${tr("Total time")}</span><small>${won.length ? tr("average {time} per puzzle", { time: fmt(won.reduce((a, g) => a + g.ms, 0) / won.length) }) : ""}</small></div>
+    <div class="kpi"><b>${totalTxt}</b><span>${tr("Total time")}</span><small>${tr("all sizes")}</small></div>
   </div>` +
     statIndicesHtml() +
-    statSkillLine() +
     `<div class="panelcard"><h3>${tr("Activity")}</h3><p>${tr("Puzzles solved per day.")}</p>${heatmap(won)}</div>`
   );
 }
-// Skill: the level, the techniques, practice, the hints and the time
+// Skill: the level, the techniques, practice and the hints
 function statSkillTab() {
   let html = skillPanel() + trainPanel();
   const tc = new Array(TECHS.methods.length).fill(0);
-  games.forEach((g) => (g.hintTechs || []).forEach((t) => tc[t]++));
+  ownGames().forEach((g) => (g.hintTechs || []).forEach((t) => tc[t]++));
   const totalHints = tc.reduce((a, b) => a + b, 0);
   if (totalHints) {
     // per technique (a unit), named as everywhere: the technique's name, not the method's
@@ -141,12 +147,13 @@ function statSkillTab() {
         .join("") +
       `</div>`;
   }
-  return html + timePanel();
+  return html;
 }
 // Games: the filter for 4×4 (when there are any), then the weeks, the grades and the route, and the games themselves
 function statGamesScoped() {
   const hasMicro = SIZES.some((x) => x.r * x.c <= 16) && games.some(isMicro);
   if (!hasMicro || ui.statScope !== "micro") ui.statScope = "main";
+  if (hasMicro && games.every(isMicro)) ui.statScope = "micro"; // nothing under the other
   const filter = hasMicro
     ? `<div class="seg scopeseg" id="statScope" role="group" aria-label="${esc(tr("Which games"))}">` +
       [
@@ -160,9 +167,10 @@ function statGamesScoped() {
   return filter + withScope(ui.statScope, statGamesTab);
 }
 function statGamesTab() {
-  const won = games.filter((g) => g.solved),
+  const own = ownGames(),
+    won = own.filter((g) => g.solved),
     last = won.slice(-30),
-    recent = games.slice(-15).reverse();
+    recent = own.slice(-15).reverse();
   return (
     weeksHtml() +
     (last.length >= 2 ? `<div class="panelcard"><h3>${tr("Difficulty over time")}</h3>${aidFilterHtml(won)}${aidFiltered(won).length ? trendChart(aidFiltered(won).slice(-30)) : `<p class="sub">${tr("No solved games with this aid yet.")}</p>`}</div>` : "") +
@@ -218,7 +226,7 @@ function bindGameRows(root, before) {
               title: tr("Play again?"),
               text: tr("The same puzzle from the start. It counts as a new game."),
               ok: tr("Play again"),
-              onOk: () => replaceGame(() => importCode(b.dataset.code, { replay: true })),
+              onOk: () => beginGame(() => importCode(b.dataset.code, { replay: true })),
             });
         };
         if (before) before(open);
@@ -336,7 +344,8 @@ function trendChart(list) {
   return s;
 }
 // Long explanations fold away, so the numbers and findings come first:
-// - notes on how something is measured (.caveat; neighbouring notes together) go behind "How it's measured"
+// - notes on how to read something (.caveat; neighbouring notes together) go behind "How to read it"
+// - what a card found (.found) is never folded
 // - a long introduction keeps its first sentence; the rest is behind "More"
 // Short texts, findings and empty-state notes stay as they are. Works on the finished DOM, so it covers every panel and
 // both languages; the elements are moved, not copied, so ids and handlers keep working.
@@ -354,7 +363,7 @@ function foldLong(root) {
     if (group.reduce((a, x) => a + len(x), 0) <= FOLD_AT) return;
     const d = document.createElement("details");
     d.className = "fold how";
-    d.innerHTML = `<summary>${tr("How it's measured")}</summary>`;
+    d.innerHTML = `<summary>${tr("How to read it")}</summary>`;
     p.parentNode.insertBefore(d, p);
     group.forEach((x) => d.appendChild(x));
   });

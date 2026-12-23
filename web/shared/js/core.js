@@ -3,18 +3,16 @@
 const E = engineFactory();
 // The game's sizes are in its js/game.js; each technique's names and texts in the technique table (TT, gradew.js).
 const BAND = ["", tr("Beginner"), tr("Easy"), tr("Medium"), tr("Hard"), tr("Very hard"), tr("Expert"), tr("Master"), tr("Extreme"), tr("Diabolical")];
-const bandOf = (v) => Math.min(9, Math.max(1, Math.floor(+v || 1)));
 // Two grades for a puzzle: without pencil (the default) and with pencil (gradeOf in grade.js reads them). In the settings
 // you choose which one you see and get new puzzles by. For a played game, the grade that matches how it was played is used
 // (see gradeFor).
 const noPen = () => settings.pencil !== "med";
-// The pencil's help (a setting since 7 Dec. 2026; before, always on): placing a number takes it from the pencil marks of
-// the cells around it. Off, the pencil is just a pencil.
+// The pencil's help (a setting since 7 Dec. 2026): placing a number takes it from the pencil marks of the cells around it.
+// Off, the pencil is just a pencil.
 const penHelp = () => settings.penHelp !== false;
-// The grade shown for the game in progress: as the setting. Nothing switches during play (since 2 Dec. 2026; before, the
-// heading switched to the grade with pencil at the third note; what the pencil does to the grade is on its button,
-// penStake): whether the game counts as with pencil is settled when it
-// ends (gradeFor). With the setting "with pencil" a game counts as with pencil from the start (decided 25 Nov. 2026).
+// The grade shown for the game in progress: as the setting. Nothing switches during play: whether the game counts as with
+// pencil is settled when it ends (gradeFor). With the setting "with pencil" a game counts as with pencil from the start
+// (decided 25 Nov. 2026).
 const gamePen = () => (typeof meta !== "undefined" && meta && meta.trial ? false : !noPen());
 const showNoPenTrial = () => typeof meta !== "undefined" && meta && meta.trial; // a timed trial has no pencil
 const showNoPen = () => !!showNoPenTrial() || (noPen() && !gamePen());
@@ -40,7 +38,6 @@ function penStake() {
 const aidName = (a) => AIDS[a].name;
 // "with pencil" beside a game's grade (nothing without an aid; a hint is said by its own count)
 const aidText = (g) => AIDS[aidTools(g)].with;
-const gBand = (g) => bandOf(gradeFor(g));
 const KINDS = [
   ["alle", tr("All"), tr("mixed")],
   ["kort", tr("Short and sharp"), tr("few heavy moves")],
@@ -69,7 +66,6 @@ const DAILY = GAME.daily || [
   [7, 7, 5],
 ];
 const DOW = [tr("Sun"), tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat")];
-const DOW_LONG = [tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")];
 const $ = (id) => document.getElementById(id);
 const svg = $("grid");
 const FRAMED = (() => {
@@ -118,11 +114,11 @@ function guestTouch() {
   if (GUEST) store.set("guest", { on: true, last: Date.now() });
 }
 const settings = Object.assign(
-  { theme: "system", timer: true, same: true, peers: true, confirm: true, installHidden: false, debug: false, penHelp: true },
+  { theme: "system", timer: true, same: true, peers: true, installHidden: false, debug: false, penHelp: true },
   GAME.settings || {}, // the game's own defaults (Sudoku: the grade with pencil)
   store.get("settings", {}),
 );
-const ui = Object.assign({ sizeIdx: 1, level: 3, nuance: "alle", maxRegion: 5, must: 0, scale: 2, kind: "alle", mode: "manual" }, GAME.ui || {}, store.get("ui", {}));
+const ui = Object.assign({ sizeIdx: 1, level: 3, nuance: "alle", maxRegion: 5, must: 0, scale: 2, kind: "alle", mode: store.get("ui", null) ? "manual" : "relax" }, GAME.ui || {}, store.get("ui", {})); // (a new player starts in Relax: it picks the grade)
 // The chosen size is kept by its dimensions (ui.size, "rows x cols") since 27 Nov. 2026, so a size added to a game's list
 // cannot change it; ui.sizeIdx is its place in this version's list. Before, only the place was kept.
 if (!ui.size) {
@@ -156,23 +152,30 @@ let ARCH_N = 0, // number of games in the archive (the first ARCH_N in games)
   ARCH_LEN = 0; // the archive's size in characters
 function loadGames() {
   let arch = [];
-  try {
-    const raw = store.getText("archive");
-    if (raw) {
-      const txt = LZ.unpack(raw);
-      if (txt) arch = JSON.parse(txt);
+  const raw = store.getText("archive");
+  if (raw)
+    try {
+      arch = JSON.parse(LZ.unpack(raw));
+      if (!Array.isArray(arch)) throw new Error("not a list of games");
+      arch = soundGames(arch);
       ARCH_LEN = raw.length;
+    } catch (e) {
+      arch = [];
+      store.putAside("archive");
     }
-  } catch (e) {
-    arch = [];
-  }
-  const recent = store.get("history", []);
+  const recent = soundGames(store.get("history", []));
   const ids = new Set(recent.map((g) => g.id));
   arch = arch.filter((g) => !ids.has(g.id)); // a game that is in both places (an interrupted move) is counted only once
   arch.forEach((g) => (g.arc = 1));
   ARCH_N = arch.length;
   return arch.concat(recent);
 }
+let fullSaid = false;
+STORE_SAYS = () => {
+  // (a moment later: the scripts may still be loading)
+  if (!fullSaid) setTimeout(() => toast(tr("Not everything could be saved: the storage is full. See Storage in the settings.")), 0);
+  fullSaid = true; // once
+};
 let games = loadGames();
 // A compact copy of a game for the archive
 // A debug note not copied yet (to Claude): its game keeps its moves until it is
@@ -188,6 +191,7 @@ function archForm(g) {
   const o = Object.assign({}, g);
   if (!hasNewNote(g) && o.moves) dropMoves(o); // the game here keeps its moves until the archive is written
   delete o.lv;
+  delete o.raw;
   delete o.routePending;
   o.arc = 1;
   return o;
@@ -210,6 +214,7 @@ function writeArchive(n) {
       arch.forEach((g) => {
         if (!hasNewNote(g) && g.moves) dropMoves(g);
         delete g.lv;
+        delete g.raw;
         g.arc = 1;
       });
       games = arch.concat(rest);
@@ -246,26 +251,19 @@ function saveUi() {
 // ---------- 4×4 is a game of its own in the statistics (25 Nov 2026), not in the menus: its times per cell and its grades
 // behave differently (a grade there says little about your time), so it gets its own statistics, time curve, progress and
 // rating check, which learn from its own games, and it does not mix into the others'. ownGames() is the games of the scope
-// in use: the statistics' switch while they are drawn (withScope), otherwise the size of the puzzle on the board.
+// in use: the statistics' switch while they are drawn (withScope), otherwise the ordinary sizes; games is always all of
+// them. What asks for one game or one size says which (isMicro); the board that happens to be loaded never decides.
 const isMicro = (g) => g.rows * g.cols <= 16;
-let STAT_SCOPE = null,
-  SCOPE_ALL = null, // all games while games holds one scope (withScope); saving waits until it is back
-  SAVE_LATER = false;
-const microNow = () => (STAT_SCOPE ? STAT_SCOPE === "micro" : !!(P && P.rows * P.cols <= 16));
+let STAT_SCOPE = null;
+const microNow = () => STAT_SCOPE === "micro";
 const ownGames = (micro = microNow()) => games.filter((g) => isMicro(g) === micro);
 function withScope(scope, fn) {
-  if (SCOPE_ALL) return fn();
-  const all = games;
+  const was = STAT_SCOPE;
   STAT_SCOPE = scope;
-  SCOPE_ALL = all;
-  games = all.filter((g) => isMicro(g) === (scope === "micro"));
   try {
     return fn();
   } finally {
-    games = all;
-    SCOPE_ALL = null;
-    STAT_SCOPE = null;
-    if (SAVE_LATER) (SAVE_LATER = false), saveGames();
+    STAT_SCOPE = was;
   }
 }
 // Save the games once the screen is drawn (9 Dec. 2026: after a game, the record and the route analysis each saved the
@@ -278,19 +276,20 @@ function saveGamesSoon() {
     saveGames();
   }, 60);
 }
+let STORAGE_FULL = false; // a save since the start had to make room: said once, and on the Storage sheet
 function saveGames(all) {
-  if (SCOPE_ALL) return void (SAVE_LATER = true); // games holds one scope right now: save the whole list afterwards
   if (games.length > 100000) games = games.slice(-100000);
   if (ARCH_N > games.length) ARCH_N = games.length;
   if (all || games.length - ARCH_N > ARCH_MAX) writeArchive(all && games.length <= ARCH_MAX ? 0 : Math.max(ARCH_N, games.length - ARCH_KEEP));
   if (store.set("history", games.slice(ARCH_N))) return;
-  // The storage is full: remove route details for older games (the statistics are kept) and try again
-  for (const [keep, opts] of [[20], [10], [10, { notable: false }], [1, { notable: false }], [1, { notable: false, notes: false }]]) {
+  // The storage is full, without the caches too (data.js writeKey): remove route details for older games, a few steps at a
+  // time (the statistics are kept), and try again. The setting stays yours: it is this device's, not the guest's or the
+  // emergency's
+  for (const [keep, opts] of [[150], [100], [50], [20], [10], [10, { notable: false }], [1, { notable: false }], [1, { notable: false, notes: false }]]) {
     if (!trimMoves(keep, opts)) continue;
     if (store.set("history", games.slice(ARCH_N))) {
-      settings.keepMoves = Math.min(settings.keepMoves ?? KEEP_MOVES, keep);
-      saveSettings();
-      toast(tr("Storage was full, so the route analysis for older games was removed. The statistics are kept."));
+      if (!STORAGE_FULL) toast(tr("Storage was full, so the route analysis for older games was removed. The statistics are kept."));
+      STORAGE_FULL = true;
       return;
     }
   }
@@ -314,7 +313,6 @@ let selected = -1,
   reveal = false,
   checked = false,
   hintCell = -1,
-  pendingOverwrite = null,
   solved = false;
 let meta = null; // { id, daily, hints, hintTechs, checks, revealed, started }
 let clockAcc = 0,
@@ -323,22 +321,15 @@ let clockAcc = 0,
 let view = "home",
   worker = null;
 
-function dayKey(d) {
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
 function fmt(ms) {
   const s = Math.floor(ms / 1000);
   return (
     (s >= 3600
       ? Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0")
-      : String(Math.floor(s / 60)).padStart(2, "0")) +
+      : Math.floor(s / 60)) +
     ":" +
     String(s % 60).padStart(2, "0")
   );
-}
-function fmtLong(ms) {
-  const m = Math.round(ms / 60000);
-  return m < 60 ? tr("{m} min", { m }) : tr("{h} h {m} min", { h: Math.floor(m / 60), m: m % 60 });
 }
 function levelValue(p) {
   return p.grade ? dec(shownGrade(p)) : String(TT.band(techOf(p)));
@@ -358,7 +349,7 @@ function elapsed() {
 const PAUSE_MIN = 2000;
 let clockStop = null;
 function syncClock() {
-  const run = view === "game" && P && !solved && !paused && document.visibilityState === "visible" && $("busy").hidden;
+  const run = view === "game" && P && !solved && !paused && document.visibilityState === "visible" && $("busy").hidden && !DATA_FROZEN;
   if (run && !clockSince) {
     clockSince = Date.now();
     if (clockStop && meta && meta.moves && !meta.trial && clockSince - clockStop.at >= PAUSE_MIN)
@@ -493,8 +484,12 @@ document.addEventListener(
 );
 function confirmSheet(o) {
   openSheet(
-    `<h2>${esc(o.title)}</h2><p>${o.text}</p><div class="actions"><button class="primary big" id="cOk" type="button">${esc(o.ok)}</button>` +
-      `<button class="secondary" id="cNo" type="button">${esc(o.cancel || tr("Cancel"))}</button></div>`,
+    // (keep: what you have is the first choice)
+    `<h2>${esc(o.title)}</h2><p>${o.text}</p><div class="actions">` +
+      [`<button class="${o.keep ? "secondary" : "primary big"}" id="cOk" type="button">${esc(o.ok)}</button>`, `<button class="${o.keep ? "primary big" : "secondary"}" id="cNo" type="button">${esc(o.cancel || tr("Cancel"))}</button>`]
+        [o.keep ? "reverse" : "slice"]()
+        .join("") +
+      `</div>`,
     (b) => {
       b.querySelector("#cOk").onclick = () => {
         closeSheet();
@@ -511,12 +506,17 @@ let toastT = 0;
 // New player: guidance on using the game is shown only in the first games (explanations that add nothing once you know it)
 const BEGINNER_GAMES = 3;
 const beginner = () => games.filter((g) => g.solved).length < BEGINNER_GAMES;
+// What the buttons of a sheet do: on(id, f), for those it has
+const tapsIn = (sheet) => (id, f) => {
+  const x = sheet.querySelector("#" + id);
+  if (x) x.onclick = f;
+};
 function toast(t) {
   const el = $("toast");
   el.textContent = t;
   el.classList.add("on");
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove("on"), 2600);
+  toastT = setTimeout(() => el.classList.remove("on"), Math.max(2600, 60 * t.length)); // time to read it
 }
 function showTip(target, text) {
   const tip = $("tip");

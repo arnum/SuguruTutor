@@ -323,12 +323,14 @@ const PEN_MIN = 3; // this many pencil notes before a game counts as played with
 // before pencil use was stored (g.pen null) has none.
 const penAid = (g) => (g.auto ? AID.AUTO : g.pen >= PEN_MIN || g.penOn ? AID.PENCIL : g.col ? AID.COLOURS : AID.NONE);
 const aidTools = (g) => (g.sups ? AID.SUPPOSE : penAid(g));
-const aidOf = (g) => (g.hints || g.revealed ? AID.HINT : aidTools(g));
 // whether the game counts as played with pencil (null: from before the app stored it)
 const penUsed = (g) => (g.pen == null ? null : AIDS[penAid(g)].grade === "pencil");
 // gradeAid: the grade a played game counts by (Suppose without a grade of its own: the aid below it); gradeFor: that grade
 const gradeAid = (g) => (g.sups && gradeOf(g, "suppose").own ? "suppose" : AIDS[penAid(g)].grade);
 const gradeFor = (g) => gradeOf(g, gradeAid(g)).value;
+// A grade's band (its whole part, 1 to 9), and a played game's
+const bandOf = (v) => Math.min(9, Math.max(1, Math.floor(+v || 1)));
+const gBand = (g) => bandOf(gradeFor(g));
 // A puzzle's grade object is whole and made with today's weights (else store.js grades the puzzle again)
 const gradeCurrent = (gr) => !!(gr && gr.hard && gr.load !== undefined && gr.fit === GW.fit && gr.lv);
 // The fields a game keeps of its grade (store.js when the game ends, main.js when it is graded again). sups: the game
@@ -377,8 +379,8 @@ function startAtTechnique(SE, p, L) {
   }
   return null;
 }
-// Where within the band a puzzle's grade lies (its decimals). Words of their own (2 Dec. 2026; before, "Mild",
-// "Medium" and "Hard", which are band words): only the grade's bands have difficulty words.
+// Where within the band a puzzle's grade lies (its decimals). Words of their own: only the grade's bands have difficulty
+// words.
 const NUANCES = [
   { id: "alle", label: tr("All"), lo: 0, hi: 9 },
   { id: "mild", label: tr("Low|nuance"), lo: 0, hi: 3 },
@@ -388,6 +390,14 @@ const NUANCES = [
 // A puzzle's technique: the hardest on its cheapest route (the grade's), as the hints and the grade see it. Only a board
 // without a route (one that needs guessing) falls back on the rater's ladder.
 const techOf = (p) => (p.grade && p.grade.tech ? p.grade.tech : p.rating.level);
+// How far a board made is from what was asked for (0: all of it): the technique first, then the band, then the place within it
+// (dec) and how long it is (load, only where a short or a long one was asked for)
+function missedBy(p, d, { band, dec, steps, load }) {
+  const tech = d.startAt ? (steps && steps.some((s) => s.L === d.startAt) ? 0 : 100) : d.must ? Math.abs(TT.rank(techOf(p)) - TT.rank(d.must)) * 100 : 0,
+    place = dec < d.lo ? d.lo - dec : dec > d.hi ? dec - d.hi : 0,
+    length = load == null ? 0 : d.kind === "kort" ? Math.max(0, load - 3) : d.kind === "lang" ? Math.max(0, 6 - load) : 0;
+  return tech + Math.abs(band - d.level) * 10 + place + length;
+}
 // Generate for a level AND a decimal range. Runs both in the background worker and as a fallback in the page.
 function generateGraded(SE, d, onProgress) {
   // d.level is a difficulty band (1-9); d.must is an optional technique unit (a code, see TT) the puzzle must need.
@@ -406,16 +416,12 @@ function generateGraded(SE, d, onProgress) {
     p.targetNp = !!d.np; // the band was looked for on the grade without pencil (core.js pTargetBand)
     tries++;
     // d.np: the player plays without pencil, so the band applies to the grade without pencil
-    const gv = p.grade ? gradeOf(p, d.np ? "none" : "pencil").value : null;
+    const g = p.grade ? gradeOf(p, d.np ? "none" : "pencil") : null,
+      gv = g && g.value;
     const band = p.grade ? Math.min(9, Math.floor(gv)) : TT.band(p.rating.level),
       dec = p.grade ? Math.min(9, Math.round((gv - band) * 10)) : 0;
     // d.startAt (training, campaign): the easiest way must use the technique, so the board can start where it is next.
-    const missL = d.startAt && !(steps && steps.some((s) => s.L === d.startAt));
-    const key =
-      (d.startAt ? (missL ? 100 : 0) : d.must ? Math.abs(TT.rank(techOf(p)) - TT.rank(d.must)) * 100 : 0) +
-      Math.abs(band - d.level) * 10 +
-      (dec < d.lo ? d.lo - dec : dec > d.hi ? dec - d.hi : 0) +
-      (p.grade && d.kind === "kort" ? Math.max(0, gradeOf(p, d.np ? "none" : "pencil").load - 3) : p.grade && d.kind === "lang" ? Math.max(0, 6 - gradeOf(p, d.np ? "none" : "pencil").load) : 0);
+    const key = missedBy(p, d, { band, dec, steps, load: g ? g.load : null });
     if (key < bestKey) {
       best = p;
       bestKey = key;

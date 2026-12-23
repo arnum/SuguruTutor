@@ -12,6 +12,7 @@ importScripts(
   "gradew.js",
   "statref.js",
   "statprof.js",
+  "../../shared/js/kit.js",
   "engine.js",
   "../../shared/js/tutor.js",
   "../../shared/js/grade.js",
@@ -23,6 +24,7 @@ importScripts(
   "../../shared/js/skill.js",
   "../../shared/js/perf.js",
   "../../shared/js/curios.js",
+  "../../shared/js/character.js",
   "../../shared/js/trytask.js",
   "../../shared/js/traingen.js",
 );
@@ -40,7 +42,11 @@ self.onmessage = (e) => {
     return;
   }
   if (d.type === "route") {
-    self.postMessage({ type: "route", list: analyzeRoute(SE, d.puzzle, d.moves, null, d.typ) });
+    self.postMessage({ type: "route", list: analyzeRoute(SE, d.puzzle, d.moves, d.typ) });
+    return;
+  }
+  if (d.type === "rate") {
+    self.postMessage({ type: "rate", list: rateMoves(SE, d.puzzle, d.moves, d.typ) });
     return;
   }
   let puzzle = generateGraded(SE, d, (tries, level, decimal) => self.postMessage({ type: "progress", tries, level, decimal }));

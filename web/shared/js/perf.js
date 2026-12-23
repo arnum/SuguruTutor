@@ -79,14 +79,16 @@ function smPerf(R, f, g, skill) {
   const ex = smExpected(R, f),
     parts = smSpeedParts(R);
   SM_DRAWS = ex.draws;
-  // a step got past with help costs the time spent plus your median find time for it (Performance only)
-  const actual = (g.ms || 0) / 1000 + f.steps.filter((s) => s.miss && smHard(s.N)).reduce((a, s) => a + s.refN * smMedFind(R, s.N, parts), 0);
+  const paceE = Math.exp(smMedian(smNormalPool(R, f.size, f.grade, RD.time))); // your usual pace on the easy steps, ÷ reference
+  // a step got past with help costs the time spent plus your usual time for it (Performance only): a hard one's median find,
+  // an easy one a hint placed at your usual pace
+  const helped = (s) => (s.miss && smHard(s.N) ? s.refN * smMedFind(R, s.N, parts) : s.marked ? (s.refN || s.refU) * paceE : 0);
+  const actual = (g.ms || 0) / 1000 + f.steps.reduce((a, s) => a + helped(s), 0);
   const lg = Math.log(SM.PER_GRADE);
-  const pg = (e) => skill + Math.log(e / actual) / lg;
+  const pg = (e) => (skill == null ? null : skill + Math.log(e / actual) / lg); // no Skill yet: no Performance either
   // the same with each away move at your normal pace (an easy one at your normal's median, a hard one at your median
   // find for it): the Debug page's check that Performance − Skill has no trend with the board size or the grade
   // (C5). An interruption costs Performance by design, and a longer game holds more of them (16 Dec. 2026).
-  const paceE = Math.exp(smMedian(smNormalPool(R, f.size, f.grade, RD.time)));
   const calm = f.steps
     .filter((s) => s.away)
     .reduce((a, s) => {
@@ -98,7 +100,7 @@ function smPerf(R, f, g, skill) {
     perf: pg(ex.median),
     perfLo: pg(ex.lo),
     perfHi: pg(ex.hi),
-    perfNoAway: calm > 0 ? pg(ex.median) - Math.log(calm / actual) / lg : null,
+    perfNoAway: skill != null && calm > 0 ? pg(ex.median) - Math.log(calm / actual) / lg : null,
     expected: ex.median,
     expLo: ex.lo,
     expHi: ex.hi,

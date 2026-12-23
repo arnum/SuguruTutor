@@ -1,9 +1,8 @@
-// The technique guide (14 Dec. 2026; before, a generated page per language with a drawing of its own). Every technique has
-// the same parts in the same order, so you know what to expect: in one line what it gives you, then pictures: the
-// answer first (as after a game), why it holds, and what that leaves; then what to look for, and its training.
-// The boards are drawn as every board is (draw.js), with the hints' colours: blue the reason, yellow what changes, red a
-// contradiction, Suppose's colour for what is only tried. The text names no cells: it points at what is marked.
-// The boards and what is marked in each picture are in guidedata.js (GUIDE, by method number; tools/guide/build.js);
+// The technique guide. Every technique has the same parts in the same order, so you know what to expect: in one line what it
+// gives you, then pictures: the answer first (as after a game), why it holds, and what that leaves; then what to look for,
+// and its training. The boards are drawn as every board is (draw.js), with the hints' colours: blue the reason, yellow what
+// changes, red a contradiction, Suppose's colour for what is only tried. The text names no cells: it points at what is
+// marked. The boards and what is marked in each picture are in guidedata.js (GUIDE, by method number; tools/guide/build.js);
 // the words are here: a picture's text by its key (t; or several, put together), with its numbers (p).
 
 const GUIDE_SU = APP.id === "suguru";
@@ -182,8 +181,12 @@ function renderGuide() {
   const body = $("guideBody");
   if (body.firstChild) return; // as you left it
   const left = TT.list().flatMap((u) => TT.methods(u).filter(guideHas));
+  // the rules first, beside a small board that is solved
+  const p = puzzleFromCode(GAME.rulesBoard),
+    small = { d: { rows: p.rows, cols: p.cols, region: p.region, givens: p.givens }, maxR: p.maxRegion };
   body.innerHTML =
-    `<p class="gdintro">${tr("Every technique is shown the same way: the answer first, then why, then what to look for.")}</p>` +
+    `<h3>${tr("The rules")}</h3><div class="gdrules"><div>${miniBoard(small, p.solution, null, null, {}, { label: tr("A solved board") })}</div><p>${GAME.rules(Math.max(...SIZES.map((s) => (GUIDE_SU ? 5 : s.r))))}${GAME.rulesNote ? " " + GAME.rulesNote : ""}</p></div>` +
+    `<h3>${tr("The techniques")}</h3><p class="gdintro">${tr("Every technique is shown the same way: the answer first, then why, then what to look for.")}</p>` +
     `<ul class="gdkey">` +
     [
       [`<i class="ring"></i>`, tr("the number you find")],

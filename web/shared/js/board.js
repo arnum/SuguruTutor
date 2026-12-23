@@ -18,24 +18,25 @@ function conflicts() {
   }
   return bad;
 }
+// Rule breaks are shown at once (default), or only when the board is full or after "Check for errors"
+const rulesShown = () => settings.liveErrors !== false || checked || boardFull();
+// The rule your number in a cell breaks, in words, or null
+const ruleSaid = (i) => (entries[i] ? GAME.ruleNow({ G, region: P.region }, P.givens.map((g, k) => g || entries[k]), i, entries[i], cellName) : null);
 const NOTE_POS5 = { 1: [24, 24], 2: [76, 24], 3: [50, 50], 4: [24, 76], 5: [76, 76] };
 const NOTE_POS4 = { 1: [30, 30], 2: [70, 30], 3: [30, 70], 4: [70, 70] }; // a 4×4 Sudoku: two by two, like its boxes
 const NOTE_POS6 = { 1: [22, 30], 2: [50, 30], 3: [78, 30], 4: [22, 72], 5: [50, 72], 6: [78, 72] };
 const NOTE_POS9 = { 1: [22, 26], 2: [50, 26], 3: [78, 26], 4: [22, 54], 5: [50, 54], 6: [78, 54], 7: [22, 82], 8: [50, 82], 9: [78, 82] };
 let NOTE_POS = NOTE_POS5;
 
-// The game board, drawn by the shared drawing code (draw.js): the player's numbers and notes, the selection with its
-// neighbours and matching numbers, rule breaks, and a hint's view on top
-function renderGrid() {
-  if (!P) return;
-  const hv = hint && hint.data ? hint.data.views[hint.k] : null;
-  // Rule breaks are shown at once (default), or only when the board is full or after "Check for errors"
-  const bad = settings.liveErrors !== false || checked || boardFull() ? conflicts() : new Set();
-  const selVal = selected >= 0 ? value(selected) : 0;
-  const values = P.givens.map((g, i) => g || entries[i]),
+// How each cell of the board in play looks: a number in red (it breaks a rule, or a check found it wrong: crossed out too), and
+// what lies behind it: the selected cell, those it sees, and those with the same number (not while a hint is shown)
+function cellLooks(values, hinting) {
+  const bad = rulesShown() ? conflicts() : new Set(),
     color = {},
     crossed = new Set(),
-    fill = {};
+    fill = {},
+    sees = !hinting && settings.peers && selected >= 0 ? peerSets[selected] : new Set(),
+    same = !hinting && settings.same && selected >= 0 ? value(selected) : 0;
   for (let i = 0; i < G.n; i++) {
     const wrong = !P.givens[i] && entries[i] && checked && entries[i] !== P.solution[i];
     if (values[i] && (bad.has(i) || wrong)) color[i] = "var(--bad)";
@@ -43,12 +44,19 @@ function renderGrid() {
     if (chainOn()) {
       // Colours: no selection (a tap colours); the number chosen is picked out where it is placed
       if (chainD && values[i] === chainD) fill[i] = "var(--same)";
-      continue;
-    }
-    if (!hv && settings.peers && selected >= 0 && peerSets[selected].has(i) && !P.givens[i]) fill[i] = "var(--peer)";
-    if (!hv && settings.same && selVal && values[i] === selVal) fill[i] = "var(--same)";
-    if (i === selected) fill[i] = "var(--sel)";
+    } else if (i === selected) fill[i] = "var(--sel)";
+    else if (same && values[i] === same) fill[i] = "var(--same)";
+    else if (sees.has(i) && !P.givens[i]) fill[i] = "var(--peer)";
   }
+  return { color, crossed, fill };
+}
+// The game board, drawn by the shared drawing code (draw.js): the player's numbers and notes, the selection with its
+// neighbours and matching numbers, rule breaks, and a hint's view on top
+function renderGrid() {
+  if (!P) return;
+  const hv = hint && hint.data ? hint.data.views[hint.k] : null,
+    values = P.givens.map((g, i) => g || entries[i]),
+    { color, crossed, fill } = cellLooks(values, !!hv);
   // a Suppose: its numbers in its colour (a rule break stays red), the assumption ringed (suppose.js)
   const sl = !hv && supLayer();
   if (sl) for (const i in sl.color) if (!color[i]) color[i] = sl.color[i];
@@ -57,7 +65,7 @@ function renderGrid() {
     Object.assign(viewLayers(hv), hv ? {} : chainLayer(), sl ? { supRing: sl.ring, side: sl.side } : {}, hv ? {} : trainMarks(), {
       fill,
       dashed: hintCell,
-      ring: selected >= 0 && !chainOn() ? { c: selected, warn: !!(pendingOverwrite && pendingOverwrite.cell === selected) } : null,
+      ring: selected >= 0 && !chainOn() ? { c: selected } : null,
       flash: solved,
       aria: true,
     }),
@@ -67,42 +75,37 @@ function renderGrid() {
   svg.parentNode.style.setProperty("--ar", parts.ratio.toFixed(4));
   svg.innerHTML = parts.inner;
 }
-function renderPad() {
-  if (!P) return;
+// The number buttons
+function renderDigits() {
   const pad = $("pad"),
-    top = P.maxRegion || 5;
+    top = P.maxRegion || 5,
+    colours = chainOn() && !solved, // the numbers choose the number to colour, whatever cell is selected
+    max = selected >= 0 ? digitMax(selected) : top,
+    none = selected < 0 && !solved, // they look off, and a tap says why (play.js input)
+    locked = selected < 0 || !!P.givens[selected] || solved;
   pad.innerHTML = "";
   pad.style.setProperty("--padn", top);
   pad.style.setProperty("--padl", top > 6 ? Math.ceil(top / 2) : top); // in landscape 1-9 go in two rows (see app.css)
   pad.classList.toggle("notes", noteMode);
   pad.classList.toggle("chain", chainOn());
   pad.classList.toggle("suparm", supArmed);
-  const max = selected >= 0 ? digitMax(selected) : top,
-    locked = selected < 0 || !!P.givens[selected] || solved;
   for (let d = 1; d <= top; d++) {
-    const b = document.createElement("button");
+    const b = document.createElement("button"),
+      chosen = colours ? chainD === d : !locked && !noteMode && entries[selected] === d, // the cell's number, or the one to colour
+      noted = !colours && !locked && noteMode && !!(notes[selected] & (1 << d));
     b.type = "button";
     b.id = "pad-" + d;
     b.textContent = d;
-    // the chain tool: the numbers choose the number to colour or link, whatever cell is selected
-    if (chainOn() && !solved) {
-      if (chainD === d) {
-        b.classList.add("cur");
-        b.setAttribute("aria-pressed", "true");
-      }
-      b.dataset.d = d;
-      pad.appendChild(b);
-      continue;
-    }
-    b.disabled = locked || d > max;
-    if (!locked && !noteMode && entries[selected] === d) {
-      b.classList.add("cur");
-      b.setAttribute("aria-pressed", "true");
-    }
-    if (!locked && noteMode && notes[selected] & (1 << d)) b.classList.add("cur");
     b.dataset.d = d;
+    if (!colours && none) b.setAttribute("aria-disabled", "true");
+    else if (!colours) b.disabled = locked || d > max;
+    if (chosen || noted) b.classList.add("cur");
+    if (chosen) b.setAttribute("aria-pressed", "true");
     pad.appendChild(b);
   }
+}
+// What the pencil does to the grade, on its button (core.js penStake)
+function renderStake() {
   const stake = penStake(),
     sb = $("penStake"),
     say = !stake
@@ -115,46 +118,67 @@ function renderPad() {
   sb.classList.toggle("used", !!(stake && stake.used));
   $("noteBtn").title = say;
   $("noteBtn").setAttribute("aria-label", tr("Pencil") + (say ? ". " + say : ""));
-  // The line below the numbers: the chain tool's hint; guidance on use (tap a cell, which numbers a
-  // cell can have, etc.) only for new players (the first BEGINNER_GAMES games), not for those who know the game.
-  $("padhint").textContent = solved
-    ? ""
-    : chainOn()
-    ? chainPadHint()
-    : supArmed && !(sup && !sup.wait)
-    ? supPadHint()
-    : !beginner()
-      ? ""
-      : selected < 0
-      ? tr("Tap a cell.")
-      : P.givens[selected]
-        ? tr("This cell is given.")
-        : noteMode
-          ? tr("Pencil: tap numbers to add or remove small notes.")
-          : entries[selected]
-            ? tr("The cell has {v}.", { v: entries[selected] }) + (settings.confirm ? " " + tr("Tap a different number twice to change it.") : "")
-            : GAME.cellRange(max);
+}
+// The line below the numbers: the colours' or Suppose's hint; guidance on use (tap a cell, which numbers a cell can have,
+// etc.) only for new players (the first BEGINNER_GAMES games), not for those who know the game
+function padHintText() {
+  if (solved) return "";
+  if (chainOn()) return chainPadHint();
+  if (!beginner()) return "";
+  if (noteMode) return ""; // the pencil's bar says it (autopen.js)
+  const first = !games.some((g) => g.solved); // the rules, until you have solved a puzzle
+  if (selected < 0) return first ? GAME.rulesFirst(P.maxRegion) : tr("Tap a cell.");
+  if (P.givens[selected]) return tr("This number is given. Tap an empty cell.");
+  if (!entries[selected]) return first ? GAME.rulesCell(regionSize[selected]) : GAME.cellRange(digitMax(selected));
+  const broken = rulesShown() && ruleSaid(selected);
+  if (broken) return broken;
+  return tr("The cell has {v}.", { v: entries[selected] });
+}
+// Which tools this game has, and which can be used now
+function renderTools() {
+  const trial = meta && meta.trial,
+    off = {
+      noteBtn: solved,
+      chainBtn: solved,
+      eraseBtn: solved || chainOn(), // the colours have their own Clear
+      undoBtn: solved || !undoStack.length,
+      hintBtn: solved, // (in a Suppose it says that you end it first)
+    };
+  for (const id in off) $(id).disabled = !!off[id];
+  $("hintBtn").hidden = !!(meta && (meta.camp || trial)); // the campaign and the timed trials have no hints
+  $("noteBtn").hidden = $("chainBtn").hidden = !!trial; // ... and a trial has no pencil, nor colours, nor Suppose
+  $("eraseBtn").hidden = $("undoBtn").hidden = !!(trial && trial.fl === "hard"); // hardcore: nothing to correct
+}
+function renderPad() {
+  if (!P) return;
+  renderDigits();
+  renderStake();
+  $("padhint").textContent = padHintText();
   $("noteBtn").setAttribute("aria-pressed", noteMode);
   renderChain(); // the colours' button and bar (chains.js)
   renderPenBar(); // the pencil's bar with Autopencil (autopen.js)
   renderSup(); // Suppose's button and bar (suppose.js)
-  ["noteBtn", "chainBtn", "eraseBtn", "undoBtn", "hintBtn"].forEach((id) => ($(id).disabled = solved));
-  if (chainOn()) $("eraseBtn").disabled = true; // the colours have their own Clear
-  if (sup && !trainTask()) $("hintBtn").disabled = true; // no hint inside an assumption (a training task has its own)
-  $("hintBtn").hidden = !!(meta && (meta.camp || meta.trial)); // the campaign and the timed trials have no hints
-  $("noteBtn").hidden = $("chainBtn").hidden = !!(meta && meta.trial); // ... and a trial has no pencil, nor colours, nor Suppose
-  $("eraseBtn").hidden = $("undoBtn").hidden = !!(meta && meta.trial && meta.trial.fl === "hard"); // hardcore: nothing to correct
+  renderTools();
+  renderDone();
+}
+// A finished board, once its result has been shown: the result again and the next puzzle, where the numbers and tools were
+function renderDone() {
+  const done = solved && !!doneSheet;
+  $("v-game").classList.toggle("done", done);
+  $("doneBar").hidden = !done;
+  $("doneNew").hidden = !!(meta && (meta.camp || meta.trial)); // (their result has the next step)
+  if (done) $("doneNew").textContent = tr("New puzzle") + " · " + newSameLabel();
 }
 // What the game is, under the band and grade: the mode (and its technique where that is the point: Learn, training and
 // the campaign; elsewhere the technique would give the puzzle away), or the daily puzzle; nothing in Manual
-function gameSubText() {
-  if (!meta) return "";
-  if (meta.train) return tr("Training · {tech}", { tech: TT.targetLower(meta.train.L) });
-  if (meta.camp) return tr("Campaign · {tech}", { tech: TT.lower(meta.camp.L) });
-  if (meta.trial) return modeName("trial") + " · " + trialName(meta.trial.fl);
-  if (meta.daily) return tr("Daily");
-  if (meta.mode === "learn" && meta.modeL) return modeName("learn") + " · " + TT.lower(meta.modeL);
-  return meta.mode ? modeName(meta.mode) : "";
+function gameSubText(m = meta) {
+  if (!m) return "";
+  if (m.train) return tr("Training · {tech}", { tech: TT.targetLower(m.train.L) });
+  if (m.camp) return tr("Campaign · {tech}", { tech: TT.lower(m.camp.L) });
+  if (m.trial) return modeName("trial") + " · " + trialName(m.trial.fl);
+  if (m.daily) return tr("Daily");
+  if (m.mode === "learn" && m.modeL) return modeName("learn") + " · " + TT.lower(m.modeL);
+  return m.mode ? modeName(m.mode) : "";
 }
 // The header holds the band word and the grade only (2 Dec. 2026: no technique, peak and load, nor grade dots)
 function renderStatus() {
@@ -173,6 +197,7 @@ function renderStatus() {
         : `<span class="timer" id="timer" hidden></span>`);
   const tb = $("timer");
   if (tb && tb.tagName === "BUTTON") tb.onclick = () => setPause(!paused); // tap the clock: pause
+  renderPause();
   renderTrain();
 }
 function renderAll() {

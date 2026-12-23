@@ -26,6 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # A phone keeps the build it has until APP_BUILD changes, so new files under the old build would reach nobody. Compared with
+      # the site as it is, so it holds however the site came to be
+      - name: The build is new when web/ has changed
+        run: python3 tools/live.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" "$GITHUB_SHA"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
