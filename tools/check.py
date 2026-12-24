@@ -22,6 +22,7 @@ whole or not at all, a guest's game and one in test mode leave your record uncha
 history is made in the run itself, so no one's own data is needed.
 Exit code 1 if anything fails.
 """
+from concurrent.futures import ThreadPoolExecutor
 import glob, http.server, io, json, os, re, shutil, socket, subprocess, sys, tarfile, tempfile, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -167,13 +168,15 @@ def check_core():
 
 # ---------------------------------------------------------------- tests
 def check_tests():
-    """every file for both games, side by side"""
+    """every file for both games, as many at a time as there are processors: with more, each gets so little time that its waits run out"""
     if not shutil.which("node"):
         return report(False, "tests", "need Node")
-    jobs = [(f, g, subprocess.Popen(["node", f"tools/test/{f}.js", g], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for f in TESTS for g in GAMES]
-    for f, g, p in jobs:
-        out = p.communicate()[0].strip()
-        report(p.returncode == 0, f"{g}: tests, {TESTS[f]}", out[-1500:])
+    cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 2
+    run = lambda job: subprocess.run(["node", f"tools/test/{job[0]}.js", job[1]], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    jobs = [(f, g) for f in TESTS for g in GAMES]
+    with ThreadPoolExecutor(cpus) as pool:
+        for (f, g), r in zip(jobs, pool.map(run, jobs)):
+            report(r.returncode == 0, f"{g}: tests, {TESTS[f]}", r.stdout.strip()[-1500:])
     for g in GAMES:  # last and one at a time, so that nothing else takes the computer's time
         r = subprocess.run(["node", "tools/test/speed.js", g], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         report(r.returncode == 0, f"{g}: tests, the speed", r.stdout.strip()[-1500:])
@@ -343,6 +346,7 @@ class Site:
                 super().end_headers()
 
             def do_GET(self):
+                del self.headers["If-Modified-Since"]  # it goes by the second, and two builds can be made in the same one
                 if site.lost and site.lost in self.path:
                     site.asked += 1
                     return self.connection.close()
@@ -471,7 +475,6 @@ def published(b, game):
             src = h.read()
         with open(main, "w", encoding="utf-8") as h:
             h.write(src.replace('location.hostname === "localhost"))', 'location.hostname === "127.0.0.1"))'))
-        os.utime(main, (0, 0))  # older than the new one: the server here goes by the date
         site = Site(os.path.join(old, "web"))
         ctx = b.new_context(viewport={"width": 390, "height": 664}, locale="en")
         errs = []

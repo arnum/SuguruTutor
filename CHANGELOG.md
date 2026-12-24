@@ -264,6 +264,9 @@ changes.
 - **Every new puzzle starts in one function,** `beginGame` (`newgame.js`): it asks, and `loadPuzzle` then makes the room. The two games are
   stored together, or not at all when the storage is full. Tried with 4,400 random steps in both games (new, daily, campaign, trial,
   code, midnight, restart, a full storage): no game with anything done on it went missing.
+- **The checks hold on GitHub's machine too.** The first push of this build was stopped there. `check.py` started all 34 test runs at once, and
+  on few processors their waits ran out; now as many run at a time as there are processors. And the update test's server compared files by
+  their date, to the second, so on a fast disk the second build looked like the first; now it always answers with the file.
 - **`check.py` finds a name used twice.** All scripts of an app share one namespace, so a second function of a name replaces the
   first without a word. It happened while splitting Curiosities.
 - **Five new test files:** your data through every version, an import and a full storage (`data.js`), codes and generators (`kit.js`),
